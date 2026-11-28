@@ -4,6 +4,7 @@
 
 #include "h3_dit_schedule.h"
 #include "h3_weights.h"
+#include "h3_dit_gguf.h"   /* R5b opt-in GGUF binding; inert unless H3_GGUF_MODEL is set */
 
 #include <sys/statvfs.h>
 
@@ -94,6 +95,10 @@ struct h3_dit {
     h3_gpu *gpu;
     h3_weight_store *weights;
     h3_dit_schedule *schedule;
+    /* R5b GGUF weight binding (opt-in via H3_GGUF_MODEL; NULL on the
+       default h3c-built weight path — nothing here runs when unset). */
+    h3_dit_gguf *gguf;
+    h3_gguf_metal_ctx *gguf_metal;
     /* Cached +-1 Hadamard matrices (transposed storage) for convrot
        int8 weight dequantization, one slot per group size. */
     h3_gpu_tensor *had_tensors[4];
@@ -1992,6 +1997,42 @@ static h3_dit *load_dit(const char *weight_directory,
     if (!dit->weights) goto failed;
     dit->gpu = h3_gpu_create(shader_source_path, error, error_size);
     if (!dit->gpu) goto failed;
+    /* R5b opt-in GGUF binding: scan + dispatch the GGUF and bind its
+       IQ1_S weights resident on the Metal side.  Unset H3_GGUF_MODEL
+       keeps the default path byte-for-byte identical; set means the GGUF
+       must map cleanly or load fails hard.  Forward routing onto these
+       bindings is R5c work (see docs/evidence/r5b_gguf_engine_wiring). */
+    {
+        const char *gguf_model = getenv("H3_GGUF_MODEL");
+        if (gguf_model != NULL && gguf_model[0] != '\0') {
+            char gguf_shaders[1024];
+            const char *gguf_sh_env = getenv("H3_GGUF_IQ1S_SHADERS");
+            if (gguf_sh_env != NULL && gguf_sh_env[0] != '\0') {
+                snprintf(gguf_shaders, sizeof(gguf_shaders), "%s", gguf_sh_env);
+            } else {
+                const char *sl = strrchr(shader_source_path, '/');
+                if (sl != NULL)
+                    snprintf(gguf_shaders, sizeof(gguf_shaders), "%.*s/h3_shaders_iq1s.metal",
+                             (int)(sl - shader_source_path), shader_source_path);
+                else
+                    snprintf(gguf_shaders, sizeof(gguf_shaders), "h3_shaders_iq1s.metal");
+            }
+            dit->gguf = h3_dit_gguf_scan(gguf_model, error, error_size);
+            if (dit->gguf == NULL) goto failed;
+            dit->gguf_metal = h3_gguf_metal_ctx_create(gguf_shaders, error, error_size);
+            if (dit->gguf_metal == NULL) goto failed;
+            if (!h3_dit_gguf_bind_iq1s_metal(dit->gguf, dit->gguf_metal,
+                                             error, error_size)) goto failed;
+            fprintf(stderr,
+                    "\n[H3_GGUF_MODEL] %s: %zu tensors mapped, %zu IQ1_S weights resident (%.2f GiB packed), %zu adaln-table basis rows; engine forward still on h3c-built weights (routing = R5c)\n",
+                    gguf_model,
+                    h3_dit_gguf_entry_count(dit->gguf),
+                    h3_dit_gguf_disposition_count(dit->gguf, H3_GGUF_DISP_IQ1S_METAL),
+                    (double)h3_dit_gguf_disposition_bytes(dit->gguf, H3_GGUF_DISP_IQ1S_METAL)
+                        / (1024.0 * 1024.0 * 1024.0),
+                    h3_dit_gguf_disposition_count(dit->gguf, H3_GGUF_DISP_ADALN_TABLE));
+        }
+    }
     dit->nax_mlp = dit->fused_mlp && h3_gpu_has_nax_mlp(dit->gpu);
     dit->native_int8 = !dit->ssd_streaming && getenv("H3_NATIVE_INT8") != NULL;
     dit->int8_mlp = !dit->ssd_streaming && !dit->native_int8 && dit->fused_mlp &&
@@ -4161,6 +4202,14 @@ void h3_dit_free(h3_dit *dit) {
     FREE(audio_output_bf16); FREE(video_output_bf16);
     FREE(previous_audio_velocity); FREE(previous_video_velocity);
 #undef FREE
+    if (dit->gguf != NULL) {
+        h3_dit_gguf_free(dit->gguf);
+        dit->gguf = NULL;
+    }
+    if (dit->gguf_metal != NULL) {
+        h3_gguf_metal_ctx_destroy(dit->gguf_metal);
+        dit->gguf_metal = NULL;
+    }
     h3_dit_schedule_free(dit->schedule);
     if (dit->ssd_streaming && getenv("H3_PROFILE")) {
         double gib = (double)dit->stream_bytes / (1024.0 * 1024.0 * 1024.0);

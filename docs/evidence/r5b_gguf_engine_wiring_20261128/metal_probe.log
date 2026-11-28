@@ -1,0 +1,6 @@
+{"event":"bind","weights_bound":208,"bytes":3913728000.0}
+{"event":"metal_stage","name":"blocks.0.attn.qkv_proj.weight","rel_rms":4.225e-03,"max_abs":4.542e-01,"pass":true}
+{"event":"metal_stage","name":"blocks.0.attn.out_proj.weight","rel_rms":4.386e-03,"max_abs":3.610e-01,"pass":true}
+{"event":"metal_stage","name":"blocks.0.mlp.fc1.weight","rel_rms":4.292e-03,"max_abs":4.598e-01,"pass":true}
+{"event":"metal_stage","name":"blocks.0.mlp.fc2.weight","rel_rms":4.294e-03,"max_abs":6.684e-01,"pass":true}
+{"event":"done","failures":0}

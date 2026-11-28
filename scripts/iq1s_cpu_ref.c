@@ -103,7 +103,7 @@ static float h3_f16_to_f32(uint16_t bits) {
     return cvt.f;
 }
 
-static void iq1s_dequant_blocks_ref(const uint8_t * blocks, size_t nblocks, float * y) {
+void iq1s_dequant_blocks_ref(const uint8_t * blocks, size_t nblocks, float * y) {
     for (size_t blk = 0; blk < nblocks; ++blk) {
         const uint8_t * b = blocks + blk * IQ1S_BLOCK_BYTES;
         const float d = h3_f16_to_f32(rd_le16(b));
@@ -165,6 +165,10 @@ static void compare_chunk(const float * gold, const float * mine, tensor_rec_t *
     *sum_inout = sum;
 }
 
+/* H3_IQ1S_REF_LIB: compiled as a link-able reference object (R5b engine
+   wiring) — the standalone main/ggml-golden harness is dropped so the lib
+   link needs no ggml.  Default builds keep main intact. */
+#ifndef H3_IQ1S_REF_LIB
 int main(int argc, char ** argv) {
     const char * path = argc > 1 ? argv[1] : DEFAULT_GGUF_PATH;
     const char * json_path = argc > 2 ? argv[2] : DEFAULT_JSON_PATH;
@@ -314,3 +318,4 @@ int main(int argc, char ** argv) {
     h3_gguf_close(&store);
     return all_zero ? 0 : 1;
 }
+#endif  /* H3_IQ1S_REF_LIB */

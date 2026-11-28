@@ -22,10 +22,53 @@ LIB_C := h3.c h3_host.c h3_gguf.c h3_safetensors.c h3_weights.c h3_text_encoder.
 
 LIB_C += h3_video_vae.c h3_video_encoder.c h3_audio_vae.c h3_ffmpeg.c \
 	h3_terminal.c h3_vision_encoder.c h3_multimodal.c
+
+# R5b: GGUF -> engine weight binding + type dispatcher (opt-in at runtime
+# via H3_GGUF_MODEL; linking it into the lib does not run it by default).
+LIB_C += h3_dit_gguf.c
+
+# R5b: R3 IQ1_S CPU reference dequant compiled as a link-able lib object
+# (name-renamed so scripts/iq1s_cpu_ref.c keeps its standalone main
+# contract used by the R3 evidence tool).  h3_dit_gguf.c calls it for
+# bit-exact iq1_s -> f32 expansion.
+scripts/iq1s_cpu_ref_lib.o: scripts/iq1s_cpu_ref.c h3_gguf.h
+	$(CC) -std=c11 -O2 -I. -DH3_IQ1S_REF_LIB \
+		-Diq1s_dequant_blocks_ref=h3_gguf_iq1s_dequant_blocks_ref \
+		-c $< -o $@
 LIB_M := h3_metal.m h3_gpu.m h3_tokenizer.m
 LIB_M_NOARC := h3_gguf_metal.m
-LIB_OBJ := $(LIB_C:.c=.o) $(LIB_M:.m=.o) $(LIB_M_NOARC:.m=.o)
+LIB_OBJ := $(LIB_C:.c=.o) $(LIB_M:.m=.o) $(LIB_M_NOARC:.m=.o) scripts/iq1s_cpu_ref_lib.o
 CLI_OBJ := main.o h3_cli.o linenoise.o
+
+# ---- R5b: GGUF engine wiring acceptance ----
+# CPU-side checks: registry/dispatcher census + wiring test + the
+# block-0 linear-chain forward vs the sd.cpp ggml CPU oracle.  Build only
+# by default through the tool targets; the acceptance runs are invoked by
+# hand (make -j is banned on this box, the 8080 engine runs alongside).
+h3_dit_gguf_tests: tests/test_dit_gguf_wiring.o $(LIB_OBJ)
+	$(CC) $(CFLAGS) $^ -o $@ $(LDLIBS)
+
+scripts/r5b_block0_forward.o: scripts/r5b_block0_forward.cpp h3_gguf.h h3_dit_gguf.h
+	$(CXX) $(CXXFLAGS) -I. -I$(GGML_INC) -c $< -o $@
+
+scripts/r5b_metal_probe.o: scripts/r5b_metal_probe.cpp h3_gguf.h h3_dit_gguf.h h3_gguf_metal.h
+	$(CXX) $(CXXFLAGS) -I. -I$(GGML_INC) -c $< -o $@
+
+h3_r5b_forward: scripts/r5b_block0_forward.o $(LIB_OBJ)
+	$(CXX) $^ -L$(GGML_LIBDIR) -L$(GGML_LIBDIR)/ggml-metal \
+		-L$(GGML_LIBDIR)/ggml-blas \
+		-lggml-metal -lggml -lggml-cpu -lggml-blas -lggml-base \
+		$(LDLIBS) -lc++ -o $@
+
+# Metal-phase forward probe through the engine's GGUF binding: builds an
+# R4-dispatchable act tensor, dispatches every IQ1_S block-0 matmul
+# through the engine binding, compares against the ggml CPU oracle on the
+# same tensors.  GPU work: check memory_pressure first (engine RSS ~70G).
+h3_r5b_metal_probe: scripts/r5b_metal_probe.o $(LIB_OBJ)
+	$(CXX) $^ -L$(GGML_LIBDIR) -L$(GGML_LIBDIR)/ggml-metal \
+		-L$(GGML_LIBDIR)/ggml-blas \
+		-lggml-metal -lggml -lggml-cpu -lggml-blas -lggml-base \
+		$(LDLIBS) -lc++ -o $@
 
 .PHONY: all test parity real-parity clean
 
@@ -258,6 +301,7 @@ linenoise.o: CFLAGS += -Wno-conversion -Wno-variadic-macro-arguments-omitted
 clean:
 	rm -f h3 h3_tests h3_metal_tests h3_bf16_tests h3_tokenizer_tests \
 		h3_gguf_metal_tests h3_gguf_oracle \
+		h3_dit_gguf_tests h3_r5b_forward h3_r5b_metal_probe scripts/iq1s_cpu_ref_lib.o \
 		h3_text_tests h3_real_prompt_test h3_real_dit_block_test \
 		h3_audio_gpu_tests h3_real_audio_vae_test h3_real_audio_encoder_test \
 		h3_av_mux_test \
