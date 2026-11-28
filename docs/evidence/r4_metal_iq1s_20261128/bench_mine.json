@@ -1,0 +1,12 @@
+{
+  "case": "bench_mine",
+  "tokens": 512,
+  "warmup": 3,
+  "iters": 20,
+  "tensors": [
+    {"tensor": "model.diffusion_model.blocks.0.attn.out_proj.weight", "type": 19, "n": 5376, "k": 7168,
+      "median_ms": 15.6600, "min_ms": 14.7280, "max_ms": 16.8040},
+    {"tensor": "model.diffusion_model.blocks.0.mlp.fc1.weight", "type": 19, "n": 28672, "k": 5376,
+      "median_ms": 63.0750, "min_ms": 62.2930, "max_ms": 64.7550}
+  ]
+}

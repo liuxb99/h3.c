@@ -1,0 +1,18 @@
+[registry] PASS: 46 checked, 0 mismatches
+[scan] PASS: 532/532 bound, 208 iq1_s (3913.7 MB), footprint delta 0 MB, geom violations 0
+[3way] PASS model.diffusion_model.blocks.0.attn.out_proj.weight: mine-vs-cpu rel 6.064e-07, vs-sdcpp-metal rel 5.687e-04, vs-sdcpp-cpu rel 5.187e-03, nancount 0
+[3way] PASS model.diffusion_model.blocks.0.attn.qkv_proj.weight: mine-vs-cpu rel 1.178e-06, vs-sdcpp-metal rel 5.626e-04, vs-sdcpp-cpu rel 3.972e-03, nancount 0
+[3way] PASS model.diffusion_model.blocks.0.mlp.fc1.weight: mine-vs-cpu rel 9.715e-07, vs-sdcpp-metal rel 4.231e-04, vs-sdcpp-cpu rel 2.799e-03, nancount 0
+[3way] PASS model.diffusion_model.blocks.0.mlp.fc2.weight: mine-vs-cpu rel 9.907e-07, vs-sdcpp-metal rel 5.893e-04, vs-sdcpp-cpu rel 5.228e-03, nancount 0
+[3way] PASS model.diffusion_model.blocks.1.attn.out_proj.weight: mine-vs-cpu rel 7.044e-07, vs-sdcpp-metal rel 4.790e-04, vs-sdcpp-cpu rel 5.169e-03, nancount 0
+[3way] PASS model.diffusion_model.blocks.1.attn.qkv_proj.weight: mine-vs-cpu rel 1.467e-06, vs-sdcpp-metal rel 4.310e-04, vs-sdcpp-cpu rel 2.969e-03, nancount 0
+[3way] PASS model.diffusion_model.blocks.1.mlp.fc1.weight: mine-vs-cpu rel 1.810e-06, vs-sdcpp-metal rel 6.485e-04, vs-sdcpp-cpu rel 5.976e-03, nancount 0
+[3way] PASS model.diffusion_model.blocks.1.mlp.fc2.weight: mine-vs-cpu rel 1.099e-06, vs-sdcpp-metal rel 4.311e-04, vs-sdcpp-cpu rel 3.256e-03, nancount 0
+[3way] PASS model.diffusion_model.adaln_t_table: mine-vs-cpu rel 1.611e-07, vs-sdcpp-metal rel 0.000e+00, vs-sdcpp-cpu rel 1.074e-07, nancount 0
+[3way] PASS model.diffusion_model.blocks.0.adaln_proj.linear.weight: mine-vs-cpu rel 8.372e-08, vs-sdcpp-metal rel 5.991e-06, vs-sdcpp-cpu rel 2.675e-04, nancount 0
+[3way] PASS: 10 tensors
+[negatives] PASS: 4/4 checks
+[bench] model.diffusion_model.blocks.0.attn.out_proj.weight: median 15.6600 ms (min 14.7280 max 16.8040)
+[bench] model.diffusion_model.blocks.0.mlp.fc1.weight: median 63.0750 ms (min 62.2930 max 64.7550)
+[smoke] PASS: 208 iq1_s dispatched, 0 NaN, 100.1 ms total
+[done] ALL PASS (0 failures)

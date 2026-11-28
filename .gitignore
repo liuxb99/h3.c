@@ -14,6 +14,8 @@ scratch/sol/*
 build/
 libh3.a
 h3_dit_bench_*
+h3_gguf_metal_tests
+h3_gguf_oracle
 scratch/sol/engine_backup_prepatch/
 scratch/sol/_unused.py
 err*.log

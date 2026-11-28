@@ -3,6 +3,15 @@ AR := ar
 CFLAGS := -std=c11 -O3 -MMD -MP -Wall -Wextra -Wpedantic -Wshadow \
 	-Wconversion -Wno-sign-conversion -D_DARWIN_C_SOURCE
 OBJCFLAGS := $(CFLAGS) -fobjc-arc
+# h3_gguf_metal.m opts out of -fobjc-arc: manual retain/release with
+# create-rule ownership across goto cleanup paths (see file header).
+OBJCFLAGS_NOARC := $(CFLAGS)
+CXX := clang++
+CXXFLAGS := -std=c++17 -O2 -Wall -Wextra
+# sd.cpp fork ggml build, used only by the R4 oracle tool.
+SDCPP ?= $(HOME)/tools/stable-diffusion.cpp
+GGML_INC := $(SDCPP)/ggml/include
+GGML_LIBDIR := $(SDCPP)/build/ggml/src
 FRAMEWORKS := -framework Foundation -framework Metal \
 	-framework MetalPerformanceShaders -framework MetalPerformanceShadersGraph \
 	-framework Accelerate
@@ -14,7 +23,8 @@ LIB_C := h3.c h3_host.c h3_gguf.c h3_safetensors.c h3_weights.c h3_text_encoder.
 LIB_C += h3_video_vae.c h3_video_encoder.c h3_audio_vae.c h3_ffmpeg.c \
 	h3_terminal.c h3_vision_encoder.c h3_multimodal.c
 LIB_M := h3_metal.m h3_gpu.m h3_tokenizer.m
-LIB_OBJ := $(LIB_C:.c=.o) $(LIB_M:.m=.o)
+LIB_M_NOARC := h3_gguf_metal.m
+LIB_OBJ := $(LIB_C:.c=.o) $(LIB_M:.m=.o) $(LIB_M_NOARC:.m=.o)
 CLI_OBJ := main.o h3_cli.o linenoise.o
 
 .PHONY: all test parity real-parity clean
@@ -44,6 +54,26 @@ h3_native_loader_tests: tests/test_native_loader.o $(LIB_OBJ)
 
 h3_gguf_tests: tests/test_gguf_loader.o $(LIB_OBJ)
 	$(CC) -o $@ $^ $(LDLIBS)
+
+h3_gguf_metal_tests: tests/test_gguf_metal.o $(LIB_OBJ)
+	# libggml-base supplies the fork's golden dequantize_row_iq1_s that the
+	# embedded R3 reference (scripts/iq1s_cpu_ref.c main golden leg) needs.
+	$(CC) -o $@ $^ $(LDLIBS) -L$(GGML_LIBDIR) -lggml-base -lc++
+
+h3_gguf_metal.o: h3_gguf_metal.m
+	$(CC) $(OBJCFLAGS_NOARC) -I. -c $< -o $@
+
+# 3-way oracle: run selected tensors through the sd.cpp fork ggml mul_mat
+# (metal + cpu).  Requires the sd.cpp checkout with a cmake build; adjust
+# SDCPP= on the make command line if the checkout lives elsewhere.
+scripts/sdcpp_ggml_oracle.o: scripts/sdcpp_ggml_oracle.cpp
+	$(CXX) $(CXXFLAGS) -I. -I$(GGML_INC) -c $< -o $@
+
+h3_gguf_oracle: scripts/sdcpp_ggml_oracle.o h3_gguf.o
+	$(CXX) -o $@ $^ -L$(GGML_LIBDIR) -L$(GGML_LIBDIR)/ggml-metal \
+	-L$(GGML_LIBDIR)/ggml-blas \
+	-lggml-metal -lggml -lggml-cpu -lggml-blas -lggml-base \
+	$(FRAMEWORKS) -licucore -lc++ -lm
 
 h3_tokenizer_tests: tests/test_tokenizer.o $(LIB_OBJ)
 	$(CC) -o $@ $^ $(LDLIBS)
@@ -227,6 +257,7 @@ linenoise.o: CFLAGS += -Wno-conversion -Wno-variadic-macro-arguments-omitted
 
 clean:
 	rm -f h3 h3_tests h3_metal_tests h3_bf16_tests h3_tokenizer_tests \
+		h3_gguf_metal_tests h3_gguf_oracle \
 		h3_text_tests h3_real_prompt_test h3_real_dit_block_test \
 		h3_audio_gpu_tests h3_real_audio_vae_test h3_real_audio_encoder_test \
 		h3_av_mux_test \
