@@ -15,7 +15,7 @@
     {
       "name": "minimax_h3_ref2va_int8_convrot_h3c",
       "path": "/Volumes/SSD2T/models/MiniMax-H3-h3c-built/minimax_h3_ref2va_int8_convrot_h3c.safetensors",
-      "expected_sha256": "dd098ba96263fd29a75a11b249688e696cbf523007260f61aa9e78d8711ffeeb",
+      "expected_sha256": "0a52549c0893f6c90c892bf6e806fcd96dc16e7411ea62c1c807b39d43d95653",
       "size_bytes": 34038912128,
       "read_only": false,
       "build_pending": false,
