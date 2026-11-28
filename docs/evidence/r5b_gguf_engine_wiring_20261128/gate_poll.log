@@ -1,0 +1,6 @@
+06:02:31 swap_used=29117.69M  free = 1602.31M  (encrypted)M admit=[DENY ['swap hard', 'WARN wired 46% (Metal-pinned, incompressible)']] token=[{"holder":"df2-r44","acquired":1795902079,"expires":1795907779,"minutes":95}]
+06:05:31 swap_used=29101.69M  free = 1618.31M  (encrypted)M admit=[DENY ['swap hard', 'WARN wired 46% (Metal-pinned, incompressible)']] token=[{"holder":"df2-r44","acquired":1795902079,"expires":1795907779,"minutes":95}]
+06:08:31 swap_used=29093.69M  free = 1626.31M  (encrypted)M admit=[DENY ['swap hard', 'WARN wired 48% (Metal-pinned, incompressible)']] token=[{"holder":"df2-r44","acquired":1795902079,"expires":1795907779,"minutes":95}]
+06:14:23 swap=29093.69M  free = 1626.31M  (encrypted)M admit=DENY bench=[]
+06:20:38 swap=29093.69M  free = 1626.31M  (encrypted)M admit=DENY 57G resident-class
+06:2x finalize: swap plateau 29.09G static >=25min, resident-class daemons 57G (strata serve+comfyx+director); governor hard-DENY all dispatches 05:44-06:20; gpu_token held df2-r43(05:12-05:41)->df2-r44(lease to 07:18) whole window; CPU rerun + Metal-probe re-run not dispatched; mini_forward.json left empty (tool not run).
