@@ -7,7 +7,7 @@ sd-cli is a comparison oracle, never passed off as h3.c output.
 
 | 輪次 | 日期時間 | 目標 | 編譯 | 生成/測試結果 | 解析度×幀×步 + wall | 記憶體峰值 + swap peak | commit SHA | 判定 |
 |---|---|---|---|---|---|---|---|---|
-| R01 | 2026-11-29 12:30–12:36 CST | GGUF 接成生產正向路：load_tensor 統一 fallback + run_block/refiner 四線性點 GGUF matmul 路由，端到端最小 MP4 | EXIT=0 零警告；wiring 回歸 PASS 532/532 | h3 自產 MP4 256×256×39f+audio 1.625s/171KB；objective QA PASS（0 black/0 freeze、YAVG 86.7、YDIF motion ✓）；vision-QA blocked（本地 vision 模型未載入）；sd.cpp oracle 對比片待下一輪 | 256×256 × 25帧 × 2步, wall 330 s (load ~200s) | swap +0 (28.2G→28.2G), mem_free dip 47→44% recover; GPU busy 探針鍵此機不存在 | 2c769ec (code) + final evidence commit | PASS |
+| R01 | 2026-11-29 12:30–12:36 CST | GGUF 接成生產正向路：load_tensor 統一 fallback + run_block/refiner 四線性點 GGUF matmul 路由，端到端最小 MP4 | EXIT=0 零警告；wiring 回歸 PASS 532/532 | h3 自產 MP4 256×256×39f+audio 1.625s/171KB；objective QA PASS（0 black/0 freeze、YAVG 86.7、YDIF motion ✓）； vision 父代理目視複核（13:0x CST，經 8080 現役多模態模型）：三抽幀全為純雜訊場、無可辨識場景、分級 garbage——metrics PASS 高估，內容未收斂 | 256×256 × 25帧 × 2步, wall 330 s (load ~200s) | swap +0 (28.2G→28.2G), mem_free dip 47→44% recover; GPU busy 探針鍵此機不存在 | 2c769ec (code) + final evidence commit | PARTIAL（管線通、內容 FAIL） |
 
 ## R01 facts
 - Model GGUF: minimax_h3_fl2va_pruned-IQ1_S.gguf
