@@ -6,6 +6,18 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* R02 experiment knob: when set, timestep fed to the model = sigma
+ * (sd.cpp reference convention) instead of 1 - sigma, the Euler step
+ * consumes -model output, and velocity extrapolation is disabled. */
+static int h3_t_sigma_mode(void) {
+    static int cached = -1;
+    if (cached < 0) {
+        const char *env = getenv("H3_T_SIGMA_MODE");
+        cached = env && *env && strcmp(env, "0") != 0;
+    }
+    return cached;
+}
+
 enum {
     TIME_INPUT = 256,
     TIME_HIDDEN = 5376,
@@ -144,8 +156,13 @@ static int prepare_rows(h3_dit_schedule *schedule,
         return 0;
     }
     for (int step = 0; step < sigmas->steps; step++) {
-        times[schedule->video_rows[step]] = 1.0f - sigmas->video[step];
-        times[schedule->audio_rows[step]] = 1.0f - sigmas->audio[step];
+        if (h3_t_sigma_mode()) {
+            times[schedule->video_rows[step]] = sigmas->video[step];
+            times[schedule->audio_rows[step]] = sigmas->audio[step];
+        } else {
+            times[schedule->video_rows[step]] = 1.0f - sigmas->video[step];
+            times[schedule->audio_rows[step]] = 1.0f - sigmas->audio[step];
+        }
     }
     if (visual_condition) times[visual_condition_row] = 0.999f;
     if (audio_condition) times[audio_condition_row] = 1.0f;

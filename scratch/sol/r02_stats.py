@@ -45,5 +45,5 @@ print("SUMMARY " + json.dumps({
     "y_std_avg": round(float(vals("y_std").mean()), 2),
     "y_entropy_avg": round(float(vals("y_entropy").mean()), 3),
     "colorfulness_avg": round(float(vals("colorfulness").mean()), 2),
-    "inter_rmse_avg": round(float(vals("inter_rmse").mean()[1:] if n > 1 else [0]), 2),
+    "inter_rmse_avg": round(float(vals("inter_rmse")[1:].mean()) if n > 1 else 0.0, 2),
     "bright_range": [round(float(vals("y_mean").min()), 2), round(float(vals("y_mean").max()), 2)]}))

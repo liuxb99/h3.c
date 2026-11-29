@@ -1671,8 +1671,28 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
     h3_rng video_rng, audio_rng;
     h3_rng_seed(&video_rng, params->seed);
     h3_rng_seed(&audio_rng, params->seed);
-    h3_rng_fill_normal(&video_rng, video, video_count);
-    h3_rng_fill_normal(&audio_rng, audio, audio_count);
+    /* R02 input-alignment hooks (env-guarded, default off):
+     * H3_INIT_VIDEO_BIN = raw f32 [C*T*H*W] replacing video noise init;
+     * H3_ZERO_AUDIO = audio latent starts zero (match sd-cli silent run). */
+    const char *init_video_bin = getenv("H3_INIT_VIDEO_BIN");
+    if (init_video_bin && *init_video_bin) {
+        FILE *init_file = fopen(init_video_bin, "rb");
+        if (!init_file ||
+            fread(video, sizeof(*video), video_count, init_file) != video_count) {
+            if (init_file) fclose(init_file);
+            h3_set_error(ctx, "cannot load H3_INIT_VIDEO_BIN %s "
+                              "(want %zu f32 elements)", init_video_bin,
+                              video_count);
+            goto cleanup;
+        }
+        fclose(init_file);
+    } else {
+        h3_rng_fill_normal(&video_rng, video, video_count);
+    }
+    if (getenv("H3_ZERO_AUDIO") && *getenv("H3_ZERO_AUDIO"))
+        memset(audio, 0, audio_count * sizeof(*audio));
+    else
+        h3_rng_fill_normal(&audio_rng, audio, audio_count);
     if (!h3_dit_denoise_euler_preview(
             dit, video, audio, params->denoise_reuse,
             h3_dit_progress_bridge, &progress,

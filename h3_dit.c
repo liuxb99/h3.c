@@ -36,6 +36,17 @@ static void cond_debug(h3_dit *dit, const h3_gpu_tensor *input,
 #include <string.h>
 #include <time.h>
 
+/* R02 experiment knob (mirrors h3_dit_schedule.c): timestep = sigma,
+ * Euler consumes -model output, extrapolation disabled. */
+static int h3_t_sigma_mode(void) {
+    static int cached = -1;
+    if (cached < 0) {
+        const char *env = getenv("H3_T_SIGMA_MODE");
+        cached = env && *env && strcmp(env, "0") != 0;
+    }
+    return cached;
+}
+
 enum {
     TEXT_DIM = 5120,
     HIDDEN = 5376,

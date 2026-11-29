@@ -1,23 +1,16 @@
 #!/usr/bin/env python3
-# R02 tap diff between two H3_DUMP_DIR trees (gguf arm vs mainline arm).
-# usage: r02_tapcmp.py <dirA=gguf> <dirB=mainline>
-# For every tap present in both: rel_rms = ||A-B|| / ||B|| (B = reference), maxabs, cos.
-# Same seed => identical initial latents; deviations localize the first GGUF stage
-# that leaves BF16 reference tolerance (expect ~1e-2 quant noise for IQ1_S matmul
-# outputs; ~0 for passthrough taps like s0_t_emb/s0_cond_mean).
+# R02 tap diff between two H3_DUMP_DIR trees -> machine-readable JSON (Steering 4 schema).
+# usage: r02_tapcmp.py <dirA> <dirB> [out.json]
+# Per matched tap tag: cosine, rel_rmse, mean/std/min/max both sides, NaN/Inf counts.
 import os, re, sys, json
 import numpy as np
 
-DT = {"f32": np.float32, "f64": np.float64, "bf16": "bf16", "f16": np.float16, "u32": np.uint32}
+DT = {"f32": np.float32, "f64": np.float64, "f16": np.float16, "u32": np.uint32}
 
 def load(path, dtype, shape):
     if dtype == "bf16":
-        x = np.fromfile(path, np.uint16)
-        x = np.frombuffer(x.tobytes(), np.uint32) if False else x
-        u = np.zeros(x.size * 2, np.uint16)
         b = np.fromfile(path, np.uint8).reshape(-1, 2)
-        v = np.zeros(b.shape[0], np.uint32)
-        v[:] = (b[:, 0].astype(np.uint32) << 16) | (b[:, 1].astype(np.uint32) << 24)
+        v = (b[:, 1].astype(np.uint32) << 24) | (b[:, 0].astype(np.uint32) << 16)
         x = v.view(np.float32)
     else:
         x = np.fromfile(path, DT[dtype])
@@ -29,12 +22,11 @@ def scan(d):
         for fn in fns:
             if not fn.endswith(".raw"):
                 continue
-            stem = fn[:-4]
-            m = re.match(r"^(.+)_(\d+)x(\d+)_(f32|f64|bf16|f16|u32)$", stem)
+            m = re.match(r"^(.+)_(\d+)x(\d+)_(f32|f64|bf16|f16|u32)$", fn[:-4])
             if m:
                 tag, r_, c_, dt_ = m.group(1), int(m.group(2)), int(m.group(3)), m.group(4)
             else:
-                m2 = re.match(r"^(.+)_(f32|f64|bf16|f16|u32)$", stem)
+                m2 = re.match(r"^(.+)_(f32|f64|bf16|f16|u32)$", fn[:-4])
                 if not m2:
                     continue
                 tag, dt_ = m2.group(1), m2.group(2)
@@ -43,32 +35,50 @@ def scan(d):
     return taps
 
 dirA, dirB = sys.argv[1], sys.argv[2]
+out = sys.argv[3] if len(sys.argv) > 3 else None
+tag_filter = sys.argv[4] if len(sys.argv) > 4 else None   # optional regex (Steering4 subset runs)
 A, B = scan(dirA), scan(dirB)
-common = sorted(set(A) & set(B))
-print(f"# taps A-only={sorted(set(A)-set(B))[:5]}{'...' if len(set(A)-set(B))>5 else ''}")
-print("# tag,rel_rms,maxabs_rel,maxabs,cos_a_b,nanA,infA")
-bad = 0
-for tag in common:
+result = {"a_dir": dirA, "b_dir": dirB,
+          "a_only_tags": sorted(set(A) - set(B)), "b_only_tags": sorted(set(B) - set(A)),
+          "taps": []}
+for tag in sorted(set(A) & set(B)):
+    if tag_filter and not re.search(tag_filter, tag):
+        continue
     for (pa, dta, sha) in A[tag]:
         pb, dtb, shb = B[tag][0]
         try:
-            a = load(pa, dta, sha if sha[0] else None)
-            b = load(pb, dtb, shb if shb[0] else None)
+            a = load(pa, dta, sha if sha[0] else None).astype(np.float64)
+            b = load(pb, dtb, shb if shb[0] else None).astype(np.float64)
         except Exception as e:
-            print(f"# SKIP {tag}: {e}")
-            continue
-        if a.shape != b.shape or a.size != b.size:
-            print(f"# SKIP {tag}: shape {a.shape} vs {b.shape}")
-            continue
-        a = a.astype(np.float64); b = b.astype(np.float64)
-        nanA = int(np.isnan(a).sum()); infA = int(np.isinf(a).sum())
+            result["taps"].append({"tag": tag, "skip": str(e)}); continue
+        if a.shape != b.shape:
+            result["taps"].append({"tag": tag, "skip": f"shape {a.shape} vs {b.shape}"}); continue
+        nan_a, inf_a, nan_b, inf_b = (int(np.isnan(a).sum()), int(np.isinf(a).sum()),
+                                      int(np.isnan(b).sum()), int(np.isinf(b).sum()))
         den = float(np.sqrt((b * b).sum())) or 1e-12
-        rel = float(np.sqrt(((a - b) ** 2).sum()) / den)
-        dmax = float(np.abs(a - b).max())
-        dmaxrel = dmax / (float(np.abs(b).max()) or 1e-12)
-        cos = float((a * b).sum() / (np.sqrt((a*a).sum()) * np.sqrt((b*b).sum()) + 1e-12))
-        flag = ""
-        if rel > 0.08 or nanA or infA:
-            flag = "  <-- DEV"; bad += 1
-        print(f"{tag},{rel:.5f},{dmaxrel:.4f},{dmax:.4f},{cos:.4f},{nanA},{infA}{flag}")
-sys.exit(0 if bad == 0 else 1)
+        na, nb = np.sqrt((a * a).sum()), np.sqrt((b * b).sum())
+        e = a - b
+        ent = {"tag": tag, "shape": list(a.shape),
+               "cos": float((a * b).sum() / (na * nb + 1e-12)),
+               "rel_rmse": float(np.sqrt((e * e).sum()) / den),
+               "maxabs": float(np.abs(e).max()),
+               "a": {"mean": float(np.nanmean(a)), "std": float(np.nanstd(a)),
+                     "min": float(np.nanmin(a)), "max": float(np.nanmax(a))},
+               "b": {"mean": float(np.nanmean(b)), "std": float(np.nanstd(b)),
+                     "min": float(np.nanmin(b)), "max": float(np.nanmax(b))},
+               "nan_a": nan_a, "inf_a": inf_a, "nan_b": nan_b, "inf_b": inf_b,
+               "verdict": "OK"}
+        if ent["nan_a"] or ent["inf_a"] or ent["nan_b"] or ent["inf_b"]:
+            ent["verdict"] = "NONFINITE"
+        elif ent["cos"] < 0.98:
+            ent["verdict"] = "DIVERGED"
+        elif ent["rel_rmse"] > 0.08:
+            ent["verdict"] = "SUSPECT"
+        result["taps"].append(ent)
+txt = json.dumps(result, indent=1)
+if out:
+    open(out, "w").write(txt)
+else:
+    print(txt)
+div = [t["tag"] for t in result["taps"] if t.get("verdict") in ("DIVERGED", "NONFINITE")]
+print(f"# diverged={len(div)} suspect={sum(1 for t in result['taps'] if t.get('verdict')=='SUSPECT')} of {len(result['taps'])}", file=sys.stderr)
