@@ -91,6 +91,8 @@ def main():
         orc["denoised_output"].astype(np.float32)[:, :24]).ravel()
 
     report = {}
+    selfcheck = stats(x2.astype(np.float32), final_oracle)
+    report["_oracle_ladder_selfcheck"] = selfcheck
     for cell in CELLS:
         cdir = f"{D}/taps_cell_{cell}_cpu"
         if not os.path.isdir(cdir):
@@ -138,6 +140,11 @@ def main():
         json.dump(report, f, indent=1, ensure_ascii=False)
     print(f"wrote {out_path}")
     for cell, seg in report.items():
+        if cell.startswith("_"):
+            if "cos" in seg:
+                print(f"oracle selfcheck: x2 vs denoised cos={seg['cos']:.4f}"
+                      f" rmse={seg['rmse']:.4g}")
+            continue
         if "error" in seg:
             print(cell, seg)
             continue
