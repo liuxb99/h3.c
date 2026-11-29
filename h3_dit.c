@@ -362,6 +362,13 @@ static h3_gpu_tensor *dit_had(h3_dit *dit, uint32_t groupsize,
 
 static h3_gpu_tensor *bf2(h3_dit *dit, const char *name, uint64_t rows,
                           uint64_t columns, char *error, size_t error_size) {
+    if (dit->gguf && h3_weights_gguf_packed_iq1s(name)) {
+        /* IQ1_S matmul weights stay packed for the resident Metal GGUF
+           kernel: leave the bf16 slot empty (empty error = deliberate
+           skip, tolerated by LOAD2) and run_block routes this site. */
+        if (error && error_size) error[0] = '\0';
+        return NULL;
+    }
     if (h3_weight_is_quantized(dit->weights, name)) {
         /* Comfy int8 checkpoint: file holds I8 payload plus per-row F32
            scales plus a comfy_quant sidecar (semantics gate checked at
@@ -809,7 +816,7 @@ static int load_block(h3_dit *dit, h3_dit_block *block, const char *prefix,
 #define LOAD2(field, suffix, rows, columns) do {                               \
     snprintf(name, sizeof(name), "%s%s", prefix, suffix);                    \
     block->field = bf2(dit, name, rows, columns, error, error_size);            \
-    if (!block->field) return 0;                                                \
+    if (!block->field && error[0]) return 0;                                   \
 } while (0)
     LOAD1(norm1, "norm1.weight", HIDDEN);
     LOAD1(norm2, "norm2.weight", HIDDEN);
@@ -1059,6 +1066,11 @@ static int quantize_block_attention_out(h3_dit *dit, h3_dit_block *block,
     return 1;
 }
 
+static int dit_gguf_stage(h3_dit *dit, const char *engine_name,
+                          const h3_gpu_tensor *act, h3_gpu_tensor *out,
+                          uint32_t tokens, char *error, size_t error_size,
+                          const char *label);
+
 static int run_refiner_block(h3_dit *dit, const h3_dit_block *weight,
                              const char *tag,
                              h3_gpu_tensor *hidden, h3_gpu_tensor *norm,
@@ -1068,6 +1080,9 @@ static int run_refiner_block(h3_dit *dit, const h3_dit_block *weight,
                              h3_gpu_tensor *fc1, h3_gpu_tensor *activated,
                              char *error, size_t error_size) {
     uint32_t rows = dit->text_rows;
+    char gname[96];
+    const char *npfx = (tag && tag[2] == '1') ? "token_refiner.blocks.1."
+                                              : "token_refiner.blocks.0.";
     int subtap = dit->dump_active && getenv("H3_REFINE_SUBTAP") != NULL;
 #define SUBTAP(t, nm) do {                                                      \
     if (subtap) { char dn[64];                                                  \
@@ -1080,7 +1095,11 @@ static int run_refiner_block(h3_dit *dit, const h3_dit_block *weight,
     OP(h3_gpu_rms_norm_bf16(dit->gpu, norm, hidden, weight->norm1, rows,
                              HIDDEN, 1e-5f), "refiner attention norm");
     SUBTAP(norm, "norm1");
-    OP(h3_gpu_linear_bf16(dit->gpu, qkv, norm, weight->qkv, NULL, rows,
+    if (dit->gguf) {
+        snprintf(gname, sizeof gname, "%sattn.qkv_proj.weight", npfx);
+        if (!dit_gguf_stage(dit, gname, norm, qkv, rows, error, error_size,
+                            "refiner GGUF QKV")) return 0;
+    } else OP(h3_gpu_linear_bf16(dit->gpu, qkv, norm, weight->qkv, NULL, rows,
                            HIDDEN, INNER * 3), "refiner QKV");
     SUBTAP(qkv, "qkv");
     OP(h3_gpu_grouped_qkv_rope_bf16(
@@ -1093,7 +1112,12 @@ static int run_refiner_block(h3_dit *dit, const h3_dit_block *weight,
                          HEAD_DIM, 1.0f / sqrtf((float)HEAD_DIM)),
        "refiner attention");
     SUBTAP(heads, "sdpa");
-    OP(h3_gpu_linear_bf16(dit->gpu, branch, heads, weight->out, NULL, rows,
+    if (dit->gguf) {
+        snprintf(gname, sizeof gname, "%sattn.out_proj.weight", npfx);
+        if (!dit_gguf_stage(dit, gname, heads, branch, rows, error,
+                            error_size, "refiner GGUF attention output"))
+            return 0;
+    } else OP(h3_gpu_linear_bf16(dit->gpu, branch, heads, weight->out, NULL, rows,
                            INNER, HIDDEN), "refiner attention output");
     SUBTAP(branch, "outproj");
     OP(h3_gpu_add_bf16(dit->gpu, hidden, hidden, branch, rows * HIDDEN),
@@ -1101,11 +1125,19 @@ static int run_refiner_block(h3_dit *dit, const h3_dit_block *weight,
     SUBTAP(hidden, "resid");
     OP(h3_gpu_rms_norm_bf16(dit->gpu, norm, hidden, weight->norm2, rows,
                              HIDDEN, 1e-5f), "refiner MLP norm");
-    OP(h3_gpu_linear_bf16(dit->gpu, fc1, norm, weight->fc1, NULL, rows,
+    if (dit->gguf) {
+        snprintf(gname, sizeof gname, "%smlp.fc1.weight", npfx);
+        if (!dit_gguf_stage(dit, gname, norm, fc1, rows, error, error_size,
+                            "refiner GGUF MLP input")) return 0;
+    } else OP(h3_gpu_linear_bf16(dit->gpu, fc1, norm, weight->fc1, NULL, rows,
                            HIDDEN, FFN * 2), "refiner MLP input");
     OP(h3_gpu_swiglu_bf16(dit->gpu, activated, fc1, rows, FFN),
        "refiner SwiGLU");
-    OP(h3_gpu_linear_bf16(dit->gpu, branch, activated, weight->fc2, NULL,
+    if (dit->gguf) {
+        snprintf(gname, sizeof gname, "%smlp.fc2.weight", npfx);
+        if (!dit_gguf_stage(dit, gname, activated, branch, rows, error,
+                            error_size, "refiner GGUF MLP output")) return 0;
+    } else OP(h3_gpu_linear_bf16(dit->gpu, branch, activated, weight->fc2, NULL,
                            rows, FFN, HIDDEN), "refiner MLP output");
     OP(h3_gpu_add_bf16(dit->gpu, hidden, hidden, branch, rows * HIDDEN),
        "refiner MLP residual");
@@ -2023,8 +2055,9 @@ static h3_dit *load_dit(const char *weight_directory,
             if (dit->gguf_metal == NULL) goto failed;
             if (!h3_dit_gguf_bind_iq1s_metal(dit->gguf, dit->gguf_metal,
                                              error, error_size)) goto failed;
+            h3_weights_set_gguf_fallback(dit->gguf);
             fprintf(stderr,
-                    "\n[H3_GGUF_MODEL] %s: %zu tensors mapped, %zu IQ1_S weights resident (%.2f GiB packed), %zu adaln-table basis rows; engine forward still on h3c-built weights (routing = R5c)\n",
+                    "\n[H3_GGUF_MODEL] %s: %zu tensors mapped, %zu IQ1_S weights resident (%.2f GiB packed), %zu adaln-table basis rows; DiT forward routed through GGUF Metal matmul (R01)\n",
                     gguf_model,
                     h3_dit_gguf_entry_count(dit->gguf),
                     h3_dit_gguf_disposition_count(dit->gguf, H3_GGUF_DISP_IQ1S_METAL),
@@ -2064,6 +2097,20 @@ static h3_dit *load_dit(const char *weight_directory,
          getenv("H3_BENCH_INT8_QKV_AB"));
     dit->use_slower_grouped_quantizer = use_slower_grouped_quantizer;
     dit->use_int8_row_fc2 = dit->int8_mlp && use_int8_row_fc2;
+    if (dit->gguf) {
+        /* R01 GGUF forward: IQ1_S matmul weights stay packed in resident
+           Metal buffers and every linear site (qkv/out/fc1/fc2, refiners
+           included) routes through the GGUF matmul stages in run_block /
+           run_refiner_block.  The safetensors-only int8/convrot paths have
+           no GGUF payloads, so they are forced off here. */
+        dit->fused_mlp = 0;
+        dit->native_int8 = 0;
+        dit->int8_mlp = 0;
+        dit->int8_qkv = 0;
+        dit->int8_attention_out = 0;
+        dit->use_int8_row_fc2 = 0;
+        dit->nax_mlp = 0;
+    }
     dit->keep_bf16_mlp = dit->int8_mlp &&
         (getenv("H3_INT8_KEEP_BF16_MLP") ||
          getenv("H3_BENCH_INT8_MLP_AB") ||
@@ -2748,6 +2795,84 @@ static void cond_debug(h3_dit *dit, const h3_gpu_tensor *input,
     (void)h3_gpu_begin(dit->gpu);
 }
 
+/* R01 GGUF forward stage: drive one IQ1_S matmul site through the
+   resident GGUF Metal kernel.  The engine command chain is drained so the
+   bf16 activation can be read back, widened to f32, multiplied on the
+   packed weight (act @ W-transpose -> f32), rounded RNE back to bf16 and
+   written into the output slot, then the chain is reopened.  Correctness
+   first: this host round-trip costs more than the fused kernels, and the
+   ggml-metal simdgroup port is tracked as a separate milestone. */
+static int dit_gguf_stage(h3_dit *dit, const char *engine_name,
+                          const h3_gpu_tensor *act, h3_gpu_tensor *out,
+                          uint32_t tokens, char *error, size_t error_size,
+                          const char *label) {
+    const h3_dit_gguf_entry *entry = h3_dit_gguf_find(dit->gguf, engine_name);
+    if (!entry || entry->disp != H3_GGUF_DISP_IQ1S_METAL) {
+        fail(error, error_size, "GGUF stage %s: registry entry missing",
+             engine_name);
+        return 0;
+    }
+    const h3_gguf_metal_weight *weight =
+        h3_dit_gguf_metal_weight(dit->gguf, engine_name);
+    if (!weight) {
+        fail(error, error_size, "GGUF stage %s: metal weight not bound",
+             engine_name);
+        return 0;
+    }
+    const size_t in_count = (size_t)tokens * (size_t)entry->cols;
+    const size_t out_count = (size_t)tokens * (size_t)entry->rows;
+    uint16_t *act_bf16 = malloc(in_count * sizeof *act_bf16);
+    float *act_f32 = malloc(in_count * sizeof *act_f32);
+    float *out_f32 = malloc(out_count * sizeof *out_f32);
+    uint16_t *out_bf16 = malloc(out_count * sizeof *out_bf16);
+    if (!act_bf16 || !act_f32 || !out_f32 || !out_bf16) {
+        fail(error, error_size, "GGUF stage %s: out of memory", label);
+        free(act_bf16); free(act_f32); free(out_f32); free(out_bf16);
+        return 0;
+    }
+    int ok = 0;
+    if (!h3_gpu_submit(dit->gpu)) {
+        fail(error, error_size, "%s: chain drain failed: %s", label,
+             h3_gpu_error(dit->gpu));
+        goto done;
+    }
+    if (!h3_gpu_tensor_read_bf16(act, act_bf16, in_count)) {
+        fail(error, error_size, "%s: activation readback failed: %s", label,
+             h3_gpu_error(dit->gpu));
+        goto done;
+    }
+    for (size_t index = 0; index < in_count; index++) {
+        uint32_t bits = (uint32_t)act_bf16[index] << 16;
+        memcpy(&act_f32[index], &bits, sizeof bits);
+    }
+    if (!h3_dit_mm_gguf(dit->gguf_metal, weight, act_f32, (int)tokens,
+                        out_f32, error, error_size)) {
+        if (error && error_size && !error[0])
+            fail(error, error_size, "%s: GGUF matmul failed", label);
+        goto done;
+    }
+    if (!h3_gpu_begin(dit->gpu)) {
+        fail(error, error_size, "%s: chain reopen failed: %s", label,
+             h3_gpu_error(dit->gpu));
+        goto done;
+    }
+    for (size_t index = 0; index < out_count; index++) {
+        uint32_t bits;
+        memcpy(&bits, &out_f32[index], sizeof bits);
+        bits += 0x7fffu + ((bits >> 16) & 1u);  /* RNE, kernel parity */
+        out_bf16[index] = (uint16_t)(bits >> 16);
+    }
+    if (!h3_gpu_tensor_write_bf16(out, out_bf16, out_count)) {
+        fail(error, error_size, "%s: output write failed: %s", label,
+             h3_gpu_error(dit->gpu));
+        goto done;
+    }
+    ok = 1;
+done:
+    free(act_bf16); free(act_f32); free(out_f32); free(out_bf16);
+    return ok;
+}
+
 static int run_block(h3_dit *dit, unsigned index, int step,
                      h3_dit_block *weight,
                      int attention_adaln_ready,
@@ -2812,7 +2937,19 @@ static int run_block(h3_dit *dit, unsigned index, int step,
                 fprintf(stderr, "h3 dump: resume failed at attn adaln\n");
         }
     }
-    if (dit->int8_qkv && !getenv("H3_DISABLE_INT8_QKV")) {
+    if (dit->gguf) {
+        char gname[160];
+        snprintf(gname, sizeof gname,
+                 "blocks.%u.attn.qkv_proj.weight", index);
+        if (!dit_gguf_stage(dit, gname, dit->mod_attention, dit->qkv,
+                            rows, error, error_size, "DiT GGUF QKV"))
+            return 0;
+        OP(h3_gpu_grouped_qkv_rope_bf16(
+            dit->gpu, dit->query, dit->key, dit->value, dit->qkv,
+            weight->q_norm, weight->k_norm, rope_cos, rope_sin,
+            rows, HEADS, HEAD_DIM, ROPE_HALF, 1e-5f),
+           "DiT GGUF QKV norm/RoPE");
+    } else if (dit->int8_qkv && !getenv("H3_DISABLE_INT8_QKV")) {
         OP(h3_gpu_grouped_qkv_linear_rope_int8(
             dit->gpu, dit->query, dit->key, dit->value,
             dit->int8_activation, dit->int8_activation_scales,
@@ -2933,6 +3070,14 @@ static int run_block(h3_dit *dit, unsigned index, int step,
                 weight->out_int8, weight->out_scales, rows, INNER, HIDDEN,
                 dit->use_slower_uncached_int8_scales),
                "DiT int8 attention output");
+    } else if (dit->gguf) {
+        char gname[160];
+        snprintf(gname, sizeof gname, "blocks.%u.attn.out_proj.weight",
+                 index);
+        if (!dit_gguf_stage(dit, gname, dit->attention_heads,
+                            dit->attention_output, rows, error, error_size,
+                            "DiT GGUF attention output"))
+            return 0;
     } else {
         OP(h3_gpu_linear_bf16(dit->gpu, dit->attention_output,
             dit->attention_heads, weight->out, NULL, rows, INNER, HIDDEN),
@@ -2987,7 +3132,19 @@ static int run_block(h3_dit *dit, unsigned index, int step,
     }
     h3_gpu_tensor *mlp_output = dit->activation_aliases ?
         dit->attention_output : dit->mlp_output;
-    if (dit->native_int8 && weight->fc2_int8) {
+    if (dit->gguf) {
+        char gname[160];
+        snprintf(gname, sizeof gname, "blocks.%u.mlp.fc1.weight", index);
+        if (!dit_gguf_stage(dit, gname, dit->mod_mlp, dit->fc1, rows,
+                            error, error_size, "DiT GGUF MLP input"))
+            return 0;
+        OP(h3_gpu_swiglu_bf16(dit->gpu, dit->activated, dit->fc1, rows, FFN),
+           "DiT SwiGLU");
+        snprintf(gname, sizeof gname, "blocks.%u.mlp.fc2.weight", index);
+        if (!dit_gguf_stage(dit, gname, dit->activated, mlp_output, rows,
+                            error, error_size, "DiT GGUF MLP output"))
+            return 0;
+    } else if (dit->native_int8 && weight->fc2_int8) {
         /* Native convrot space: FC1 stays BF16; its SwiGLU output is
          * rotated and quantized by the linear_int8 layout wrapper, and the
          * file's rotated FC2 int8 consumes it in the same Hadamard basis. */
@@ -4203,6 +4360,7 @@ void h3_dit_free(h3_dit *dit) {
     FREE(previous_audio_velocity); FREE(previous_video_velocity);
 #undef FREE
     if (dit->gguf != NULL) {
+        h3_weights_set_gguf_fallback(NULL);
         h3_dit_gguf_free(dit->gguf);
         dit->gguf = NULL;
     }

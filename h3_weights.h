@@ -56,4 +56,13 @@ h3_gpu_tensor *h3_weight_load_bf16_auto(const h3_weight_store *store,
                                         uint64_t rows, uint64_t columns,
                                         char *error, size_t error_size);
 
+/* Unified loader fallback (R01): register a scanned h3_dit_gguf binding
+   (opaque here to avoid an include cycle) so weight lookups the safetensors
+   store cannot answer widen from the GGUF file.  Pass NULL to detach.
+   IQ1_S matmul weights never widen: h3_weights_gguf_packed_iq1s tells the
+   engine to leave such slots empty and route them through the resident
+   Metal GGUF kernel instead. */
+void h3_weights_set_gguf_fallback(const void *gguf);
+int h3_weights_gguf_packed_iq1s(const char *name);
+
 #endif

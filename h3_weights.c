@@ -7,10 +7,102 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "h3_dit_gguf.h"
+
 struct h3_weight_store {
     h3_st_header *headers;
     size_t count;
 };
+
+static void fail(char *error, size_t error_size, const char *format, ...);
+
+/* Unified loader fallback (R01): when a GGUF binding is registered, a
+   tensor the safetensors store cannot answer widens from the GGUF file
+   instead of failing, so TE/VAE/DiT share one load interface.  IQ1_S
+   matmul weights deliberately refuse to widen: they stay packed and the
+   engine forward routes them through the resident Metal GGUF kernel. */
+static const h3_dit_gguf *g_gguf_fallback;
+
+void h3_weights_set_gguf_fallback(const void *gguf) {
+    g_gguf_fallback = (const h3_dit_gguf *)gguf;
+}
+
+static int gguf_fallback_iq1s(const char *name) {
+    const h3_dit_gguf_entry *entry =
+        g_gguf_fallback ? h3_dit_gguf_find(g_gguf_fallback, name) : NULL;
+    return entry && entry->disp == H3_GGUF_DISP_IQ1S_METAL;
+}
+
+int h3_weights_gguf_packed_iq1s(const char *name) {
+    return gguf_fallback_iq1s(name);
+}
+
+static h3_gpu_tensor *gguf_fallback_tensor(const char *name, h3_gpu *gpu,
+                                           int ndim, const uint64_t *shape,
+                                           int want_bf16,
+                                           char *error, size_t error_size) {
+    const h3_dit_gguf_entry *entry =
+        h3_dit_gguf_find(g_gguf_fallback, name);
+    if (!entry) return NULL;
+    if (entry->disp == H3_GGUF_DISP_IQ1S_METAL) {
+        fail(error, error_size,
+             "weight %s is IQ1_S: it must stay packed for the GGUF "
+             "Metal forward path", name);
+        return NULL;
+    }
+    uint64_t rows = shape[0];
+    uint64_t columns = ndim == 1 ? 1 : (ndim == 2 ? shape[1] : 0);
+    if ((ndim != 1 && ndim != 2) || !columns ||
+        entry->rows != rows || entry->cols != columns) {
+        fail(error, error_size,
+             "GGUF fallback shape mismatch for %s (engine wants %dD "
+             "%llu x %llu, GGUF registry has %llu x %llu)", name, ndim,
+             (unsigned long long)rows, (unsigned long long)columns,
+             (unsigned long long)entry->rows,
+             (unsigned long long)entry->cols);
+        return NULL;
+    }
+    size_t elements = (size_t)rows * (size_t)columns;
+    if (elements > (64u << 20)) {
+        fail(error, error_size, "GGUF fallback tensor %s too large (%zu)",
+             name, elements);
+        return NULL;
+    }
+    float *host = malloc(elements * sizeof(float));
+    if (!host) {
+        fail(error, error_size, "out of memory widening GGUF weight %s",
+             name);
+        return NULL;
+    }
+    int ok = h3_dit_gguf_expand_f32(g_gguf_fallback, entry->engine_name,
+                                    host, elements, error, error_size);
+    if (!ok) { free(host); return NULL; }
+    h3_gpu_tensor *result = NULL;
+    if (want_bf16) {
+        uint16_t *bf = malloc(elements * sizeof(uint16_t));
+        if (!bf) {
+            fail(error, error_size, "out of memory converting %s", name);
+            free(host);
+            return NULL;
+        }
+        for (size_t index = 0; index < elements; index++) {
+            uint32_t bits;
+            memcpy(&bits, &host[index], sizeof bits);
+            /* round-to-nearest-even into bf16, matching the Metal kernels */
+            bits += 0x7fffu + ((bits >> 16) & 1u);
+            bf[index] = (uint16_t)(bits >> 16);
+        }
+        result = h3_gpu_tensor_from_bf16(gpu, bf, elements);
+        free(bf);
+    } else {
+        result = h3_gpu_tensor_from_f32(gpu, host, elements);
+    }
+    free(host);
+    if (!result)
+        fail(error, error_size, "cannot upload GGUF weight %s: %s", name,
+             h3_gpu_error(gpu));
+    return result;
+}
 
 static void fail(char *error, size_t error_size, const char *format, ...) {
     if (!error || !error_size) return;
@@ -80,6 +172,19 @@ h3_weight_store *h3_weight_store_open(const char *directory,
         count++;
     }
     closedir(stream);
+    if (!count && getenv("H3_GGUF_MODEL")) {
+        /* GGUF-backed transformer dirs carry no safetensors by design:
+           every DiT weight arrives through the GGUF fallback (or stays
+           packed IQ1_S in the Metal path).  Open an empty store so the
+           TE/VAE/DiT code keeps one interface. */
+        free_paths(paths, count);
+        h3_weight_store *empty = calloc(1, sizeof *empty);
+        if (!empty) {
+            fail(error, error_size, "out of memory opening %s", directory);
+            return NULL;
+        }
+        return empty;
+    }
     if (!count) {
         fail(error, error_size, "no safetensors shards in %s", directory);
         free(paths);
@@ -278,6 +383,13 @@ static h3_gpu_tensor *load_tensor(const h3_weight_store *store, h3_gpu *gpu,
     const h3_st_header *header = NULL;
     const h3_st_tensor *tensor = h3_weight_find(store, name, &header);
     if (!tensor) {
+        if (g_gguf_fallback) {
+            h3_gpu_tensor *widened = gguf_fallback_tensor(
+                name, gpu, ndim, shape, dtype == H3_DTYPE_BF16, error,
+                error_size);
+            if (widened) return widened;
+            if (error && error[0]) return NULL;  /* iq1_s refusal etc. */
+        }
         fail(error, error_size, "required weight is absent: %s", name);
         return NULL;
     }
