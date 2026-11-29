@@ -147,6 +147,25 @@ int h3_schedule_build(int steps, h3_sigma_schedule *schedule) {
     return 1;
 }
 
+/* R02 reference-parity knob: H3_SIGMA_VIDEO_CSV = comma-separated video
+ * sigmas (one per step, terminal 0 implied) overriding the shifted grid,
+ * so h3 can run the exact sigma sequence of a reference engine. */
+static int h3_apply_sigma_csv(h3_sigma_schedule *schedule, int steps) {
+    const char *csv = getenv("H3_SIGMA_VIDEO_CSV");
+    if (!csv || !*csv) return 1;
+    const char *p = csv;
+    for (int index = 0; index < steps; index++) {
+        char *end = NULL;
+        float value = strtof(p, &end);
+        if (!end || end == p) return 0;
+        schedule->video[index] = value;
+        p = end;
+        while (*p == ',' || *p == ' ') p++;
+    }
+    schedule->video[steps] = 0.0f;
+    return 1;
+}
+
 int h3_serving_schedule_build(int evaluations, h3_sigma_schedule *schedule) {
     if (!schedule || evaluations < 2 || evaluations > H3_MAX_STEPS) return 0;
     memset(schedule, 0, sizeof(*schedule));
@@ -161,6 +180,10 @@ int h3_serving_schedule_build(int evaluations, h3_sigma_schedule *schedule) {
     }
     schedule->video[evaluations] = 0.0f;
     schedule->audio[evaluations] = 0.0f;
+    if (!h3_apply_sigma_csv(schedule, evaluations)) {
+        memset(schedule, 0, sizeof(*schedule));
+        return 0;
+    }
     return 1;
 }
 

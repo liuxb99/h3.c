@@ -133,6 +133,17 @@ static int prepare_rows(h3_dit_schedule *schedule,
     if (visual_condition) visual_condition_row = count++;
     if (audio_condition) audio_condition_row = count++;
     for (int step = 0; step < sigmas->steps; step++) {
+        if (h3_t_sigma_mode()) {
+            /* sd.cpp reference semantics: conditioning tokens share the
+             * step's own timestep row (one timestep value per step). */
+            if (visual_condition)
+                schedule->visual_condition_rows[step] =
+                    schedule->video_rows[step];
+            if (audio_condition)
+                schedule->audio_condition_rows[step] =
+                    schedule->audio_rows[step];
+            continue;
+        }
         float video = 1.0f - sigmas->video[step];
         float audio = 1.0f - sigmas->audio[step];
         if (visual_condition)

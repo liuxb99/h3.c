@@ -36,13 +36,27 @@ static void cond_debug(h3_dit *dit, const h3_gpu_tensor *input,
 #include <string.h>
 #include <time.h>
 
-/* R02 experiment knob (mirrors h3_dit_schedule.c): timestep = sigma,
- * Euler consumes -model output, extrapolation disabled. */
+/* R02 experiment knob (mirrors h3_dit_schedule.c): conditioning timestep =
+ * sigma instead of 1 - sigma.  Toggles the TIME MAPPING only. */
 static int h3_t_sigma_mode(void) {
     static int cached = -1;
     if (cached < 0) {
         const char *env = getenv("H3_T_SIGMA_MODE");
         cached = env && *env && strcmp(env, "0") != 0;
+    }
+    return cached;
+}
+
+/* R02 prediction-consumption knob (independent of the time mapping):
+ * 0 = native velocity semantics (extrapolation enabled, Euler delta =
+ *     sigma - sigma_next);
+ * 1 = reference eps semantics (no extrapolation, Euler delta =
+ *     sigma_next - sigma, denoised = x - sigma * model output). */
+static int h3_pred_mode(void) {
+    static int cached = -1;
+    if (cached < 0) {
+        const char *env = getenv("H3_PRED_MODE");
+        cached = env && *env && strcmp(env, "0") != 0 ? 1 : 0;
     }
     return cached;
 }
@@ -3999,16 +4013,25 @@ static int denoise_euler_gpu(h3_dit *dit, float *video_latent,
         }
         if (!ok) break;
 
-        float video_ratio = evaluate ? 0.0f : extrapolation_ratio(
+        int pred_mode = h3_pred_mode();
+        float video_ratio = (evaluate || pred_mode) ? 0.0f : extrapolation_ratio(
             dit->sigmas.video[step], dit->sigmas.video[last_evaluated],
             previous_evaluated >= 0
                 ? dit->sigmas.video[previous_evaluated] : 0.0f,
             previous_evaluated >= 0);
-        float audio_ratio = evaluate ? 0.0f : extrapolation_ratio(
+        float audio_ratio = (evaluate || pred_mode) ? 0.0f : extrapolation_ratio(
             dit->sigmas.audio[step], dit->sigmas.audio[last_evaluated],
             previous_evaluated >= 0
                 ? dit->sigmas.audio[previous_evaluated] : 0.0f,
             previous_evaluated >= 0);
+        /* eps mode: model output is noise for the reference engine, so the
+         * Euler delta is (sigma_next - sigma), not (sigma - sigma_next). */
+        float video_delta = pred_mode
+            ? dit->sigmas.video[step + 1] - dit->sigmas.video[step]
+            : dit->sigmas.video[step] - dit->sigmas.video[step + 1];
+        float audio_delta = pred_mode
+            ? dit->sigmas.audio[step + 1] - dit->sigmas.audio[step]
+            : dit->sigmas.audio[step] - dit->sigmas.audio[step + 1];
         const h3_gpu_tensor *previous_video = previous_evaluated >= 0
             ? dit->previous_video_velocity : dit->video_output_bf16;
         const h3_gpu_tensor *previous_audio = previous_evaluated >= 0
@@ -4016,12 +4039,12 @@ static int denoise_euler_gpu(h3_dit *dit, float *video_latent,
         ok = gpu_op(dit, h3_gpu_euler_bf16(
                 dit->gpu, dit->video_input, video_offset,
                 dit->video_output_bf16, previous_video, (uint32_t)video_count,
-                dit->sigmas.video[step] - dit->sigmas.video[step + 1],
+                video_delta,
                 video_ratio), error, error_size, "GPU video Euler step") &&
              gpu_op(dit, h3_gpu_euler_bf16(
                 dit->gpu, dit->audio_input, audio_offset,
                 dit->audio_output_bf16, previous_audio, (uint32_t)audio_count,
-                dit->sigmas.audio[step] - dit->sigmas.audio[step + 1],
+                audio_delta,
                 audio_ratio), error, error_size, "GPU audio Euler step");
         if (ok && (evaluate || preview)) {
             int finish = preview || step + 1 == dit->sigmas.steps ||
@@ -4143,15 +4166,17 @@ int h3_dit_denoise(h3_dit *dit, float *video_latent, float *audio_latent,
         float sigma = dit->sigmas.video[step];
         float timestep = 1.0f - sigma;
         float sigma_from_timestep = 1.0f - timestep;
+        float velocity_sign = h3_pred_mode() ? -1.0f : 1.0f;
         float audio_slope = (float)h3_time_shift_slope(
             sigma, H3_VIDEO_SIGMA_SHIFT, H3_AUDIO_SIGMA_SHIFT);
         if (ok) {
             for (size_t index = 0; index < video_count; index++)
                 video_denoised[index] = video_latent[index] +
-                    sigma_from_timestep * video_velocity[index];
+                    sigma_from_timestep * velocity_sign * video_velocity[index];
             for (size_t index = 0; index < audio_count; index++)
                 audio_denoised[index] = audio_latent[index] +
-                    sigma_from_timestep * audio_velocity[index] * audio_slope;
+                    sigma_from_timestep * velocity_sign *
+                    audio_velocity[index] * audio_slope;
             ok = h3_res_step(video_next, video_latent, video_denoised,
                              step ? old_video : NULL, video_count,
                              dit->sigmas.video, step, dit->sigmas.steps) &&
@@ -4215,6 +4240,34 @@ int h3_dit_denoise_euler_preview(
                 custom_count > 0 ? "custom" : "selected", selected_count);
     size_t video_count = h3_dit_video_elements(dit);
     size_t audio_count = h3_dit_audio_elements(dit);
+    if (h3_dump_dir() && !dit->dump_done) {
+        /* CPU Euler sampler: host-side ladder taps. All taps in this mode
+         * use the unpatched [c][t][h][w] element order (count x 1 shape). */
+        dit->dump_active = 1;
+        dit->dump_all = getenv("H3_DUMP_ALL") != NULL;
+        dit->dump_step = -1;
+        dit->dump_block = 0;
+        dit_dump_raw(dit, video_latent, video_count * sizeof(*video_latent),
+                     "step0_denoise_input_latents",
+                     (uint32_t)video_count, 1, "f32");
+        char cpu_meta[512];
+        snprintf(cpu_meta, sizeof(cpu_meta), "%s/meta.txt", h3_dump_dir());
+        FILE *cpu_meta_file = fopen(cpu_meta, "wb");
+        if (cpu_meta_file) {
+            fprintf(cpu_meta_file, "cpu_sampler 1\nsteps %d\nlatent_c %d\n"
+                    "latent_t %d\nlatent_h %d\nlatent_w %d\n"
+                    "tap_order unpatched_c_t_h_w\n", dit->sigmas.steps,
+                    VIDEO_CHANNELS, dit->latent_t, dit->latent_h,
+                    dit->latent_w);
+            for (int step = 0; step <= dit->sigmas.steps; step++) {
+                fprintf(cpu_meta_file, "sigma_video %d %.10g\n", step,
+                        dit->sigmas.video[step]);
+                fprintf(cpu_meta_file, "sigma_audio %d %.10g\n", step,
+                        dit->sigmas.audio[step]);
+            }
+            fclose(cpu_meta_file);
+        }
+    }
     float *video_velocity = malloc(video_count * sizeof(*video_velocity));
     float *audio_velocity = malloc(audio_count * sizeof(*audio_velocity));
     float *last_video = reuse_interval > 1
@@ -4247,6 +4300,15 @@ int h3_dit_denoise_euler_preview(
             ok = h3_dit_forward(dit, step, video_latent, audio_latent,
                                 video_velocity, audio_velocity,
                                 error, error_size);
+            if (ok && dit->dump_active && dit->dump_all) {
+                /* Ladder tap 1: raw DiT/model output before any
+                 * prediction-mode conversion. */
+                char tag[96];
+                snprintf(tag, sizeof(tag), "s%d_model_raw_f32", step);
+                dit_dump_raw(dit, video_velocity,
+                             video_count * sizeof(*video_velocity),
+                             tag, (uint32_t)video_count, 1, "f32");
+            }
             if (ok && reuse_interval > 1) {
                 if (last_evaluated >= 0) {
                     memcpy(previous_video, last_video,
@@ -4261,6 +4323,13 @@ int h3_dit_denoise_euler_preview(
                        audio_count * sizeof(*last_audio));
                 last_evaluated = step;
             }
+        } else if (h3_pred_mode()) {
+            /* eps mode: reuse the last evaluated output unchanged;
+             * the extrapolation term models native velocity only. */
+            memcpy(video_velocity, last_video,
+                   video_count * sizeof(*video_velocity));
+            memcpy(audio_velocity, last_audio,
+                   audio_count * sizeof(*audio_velocity));
         } else {
             extrapolate_velocity(
                 video_velocity, last_video, previous_video, video_count,
@@ -4275,6 +4344,22 @@ int h3_dit_denoise_euler_preview(
                     ? dit->sigmas.audio[previous_evaluated] : 0.0f,
                 previous_evaluated >= 0);
         }
+        if (ok && h3_pred_mode()) {
+            /* eps mode: sample += (sigma_next - sigma) * output. */
+            for (size_t index = 0; index < video_count; index++)
+                video_velocity[index] = -video_velocity[index];
+            for (size_t index = 0; index < audio_count; index++)
+                audio_velocity[index] = -audio_velocity[index];
+        }
+        if (ok && dit->dump_active && dit->dump_all) {
+            /* Ladder tap 2: prediction after mode conversion (the exact
+             * quantity Euler consumes). */
+            char tag[96];
+            snprintf(tag, sizeof(tag), "s%d_pred_f32", step);
+            dit_dump_raw(dit, video_velocity,
+                         video_count * sizeof(*video_velocity),
+                         tag, (uint32_t)video_count, 1, "f32");
+        }
         if (ok) {
             ok = h3_euler_velocity_step(
                      video_latent, video_velocity, video_count,
@@ -4285,6 +4370,14 @@ int h3_dit_denoise_euler_preview(
             if (!ok) fail(error, error_size,
                           "Euler solver rejected step %d", step);
         }
+        if (ok && dit->dump_active && dit->dump_all) {
+            /* Ladder tap 3: updated latent after the Euler step. */
+            char tag[96];
+            snprintf(tag, sizeof(tag), "s%d_latent_after_euler_f32", step);
+            dit_dump_raw(dit, video_latent,
+                         video_count * sizeof(*video_latent),
+                         tag, (uint32_t)video_count, 1, "f32");
+        }
         if (ok && preview &&
             preview(step + 1, dit->sigmas.steps, video_latent, video_count,
                     preview_opaque)) {
@@ -4294,6 +4387,14 @@ int h3_dit_denoise_euler_preview(
         }
         if (ok) report(progress, progress_opaque, "denoise", step + 1,
                        dit->sigmas.steps);
+    }
+    if (dit->dump_active) {
+        if (dit->dump_all)
+            dit_dump_raw(dit, video_latent,
+                         video_count * sizeof(*video_latent),
+                         "video_latent_final_f32",
+                         (uint32_t)video_count, 1, "f32");
+        dit->dump_active = 0;
     }
     free(video_velocity);
     free(audio_velocity);
