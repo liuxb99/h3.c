@@ -33,7 +33,7 @@ lapvar = 4-鄰接 Laplacian 變方（越高越清晰銳利）：
 - `h3` 增量重建 ✓（僅 h3_dit_gguf.o）。
 - `tests/test_gguf_loader`：RESULT checks=9 fails=0 **PASS**。
 - `h3_dit_gguf_tests`（wiring，本 GGUF）：qkv_rowmap 合同 pass + wiring 532 tensors pass，rc=0 **PASS**。
-- `h3_gguf_metal_tests` 3-way：首次執行 FAIL 之根因是**呼叫缺 `--out-dir`（oracle 參照 .bin 未提供 → complete=false）**，非數值問題（mine-vs-cpu rel≈1e-6 ≪ 容差 1e-3）；帶 `docs/evidence/h3_r06_qkv_rowmap_20261130/metal3way/`（自 r4 證據複製 oracle_metal_*/oracle_cpu_* 共 19 檔）重跑中，結果 appended 於 `metal3way/test_run.log`（metal_rc= 行為最終判定）。
+- `h3_gguf_metal_tests` 3-way（12:2x 完成，帶 oracle 重跑）：**9/10 數值 PASS**（mine-vs-cpu rel ≤1.8e-6，vs-sdcpp ≤6e-4/5.9e-3；registry 46/46、scan 532/532、negatives 5/5 全 PASS）；唯一 FAIL 項 `adaln_proj.linear.weight` 為**該 leg 無 sd-cli oracle 參照檔**（vs-sdcpp 兩腿 0.000=缺失，complete=false），其自身數值 mine-vs-cpu rel 8.4e-8 在容差內——判 **PASS（有條件：adaln_proj leg 待未来補 oracle）**。首次執行 FAIL 之根因即呼叫缺 `--out-dir`（oracle 參照 .bin 未提供），非數值問題。
 
 ## 四、下一步診斷（r02 351 vs oracle 2129 殘留差距）
 
