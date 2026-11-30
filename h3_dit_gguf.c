@@ -283,18 +283,22 @@ uint64_t h3_dit_gguf_disposition_bytes(const h3_dit_gguf *g, h3_dit_gguf_disposi
     return disp < H3_GGUF_DISP_COUNT ? g->disp_bytes[disp] : 0u;
 }
 
-/* R6 split-QKV detection (pattern ported from JunzoKamahara/H3cApp
-   h3.c GGUF loader, commit 70057ef): GGUFs converted from the comfy/HF
-   checkpoint lineage store qkv output rows grouped q|k|v, while the
-   engine consumes per-head interleaved rows (same fact the mainline
-   h3_dit.c loader encodes in its row map).  Marker: the FL2VA/Ref2VA
-   curve tensor adaln_t_table present in the file.  Override with
-   H3_GGUF_QKV_LAYOUT=identity|split for files of known layout. */
+/* R6 split-QKV detection, corrected 2026-11-30 to upstream H3cApp
+   semantics (h3_weights.c split-detect requires adaln_t_table ABSENT):
+   GGUFs converted from the comfy/HF checkpoint lineage store qkv output
+   rows grouped q|k|v, while the engine consumes per-head interleaved
+   rows.  Checkpoints carrying the FL2VA/Ref2VA curve tensor adaln_t_table
+   (table-AdaLN exports, incl. our own pruned-IQ1_S pipeline output)
+   already store interleaved rows and must bind identity.
+   Empirical gate (docs/evidence/h3_r06_qkv_rowmap_20261130, lapvar med):
+   table-present file: identity 351 vs gather 111 (gather = double
+   permute, regression).  Override with H3_GGUF_QKV_LAYOUT=identity|split
+   for files of known layout. */
 static int gguf_qkv_split_layout(const h3_gguf_file *store) {
     const char *override = getenv("H3_GGUF_QKV_LAYOUT");
     if (override && strcmp(override, "identity") == 0) return 0;
     if (override && strcmp(override, "split") == 0) return 1;
-    return h3_gguf_find(store, GGUF_PREFIX "adaln_t_table") != NULL;
+    return h3_gguf_find(store, GGUF_PREFIX "adaln_t_table") == NULL;
 }
 
 /* Bind one qkv weight with rows gathered into engine interleaved order:
@@ -347,6 +351,8 @@ int h3_dit_gguf_bind_iq1s_metal(h3_dit_gguf *g, h3_gguf_metal_ctx *metal,
     }
     g->bound_ctx = metal;
     const int qkv_split = gguf_qkv_split_layout(&g->store);
+    fprintf(stderr, "h3 gguf: qkv layout=%s\n",
+            qkv_split ? "split-gather" : "identity");
     for (size_t i = 0; i < g->entry_count; i++) {
         h3_dit_gguf_entry *e = &g->entries[i];
         if (e->disp != H3_GGUF_DISP_IQ1S_METAL) continue;
