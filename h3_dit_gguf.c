@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <inttypes.h>
 
 #include "h3_dit_schedule.h"   /* H3_DIT_BLOCKS / H3_DIT_HIDDEN */
 
@@ -282,6 +283,59 @@ uint64_t h3_dit_gguf_disposition_bytes(const h3_dit_gguf *g, h3_dit_gguf_disposi
     return disp < H3_GGUF_DISP_COUNT ? g->disp_bytes[disp] : 0u;
 }
 
+/* R6 split-QKV detection (pattern ported from JunzoKamahara/H3cApp
+   h3.c GGUF loader, commit 70057ef): GGUFs converted from the comfy/HF
+   checkpoint lineage store qkv output rows grouped q|k|v, while the
+   engine consumes per-head interleaved rows (same fact the mainline
+   h3_dit.c loader encodes in its row map).  Marker: the FL2VA/Ref2VA
+   curve tensor adaln_t_table present in the file.  Override with
+   H3_GGUF_QKV_LAYOUT=identity|split for files of known layout. */
+static int gguf_qkv_split_layout(const h3_gguf_file *store) {
+    const char *override = getenv("H3_GGUF_QKV_LAYOUT");
+    if (override && strcmp(override, "identity") == 0) return 0;
+    if (override && strcmp(override, "split") == 0) return 1;
+    return h3_gguf_find(store, GGUF_PREFIX "adaln_t_table") != NULL;
+}
+
+/* Bind one qkv weight with rows gathered into engine interleaved order:
+   engine row r <- file row ((r/128 % 3) * hpc + (r/128) / 3) * 128 + r % 128,
+   hpc = rows / 384 (identical map to h3_dit.c mainline, h3_dit.c:458-461).
+   iq1_s rows are self-contained byte rows (cols % 256 == 0; verified
+   row-aligned for this model: 21 blocks x 50 B = 1050 B per row), so a
+   pure row gather preserves quantization semantics with no repacking. */
+static const h3_gguf_metal_weight *bind_qkv_interleaved(
+        h3_dit_gguf *g, const h3_gguf_tensor *t, h3_gguf_metal_ctx *metal,
+        char *error, size_t error_size) {
+    const uint64_t rows = t->dims[1], cols = t->dims[0];
+    if (rows % 384u || cols % H3_GGUF_IQ1S_BLOCK_ELEMS ||
+        t->nbytes % rows) {
+        fail_at(error, error_size,
+                "qkv rowmap: unexpected geometry rows=%" PRIu64
+                " cols=%" PRIu64 " bytes=%" PRIu64,
+                rows, cols, t->nbytes);
+        return 0;
+    }
+    const uint64_t rb = t->nbytes / rows;
+    uint8_t *src = malloc(t->nbytes), *dst = malloc(t->nbytes);
+    if (!src || !dst) {
+        free(src); free(dst);
+        fail_at(error, error_size, "qkv rowmap: out of memory");
+        return 0;
+    }
+    if (!h3_gguf_read_tensor_raw(&g->store, t->name, src, t->nbytes,
+                                 error, error_size)) {
+        free(src); free(dst);
+        return 0;
+    }
+    for (uint64_t r = 0; r < rows; r++)
+        memcpy(dst + r * rb,
+               src + h3_qkv_interleaved_src_row(r, rows) * rb, rb);
+    const h3_gguf_metal_weight *w =
+        h3_gguf_metal_weight_bind_copy(metal, t, dst, error, error_size);
+    free(src); free(dst);
+    return w;
+}
+
 int h3_dit_gguf_bind_iq1s_metal(h3_dit_gguf *g, h3_gguf_metal_ctx *metal,
                                 char *error, size_t error_size) {
     const char *kernel = h3_gguf_kernel_lookup(GGML_T_IQ1S);
@@ -292,6 +346,7 @@ int h3_dit_gguf_bind_iq1s_metal(h3_dit_gguf *g, h3_gguf_metal_ctx *metal,
         return 0;
     }
     g->bound_ctx = metal;
+    const int qkv_split = gguf_qkv_split_layout(&g->store);
     for (size_t i = 0; i < g->entry_count; i++) {
         h3_dit_gguf_entry *e = &g->entries[i];
         if (e->disp != H3_GGUF_DISP_IQ1S_METAL) continue;
@@ -300,8 +355,14 @@ int h3_dit_gguf_bind_iq1s_metal(h3_dit_gguf *g, h3_gguf_metal_ctx *metal,
             fail_at(error, error_size, "internal: tensor '%s' vanished", e->gguf_name);
             return 0;
         }
-        const h3_gguf_metal_weight *w =
-            h3_gguf_metal_weight_bind(metal, &g->store, t, error, error_size);
+        const h3_gguf_metal_weight *w;
+        if (qkv_split && strstr(e->engine_name, "attn.qkv_proj.weight") &&
+            t->ndim == 2 && t->dims[0] == HIDDEN && t->dims[1] == QKV_OUT) {
+            w = bind_qkv_interleaved(g, t, metal, error, error_size);
+        } else {
+            w = h3_gguf_metal_weight_bind(metal, &g->store, t, error,
+                                          error_size);
+        }
         if (!w) return 0;
         g->metal[i] = w;
     }

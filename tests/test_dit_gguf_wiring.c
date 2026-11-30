@@ -53,6 +53,42 @@ int main(int argc, char **argv) {
     NEED(h3_dit_gguf_find(g, "blocks.0.attn.qkv_proj.bias") == NULL,
          "no qkv bias in FL2VA\n");
 
+    /* qkv interleaved row map (R6): our gather map (engine row -> grouped
+       file row) must be the exact inverse of the semantic contract
+       "file row (section c, head hc, lane d) publishes to engine row
+       (c + 3*hc)*128 + d" — i.e. engine rows interleave q,k,v with period
+       3 per head (mainline h3_dit.c:458-461 contract; upstream H3cApp
+       h3_weights.c expresses the same contract with per-head 3-block
+       granularity: dst = head*3*hd + part*hd + d). */
+    {
+        const uint64_t rows = 1536u, hpc = 4u;   /* 3*hpc*128 = rows */
+        static int seen[1536];
+        memset(seen, 0, sizeof(seen));
+        for (uint64_t f = 0; f < rows; f++) {         /* grouped FILE row */
+            const uint64_t c = f / (hpc * 128u);      /* 0=q 1=k 2=v */
+            const uint64_t hc = (f / 128u) % hpc;     /* head in section */
+            const uint64_t d = f % 128u;              /* lane */
+            const uint64_t e = (c + 3u * hc) * 128u + d;  /* engine row */
+            const uint64_t s = h3_qkv_interleaved_src_row(e, rows);
+            NEED(s == f, "rowmap != contract e=%llu ours=%llu file=%llu\n",
+                 (unsigned long long)e, (unsigned long long)s,
+                 (unsigned long long)f);
+            NEED(!seen[s], "rowmap not bijection @%llu -> %llu\n",
+                 (unsigned long long)e, (unsigned long long)s);
+            seen[s] = 1;
+        }
+        /* semantic regions: engine heads 0,3,6.. read q heads 0,1,2..;
+           1,4,7.. read k; 2,5,8.. read v. */
+        for (uint64_t eh = 0; eh < 3u * hpc; eh++) {
+            uint64_t s = h3_qkv_interleaved_src_row(eh * 128u, rows) / 128u;
+            NEED(s == (eh % 3u) * hpc + eh / 3u,
+                 "rowmap region wrong engine head %llu -> file head %llu\n",
+                 (unsigned long long)eh, (unsigned long long)s);
+        }
+        printf("{\"event\":\"qkv_rowmap\",\"status\":\"pass\",\"rows\":1536,"
+               "\"matches_interleave_contract\":true}\n");
+    }
+
     /* adaln fold determinism + shape (R5a contract) */
     static unsigned char fold_a[96768u * 2u], fold_b[96768u * 2u];
     static unsigned char fold_final[10752u * 2u];

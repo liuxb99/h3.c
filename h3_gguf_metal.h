@@ -56,6 +56,19 @@ const h3_gguf_metal_weight *h3_gguf_metal_weight_bind(
     h3_gguf_metal_ctx *ctx, const h3_gguf_file *store,
     const h3_gguf_tensor *tensor, char *error, size_t error_size);
 
+/* Copy-bind variant (R6, ported pattern from JunzoKamahara/H3cApp
+   h3.c split-QKV handling, commit 70057ef): bind from a caller-supplied
+   in-memory payload of exactly tensor->nbytes bytes.  The GPU buffer is
+   created with a full copy (newBufferWithBytes), so `payload` may be
+   freed immediately after the call returns — no mmap region is registered.
+   Used where the file's row order differs from engine order (GGUF qkv
+   stored grouped q|k|v vs engine per-head interleaved): the caller
+   gathers rows in engine order and binds the permuted buffer.  Geometry
+   validation is identical to h3_gguf_metal_weight_bind. */
+const h3_gguf_metal_weight *h3_gguf_metal_weight_bind_copy(
+    h3_gguf_metal_ctx *ctx, const h3_gguf_tensor *tensor,
+    const void *payload, char *error, size_t error_size);
+
 /* The dispatcher: picks {kernel, pipeline} from the bound tensor's GGUF
    type metadata (h3_gguf_kernel_lookup), validates kernel-specific
    geometry, then computes dst[tokens][n] (token-major f32) = act @ Wᵀ.

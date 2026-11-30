@@ -617,6 +617,61 @@ int main(int argc, char **argv) {
                        "\"pass\": %s,\n      \"note\": \"%s\"}\n",
                     ok ? "true" : "false", omsg);
         }
+        /* n5 (R6): copy-bind content identity — an in-memory payload bound
+           via h3_gguf_metal_weight_bind_copy must dispatch bit-identical
+           Metal matmul results as the mmap bind for the same tensor/payload. */
+        {
+            int ok = 0; char cerr[512] = "not run";
+            if (base) {
+                uint8_t *payload = malloc(base->nbytes);
+                if (!payload) {
+                    snprintf(cerr, sizeof(cerr), "payload alloc failed");
+                } else if (!h3_gguf_read_tensor_raw(&store, base->name,
+                               payload, base->nbytes, cerr, sizeof(cerr))) {
+                    free(payload);
+                } else {
+                    char berr[512];
+                    const h3_gguf_metal_weight *w1 =
+                        h3_gguf_metal_weight_bind(ctx, &store, base,
+                                                  berr, sizeof(berr));
+                    const h3_gguf_metal_weight *w2 =
+                        h3_gguf_metal_weight_bind_copy(ctx, base, payload,
+                                                       berr, sizeof(berr));
+                    int null_ok =
+                        h3_gguf_metal_weight_bind_copy(ctx, base, NULL,
+                                                       berr, sizeof(berr)) == NULL;
+                    if (w1 && w2 && null_ok) {
+                        int k = (int)base->dims[0];
+                        size_t n = (size_t)(base->ndim >= 2 ? base->dims[1] : 1);
+                        float *a = malloc((size_t)k * sizeof(float));
+                        float *d1 = calloc(n, sizeof(float));
+                        float *d2 = calloc(n, sizeof(float));
+                        gen_act(base->name, 1, k, a);
+                        int m1 = h3_dit_mm_gguf(ctx, w1, a, 1, d1,
+                                                berr, sizeof(berr));
+                        int m2 = h3_dit_mm_gguf(ctx, w2, a, 1, d2,
+                                                berr, sizeof(berr));
+                        ok = m1 && m2 && !memcmp(d1, d2, n * sizeof(float));
+                        snprintf(cerr, sizeof(cerr),
+                                 "mm1=%d mm2=%d memcmp_eq=%d nbytes=%llu "
+                                 "null_reject=%d", m1, m2,
+                                 ok && memcmp(d1, d2, n * sizeof(float)) == 0,
+                                 (unsigned long long)base->nbytes, null_ok);
+                        free(a); free(d1); free(d2);
+                    } else {
+                        snprintf(cerr, sizeof(cerr),
+                                 "bind=%p copy=%p null_reject=%d: %s",
+                                 (void *)w1, (void *)w2, null_ok, berr);
+                    }
+                    free(payload);
+                }
+            }
+            checks_total++; checks_pass += !!ok;
+            fprintf(f, "    {\"check\": \"copy_bind_content_identity\", "
+                       "\"tensor\": \"%s\", \"pass\": %s,\n      \"note\": "
+                       "\"%s\"},\n", base ? base->name : "-",
+                    ok ? "true" : "false", cerr);
+        }
         fprintf(f, "  ],\n  \"checks_total\": %d,\n  \"checks_pass\": %d,\n"
                    "  \"pass\": %s\n}\n", checks_total, checks_pass,
                 checks_pass == checks_total ? "true" : "false");

@@ -362,6 +362,96 @@ const h3_gguf_metal_weight *h3_gguf_metal_weight_bind(
     }
 }
 
+const h3_gguf_metal_weight *h3_gguf_metal_weight_bind_copy(
+        h3_gguf_metal_ctx *ctx, const h3_gguf_tensor *tensor,
+        const void *payload, char *error, size_t error_size) {
+    if (!ctx || !tensor || !payload) {
+        h3_gm_err(error, error_size, "bind_copy: NULL argument");
+        return NULL;
+    }
+
+    uint64_t row_bytes = 0;
+    if (!h3_ggml_row_bytes(tensor->ggml_type, tensor->elements, &row_bytes,
+                           error, error_size)) {
+        char inner[256] = "row-size error";
+        if (error && error_size) snprintf(inner, sizeof(inner), "%s", error);
+        h3_gm_err(error, error_size, "tensor '%s' (ggml type %u): %s",
+                  tensor->name, tensor->ggml_type, inner);
+        return NULL;
+    }
+    if (row_bytes != tensor->nbytes) {
+        h3_gm_err(error, error_size,
+                  "tensor '%s' (ggml type %u %s): payload %" PRIu64
+                  " B != row-size %" PRIu64 " B", tensor->name,
+                  tensor->ggml_type, tensor->type_name,
+                  tensor->nbytes, row_bytes);
+        return NULL;
+    }
+    if (tensor->ndim < 1 || tensor->dims[0] > UINT32_MAX ||
+        (tensor->ndim >= 2 && tensor->dims[1] > UINT32_MAX) ||
+        tensor->elements == 0) {
+        h3_gm_err(error, error_size,
+                  "tensor '%s' (ggml type %u %s): linear-layer geometry "
+                  "required (ndim=%d)", tensor->name, tensor->ggml_type,
+                  tensor->type_name, tensor->ndim);
+        return NULL;
+    }
+
+    const int k = (int)tensor->dims[0];
+    const int n = tensor->ndim >= 2 ? (int)tensor->dims[1] : 1;
+
+    if (tensor->ggml_type == H3_IQ1S_TYPE && (k % 256) != 0) {
+        h3_gm_err(error, error_size,
+                  "tensor '%s' (ggml type %u %s): iq1_s requires k %% 256 == 0 "
+                  "(k=%d)", tensor->name, tensor->ggml_type,
+                  tensor->type_name, k);
+        return NULL;
+    }
+
+    @autoreleasepool {
+        id<MTLBuffer> buffer =
+            [ctx->device newBufferWithBytes:payload
+                                     length:(NSUInteger)tensor->nbytes
+                                     options:0];
+        if (!buffer) {
+            h3_gm_err(error, error_size,
+                      "tensor '%s': newBufferWithBytes rejected %" PRIu64
+                      " B", tensor->name, tensor->nbytes);
+            return NULL;
+        }
+
+        if (ctx->weight_count == ctx->weight_cap) {
+            size_t ncap = ctx->weight_cap ? ctx->weight_cap * 2 : 64;
+            h3_gguf_metal_weight **nw =
+                realloc(ctx->weights, ncap * sizeof(*nw));
+            if (!nw) {
+                [buffer release];
+                h3_gm_err(error, error_size, "out of memory (weights)");
+                return NULL;
+            }
+            ctx->weights = nw; ctx->weight_cap = ncap;
+        }
+
+        h3_gguf_metal_weight *w = calloc(1, sizeof(*w));
+        if (!w) {
+            [buffer release];
+            h3_gm_err(error, error_size, "out of memory (weight)");
+            return NULL;
+        }
+        snprintf(w->name, sizeof(w->name), "%s", tensor->name);
+        snprintf(w->type_name, sizeof(w->type_name), "%s",
+                 tensor->type_name ? tensor->type_name : "?");
+        w->ggml_type = tensor->ggml_type;
+        w->n = n; w->k = k; w->nbytes = tensor->nbytes;
+        w->buffer_offset = 0;   /* fresh copy, payload starts at buffer byte 0 */
+        w->buffer = buffer;     /* create-rule ownership: no extra retain */
+
+        ctx->weights[ctx->weight_count++] = w;
+        ctx->weight_bytes += (double)tensor->nbytes;
+        return w;
+    }
+}
+
 /* ---- oracle expansion (host, fp32, temporary — NOT resident) ---- */
 static float h3_gm_f16_to_f32(uint16_t bits) {
     const uint32_t sign = (uint32_t)(bits & 0x8000u) << 16;

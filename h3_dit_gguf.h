@@ -105,4 +105,14 @@ void h3_dit_gguf_free(h3_dit_gguf *g);
 }
 #endif
 
-#endif  /* H3_DIT_GGUF_H */
+/* Engine interleaved qkv row -> grouped file row (q|k|v), per-head period-3
+   interleave.  Identical map to h3_dit.c mainline (h3_dit.c:458-461):
+   src = ((r/128 % 3) * hpc + (r/128) / 3) * 128 + r % 128, hpc = rows/384.
+   Exported for the wiring unit test (R6). */
+static inline uint64_t h3_qkv_interleaved_src_row(uint64_t row,
+                                                  uint64_t rows) {
+    const uint64_t hpc = rows / 384u, head = row / 128u, lane = row % 128u;
+    return ((head % 3u) * hpc + head / 3u) * 128u + lane;
+}
+
+#endif /* H3_DIT_GGUF_H */

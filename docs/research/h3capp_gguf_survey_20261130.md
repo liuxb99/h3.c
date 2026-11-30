@@ -108,3 +108,13 @@ H3cApp 已在 M5 24GB 用 GGUF 產出正常影片；它的架構是「**GGUF=容
 - 上游鏡像 commit：`6529012a…`（HEAD）、`70057efa…`、`f4e5b309…`。
 - Q4_K：SHA 檔案 `Q4_K_sha256.txt`（落盤後生成）；HF API lfs oid 已記錄於 §6。
 - 本文件 git commit 於同日 push（見 git log）。
+
+## 10. 用戶方向修正（2026-11-30 上午指令，優先級高於上文）
+
+用戶明確：調研目的=研究 H3cApp 已成熟的 GGUF 原生推理**源碼**並移植，不是下載模型/部署/執行 H3cApp。據此修訂：
+
+1. **停止一切新增模型下載**；Q4_K 已下載件（SHA256 已核對逐位吻合）**封存保留、暫不投入測試**；§6-P0-b 與 §7-R03b（Q4_K 基線）順延，不作為當前路徑。
+2. 測試一律繼續使用**本機既有最小 GGUF**：`minimax_h3_fl2va_pruned-IQ1_S.gguf`（4.06 GB），禁止擅自換大模型。
+3. 移植順序改為：**移植 H3cApp 載入端 split-QKV 重排（`src/io/h3_weights.c` 邏輯，dst=head*3*hd+part*hd+d）進我方 `h3_dit_gguf.c` bind 段**（~40 行，iq1_s 行粒度 gather 即可，無需重建 GGUF、engine 主線零觸碰）→ 重跑 cell A 驗證內容級生成。此即修訂後 R03。
+4. 僅 IQ1_S 相關（H3cApp 不支援處）才參考 sd.cpp。
+5. 後續將產出 H3cApp × sd.cpp × 我方 h3.c **三方源碼逐區比較文檔**（loader/tensor mapping/AdaLN/時間映射/prediction/scheduler/Metal kernel 七區逐一），定位我方現有實作錯誤與移植點，同樣推入 Git。
