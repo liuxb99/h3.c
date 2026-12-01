@@ -48,6 +48,13 @@ CLI_OBJ := main.o h3_cli.o linenoise.o
 h3_dit_gguf_tests: tests/test_dit_gguf_wiring.o $(LIB_OBJ)
 	$(CC) $(CFLAGS) $^ -o $@ $(LDLIBS)
 
+# ---- R08: GGUF -> f32 dequant dumper for the NumPy oracle emulation ----
+tools/h3_gguf_dump.o: tools/h3_gguf_dump.c h3_gguf.h h3_dit_gguf.h
+	$(CC) $(CFLAGS) -I. -c $< -o $@
+
+h3_gguf_dump: tools/h3_gguf_dump.o $(LIB_OBJ)
+	$(CC) $(CFLAGS) $^ -o $@ $(LDLIBS)
+
 scripts/r5b_block0_forward.o: scripts/r5b_block0_forward.cpp h3_gguf.h h3_dit_gguf.h
 	$(CXX) $(CXXFLAGS) -I. -I$(GGML_INC) -c $< -o $@
 

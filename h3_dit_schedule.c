@@ -266,6 +266,27 @@ cleanup:
     return result;
 }
 
+static void schedule_debug_dump(const h3_gpu_tensor *t, const char *what,
+                                uint64_t elements) {
+    const char *dir = getenv("H3_SCHEDULE_DUMP_DIR");
+    if (!dir || !*dir || !t) return;
+    size_t n = h3_gpu_tensor_elements(t);
+    if (elements > n) elements = n;
+    if (h3_gpu_tensor_dtype(t) != H3_GPU_BF16) return;
+    uint16_t *cpu = malloc((size_t)elements * 2);
+    if (!cpu) return;
+    if (h3_gpu_tensor_read_bf16(t, cpu, (size_t)elements)) {
+        char path[512];
+        snprintf(path, sizeof path, "%s/%s.raw", dir, what);
+        FILE *stream = fopen(path, "wb");
+        if (stream) {
+            fwrite(cpu, 2, (size_t)elements, stream);
+            fclose(stream);
+        }
+    }
+    free(cpu);
+}
+
 h3_dit_schedule *h3_dit_schedule_precompute(
     const h3_weight_store *weights, h3_gpu *gpu,
     const h3_sigma_schedule *sigmas, int visual_condition,
@@ -292,6 +313,8 @@ h3_dit_schedule *h3_dit_schedule_precompute(
     free(features);
     features = NULL;
     if (!time) goto failed;
+    schedule_debug_dump(time, "sched_te", (uint64_t)schedule->time_rows *
+                            H3_DIT_TIME_DIM);
 
     for (unsigned block = 0; block < H3_DIT_BLOCKS; block++) {
         char weight_name[128], bias_name[128], operation[128];
@@ -315,6 +338,10 @@ h3_dit_schedule *h3_dit_schedule_precompute(
             h3_gpu_tensor_free(time);
             goto failed;
         }
+        if (block == 0) {
+            schedule_debug_dump(weight, "sched_w0_head_bf16", 65536);
+            schedule_debug_dump(bias, "sched_b0_bf16", BLOCK_OUTPUT);
+        }
         snprintf(operation, sizeof(operation), "AdaLN block %u", block);
         int ok = gpu_op(gpu, h3_gpu_begin(gpu), error, error_size, operation) &&
             gpu_op(gpu, h3_gpu_linear_bf16(
@@ -328,6 +355,9 @@ h3_dit_schedule *h3_dit_schedule_precompute(
             h3_gpu_tensor_free(time);
             goto failed;
         }
+        if (block == 0)
+            schedule_debug_dump(schedule->blocks[0], "sched_b0_table_head",
+                                (uint64_t)4 * BLOCK_OUTPUT);
         if (progress) progress((int)block + 1, (int)H3_DIT_BLOCKS,
                                progress_opaque);
     }

@@ -2173,7 +2173,7 @@ static h3_dit *load_dit(const char *weight_directory,
     h3_gpu_profile_set_label(dit->gpu, "H3 DiT");
     if (h3_dump_dir() && !dit->dump_done) {
         dit->dump_active = 1;
-        dit->dump_all = getenv("H3_DUMP_ALL") != NULL;
+        dit->dump_all = getenv("H3_DUMP_ALL") != NULL && strcmp(getenv("H3_DUMP_ALL"), "0") != 0;
         dit->dump_step = -1;
         dit->dump_block = 0;
     }
@@ -3938,7 +3938,7 @@ static int denoise_euler_gpu(h3_dit *dit, float *video_latent,
     if (ok && h3_dump_dir() && !dit->dump_done) {
         int dump_suppress = h3_dump_quota_suppress(1);
         dit->dump_active = 1;
-        dit->dump_all = getenv("H3_DUMP_ALL") != NULL;
+        dit->dump_all = getenv("H3_DUMP_ALL") != NULL && strcmp(getenv("H3_DUMP_ALL"), "0") != 0;
         dit->dump_step = -1;
         dit->dump_block = 0;
         dit_dump_raw(dit, video_rows,
@@ -4244,7 +4244,7 @@ int h3_dit_denoise_euler_preview(
         /* CPU Euler sampler: host-side ladder taps. All taps in this mode
          * use the unpatched [c][t][h][w] element order (count x 1 shape). */
         dit->dump_active = 1;
-        dit->dump_all = getenv("H3_DUMP_ALL") != NULL;
+        dit->dump_all = getenv("H3_DUMP_ALL") != NULL && strcmp(getenv("H3_DUMP_ALL"), "0") != 0;
         dit->dump_step = -1;
         dit->dump_block = 0;
         dit_dump_raw(dit, video_latent, video_count * sizeof(*video_latent),
@@ -4293,14 +4293,18 @@ int h3_dit_denoise_euler_preview(
     int ok = 1;
     int last_evaluated = -1;
     int previous_evaluated = -1;
+    /* Ladder taps (s*_*) dump outside h3_dit_forward(); set dump_step per
+     * sampler step so the selective H3_DUMP_STEPS gate sees the right step. */
+    const int ladder_taps = dit->dump_active && dit->dump_all;
     for (int step = 0; step < dit->sigmas.steps && ok; step++) {
         report(progress, progress_opaque, "denoise", step, dit->sigmas.steps);
+        dit->dump_step = step;
         int evaluate = selected[step];
         if (evaluate) {
             ok = h3_dit_forward(dit, step, video_latent, audio_latent,
                                 video_velocity, audio_velocity,
                                 error, error_size);
-            if (ok && dit->dump_active && dit->dump_all) {
+            if (ok && ladder_taps) {
                 /* Ladder tap 1: raw DiT/model output before any
                  * prediction-mode conversion. */
                 char tag[96];
