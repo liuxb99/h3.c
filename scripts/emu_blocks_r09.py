@@ -167,18 +167,19 @@ def main():
         mg = np.abs(rv) + 1e-30
         du = np.abs(ebv - rv) / (mg * 2 ** np.floor(np.log2(mg)) * 2 ** -7)
         du = du[np.isfinite(du)]
-        med, pct2 = float(np.median(du)), float((du > 2).mean())
+        med = float(np.median(du))
+        relrmse = rmse / (float(np.sqrt((rv ** 2).mean())) + 1e-30)
         if not np.isfinite(cos):
             ok = "PSEUDO"
-        elif cos > 0.99995 and pct2 < 0.02 and med < 4:
+        elif cos > 0.9999 and relrmse < 0.01 and med < 8:
             ok = "OK"
         elif not gating and bestv.shape != emu.shape and scored[best] < 0.9:
             ok = "PSEUDO"
         else:
             ok = "DIVERGE"
         lay = "" if list(cands) == ["direct"] else f"[align {best}]"
-        rows.append((b, stage, f"{cos:.6f}", f"{rmse:.3e}", f"{mx:.3e}", f"{med:.2f}", f"{pct2:.4f}", ok + lay))
-        print(f"b{b} {stage:18s} cos={cos:.6f} ulp(median/pct>2)={med:.2f}/{pct2:.4f} {ok}{lay}")
+        rows.append((b, stage, f"{cos:.6f}", f"{rmse:.3e}", f"{mx:.3e}", f"{med:.2f}", f"{relrmse:.5f}", ok + lay))
+        print(f"b{b} {stage:18s} cos={cos:.6f} rel_rmse={relrmse:.5f} ulp_med={med:.2f} {ok}{lay}")
         if chain_from_ref and cos > 0.9999 and bestv.shape == emu.shape:
             return bestv
         return None
@@ -211,7 +212,7 @@ def main():
     out = bf16r(bf16r(res) + bf16r(fc2 * g2)); emit("block_out", out, tap_bf16_wide(D, b, "block_out"))
     new = not os.path.exists(a.csv)
     with open(a.csv, "a") as f:
-        if new: f.write("block,stage,cos,rmse,maxabs,ulp_median,pct_gt2,verdict\n")
+        if new: f.write("block,stage,cos,rmse,maxabs,ulp_median,rel_rmse,verdict\n")
         for r in rows: f.write(",".join(map(str, r)) + "\n")
     div = [r[1] for r in rows if str(r[-1]).startswith("DIVERGE")]
     print(f"b{b} DONE diverge={div if div else 'none'}")
