@@ -85,7 +85,7 @@ def attention(q, k, v, scale):
     return o.transpose(1, 0, 2).reshape(N_TOK, INNER)
 
 def find_tap(d_dir, blk, stage):
-    pre = f"b{blk}_s0_"
+    pre = f"b{blk}_s{STEP}_"
     names = {"q_post_rope": "q_post_qknorm_rope", "k_post_rope": "k_post_qknorm_rope",
              "adaln_mod": "adaln_mod_table", "row_map": "row_map"}
     key = names.get(stage, stage)
@@ -118,6 +118,7 @@ def align_candidates(ref, W):
     return cands
 
 ANCHOR = True
+STEP = 0
 
 
 def main():
@@ -128,11 +129,15 @@ def main():
     ap.add_argument("--block", type=int, required=True)
     ap.add_argument("--w-dir", default="/Volumes/SSD2T/tmp/h3_r09_w")
     ap.add_argument("--dump-dir", required=True)
+    ap.add_argument("--step", type=int, default=0, help="denoise step of dump taps (R10 two-step ladder)")
+    ap.add_argument("--prev-out", default=None, help="npy of previous block emu block_out; overrides hidden_in tap (cross-block chain, R10)")
+    ap.add_argument("--save-final", default=None, help="npy path for final block_out (chained handoff)")
     ap.add_argument("--emu-tables", action="store_true", help="use oracle rope tables (refrope runs); else engine b0 tables")
     ap.add_argument("--csv", required=True)
     a = ap.parse_args()
-    global ANCHOR
+    global ANCHOR, STEP
     ANCHOR = not a.no_reanchor
+    STEP = a.step
     b, W, D = a.block, a.w_dir, a.dump_dir
     def wraw(nm, shape):
         return np.fromfile(os.path.join(W, f"blocks_{b}_{nm}.f32.raw"), dtype=np.float32).reshape(*shape)
@@ -141,12 +146,12 @@ def main():
     w1 = wraw("norm1_weight", (HID,)); w2 = wraw("norm2_weight", (HID,))
     wq = wraw("attn_q_norm_weight", (DIM,)); wk = wraw("attn_k_norm_weight", (DIM,))
     invf = np.fromfile("/Volumes/SSD2T/tmp/h3_r08_emu/rope_inv_freq.f32.raw", dtype=np.float32)
-    rm_path = os.path.join(D, next((f for f in os.listdir(D) if f.startswith(f"b{b}_s0_row_map")), None) or "_") \
-        if any(f.startswith(f"b{b}_s0_row_map") for f in os.listdir(D)) else \
-        os.path.join(D, next(f for f in os.listdir(D) if f.startswith("b0_s0_row_map")))
+    rm_path = os.path.join(D, next((f for f in os.listdir(D) if f.startswith(f"b{b}_s{STEP}_row_map")), None) or "_") \
+        if any(f.startswith(f"b{b}_s{STEP}_row_map") for f in os.listdir(D)) else \
+        os.path.join(D, next(f for f in os.listdir(D) if f.startswith(f"b0_s{STEP}_row_map")))
     row_map = np.fromfile(rm_path, dtype=np.uint32).astype(np.int64)
     mod = tap_bf16_wide(D, b, "adaln_mod")
-    hidden = tap_bf16_wide(D, b, "hidden_in")
+    hidden = np.load(a.prev_out, dtype=np.float32) if a.prev_out else tap_bf16_wide(D, b, "hidden_in")
     if a.emu_tables:
         ctab, stab = build_positions(invf)
     else:
@@ -191,8 +196,9 @@ def main():
         if ANCHOR and cos > 0.9999 and bestv.shape == emu.shape:
             return np.asarray(bestv, np.float32)
         return emu
-    # modulation: rows 0..2 = step0 slot rows selected per token by engine row_map (R08-certified)
-    M = mod[:3][row_map].reshape(-1, 6, HID)
+    # modulation: engine row_map indexes the full 9-row time-slot table globally
+    # (step0 -> rows 0/1/2 = vid/aud/txt; step1 -> rows 5/6/7 = aud/vid/txt, verified from dumps)
+    M = mod[row_map].reshape(-1, 6, HID)
     sh1, sc1, g1, sh2, sc2, g2 = [M[:, i] for i in range(6)]
     eps = 1e-5
     h0 = bf16r(rms(hidden, w1, eps))
@@ -223,7 +229,9 @@ def main():
     act = bf16r(emit("swiglu_out", act, tap_bf16_wide(D, b, "swiglu_out")))
     fc2 = bf16r((act @ Wfc2.T).astype(np.float32))
     fc2 = bf16r(emit("fc2_out", fc2, tap_bf16_wide(D, b, "fc2_out")))
-    out = bf16r(bf16r(res) + bf16r(fc2 * g2)); emit("block_out", out, tap_bf16_wide(D, b, "block_out"))
+    out = bf16r(bf16r(res) + bf16r(fc2 * g2)); out = bf16r(emit("block_out", out, tap_bf16_wide(D, b, "block_out")))
+    if a.save_final:
+        np.save(a.save_final, np.asarray(out, np.float32))
     new = not os.path.exists(a.csv)
     with open(a.csv, "a") as f:
         if new: f.write("block,stage,cos,rmse,maxabs,ulp_median,rel_rmse,verdict\n")

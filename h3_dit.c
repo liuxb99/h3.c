@@ -3635,7 +3635,8 @@ static int encode_forward(h3_dit *dit, int step, int begin, int submit,
             dit->video_output, dit->video_rows * VIDEO_PATCH),
            "final video output cast");
     }
-    if (dit->dump_active && dit->dump_all && !fused_final_head) {
+    if (dit->dump_active && dit->dump_all &&
+        (!fused_final_head || getenv("H3_DUMP_FINAL_HEAD"))) {
         if (dit_dump_pause(dit)) {
             char tag[96];
             snprintf(tag, sizeof(tag), "s%d_final_video_norm_bf16", step);
