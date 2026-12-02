@@ -22,6 +22,12 @@ fi
 echo "$(date '+%F %T') dump ready -> verdict+velocity" >> "$LOG"
 sleep 5  # let the writer flush
 nice "$PY" scripts/r08b_verdict.py >> "$LOG" 2>&1
+if ls "$DUMP"/b49_s0_block_out_* >/dev/null 2>&1; then
+  B49=$(ls "$DUMP"/b49_s0_block_out_* | head -1)
+  nice "$PY" scripts/r08b_head_emu.py --b49 "$B49" --b49-raw-kind bf16 \
+    --out-json /Volumes/SSD2T/tmp/h3_r08b_head_emu_new.json >> "$LOG" 2>&1
+  cp -f /Volumes/SSD2T/tmp/h3_r08b_head_emu_new.json docs/evidence/h3_r08b_head_emu_new_20261203.json 2>/dev/null
+fi
 R08B_NEW_DUMPDIR="$DUMP" R08B_VELOCITY_OUT=/Volumes/SSD2T/tmp/h3_r08b_velocity_spectrum_new.json \
   nice "$PY" scratch/sol/r08b_velocity_final.py >> "$LOG" 2>&1
 cp /Volumes/SSD2T/tmp/h3_r08b_velocity_spectrum_new.json docs/evidence/h3_r08b_velocity_spectrum_new_20261202.json 2>/dev/null

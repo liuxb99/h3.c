@@ -18,6 +18,22 @@
    逐塊 checkpoint 於 refchain/、IQ1_S fold-then-release）21 次 admit 全 QUEUE
    （RAM free 0.7GB、swap 12.9GB、wired 59GB——Strata 受保護不動）。refchain/ 空。
 
+## Final-head 調制破解（2026-12-03 00:4x 主代理收尾，FACT）
+- 源碼定案：final GEMM 為 fused `h3_adaln_linear_bf16`（h3_shaders.metal:3397，bf16_final 路徑）：
+  `out=bf16(Σ₁₆tile fma(bf16(xn·(1+scale)+shift), Wf32)+bias_f32_seed)`——**單一 bf16 舍入
+  發生在調制後狀態**（normed 不單獨舍入）；shift_slot=0、scale_slot=1；inverse_rms 為
+  256-lane 跨距+半減樹（已複現）；調制表 = t=0.0 時間嵌入 → `final_layer.adaln_proj`
+  （bf16 單輪 GEMM，h3_dit_schedule.c:381）。
+- 此前失敗原因（FACT）：先舍入 xn 再調制 和/或 未對調制態 bf16 量化——該量化 ~0.1% RMS
+  正是 0.9777 殘差尺度。仿射求解器獨立旁證：per-channel scale+shift 天花板 **0.9984**。
+- 正式腳本 `scripts/r08b_head_emu.py`（已移植 v5 語義，--no-mod 留 legacy）實測：
+  **cos(pred_emu, s0_model_raw) = −0.99796**（no-mod −0.97769 復現）→ head 對引擎保真
+  99.8%，**R10 final-head 分支在 legacy 侧收斂**（殘差 = bf16 舍入地板）。
+- head-emu velocity vs oracle v1 = **+0.8454**（引擎 +0.8418 同譜）→ 預測鏈校準誤差
+  <0.4%，下方判據直接可用。
+- `e1_after_finalnorm_22x5376` = token-refiner 的 final norm（22 文本行）——與視頻主
+  head 無關，此前誤導源已排除。
+
 ## 預測判據（chain 完成後自動）
 - refchain/b49.npy → head_emu → velocity_ref：
   - **cos(vs oracle v1) − cos_legacy(+0.835) ≥ +0.10 且絕對 ≥0.93** → (a) 強支持
