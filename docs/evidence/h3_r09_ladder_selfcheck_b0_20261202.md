@@ -53,3 +53,20 @@
 - CSV：/Volumes/SSD2T/tmp/h3_r09_wcheck/scriptcheck_b0.csv
 - 驅動：scratch/sol/r09_blocks.sh；梯級：scripts/emu_blocks_r09.py
 - commits：5be94e1（slab/鏈路/穩健統計）、4c437b1（判定校準）已 push fork feat/mac-pika-flex
+
+## 後續（同日）：逐 stage 重錨定語義（R08 semantics）
+chained 模式（--no-reanchor，emu 值串接）跑至 b28 時，深塊 swiglu/fc2/attention
+的 rel_rmse 漂至 0.9–1.3%——為鏈內捨入累積（重算放大），非結構性分歧
+（結構分歧形如 cos 0.9x、rel_rmse 0.1+）。chained 部分數據保留為 R10 漂移
+證據：r09_ac_stats_chained_partial_b0-b28.csv。
+
+改為每 stage 輸入錨定 engine tap（對齊通過才錨定，否則續用 emu）後，b0 重測
+（anchorcheck_b0.csv）：qkv/v/fc1/swiglu/fc2/out_proj 達 cos=1.000000，
+attention_out rel_rmse 0.00134——各算子與 engine 在 tap 層等價獲證，剩餘
+微差集中於 adaln(0.5%)、rope 施加(0.4%)、attention softmax 尾(0.13%)。
+錨定全鏈 0–49 sweep 執行中（r09_ac_stats_anchored.csv）。
+
+- FACT：錨定 b0 13/13 OK 且餘量 ≥10× 門檻。
+- INFERENCE：引擎 block 算子（含 IQ1_S 折疊權重、engine-table RoPE、bf16 捨入鏈）
+  與本梯級在全部 stage _operator-level 等價_；深塊 chained 漂移為重算放大。
+- UNKNOWN：refrope 模式下 q/k post-rope 是否與 oracle 一致——待 R08b 引擎 dump。

@@ -117,14 +117,22 @@ def align_candidates(ref, W):
                 cands[f"slab{i}"] = ref.reshape(slabs, N_TOK, W)[i]
     return cands
 
+ANCHOR = True
+
+
 def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument("--no-reanchor", action="store_true",
+                    help="chain from emu values (cumulative-drift mode, R10); "
+                         "default re-anchors each stage to aligned engine taps (R08 semantics)")
     ap.add_argument("--block", type=int, required=True)
     ap.add_argument("--w-dir", default="/Volumes/SSD2T/tmp/h3_r09_w")
     ap.add_argument("--dump-dir", required=True)
     ap.add_argument("--emu-tables", action="store_true", help="use oracle rope tables (refrope runs); else engine b0 tables")
     ap.add_argument("--csv", required=True)
     a = ap.parse_args()
+    global ANCHOR
+    ANCHOR = not a.no_reanchor
     b, W, D = a.block, a.w_dir, a.dump_dir
     def wraw(nm, shape):
         return np.fromfile(os.path.join(W, f"blocks_{b}_{nm}.f32.raw"), dtype=np.float32).reshape(*shape)
@@ -145,11 +153,11 @@ def main():
         ctab = np.fromfile(os.path.join(D, next(f for f in os.listdir(D) if f.startswith("b0_rope_cos_table"))), dtype=np.float32).reshape(N_TOK, 48)
         stab = np.fromfile(os.path.join(D, next(f for f in os.listdir(D) if f.startswith("b0_rope_sin_table"))), dtype=np.float32).reshape(N_TOK, 48)
     rows = []
-    def emit(stage, emu, ref, gating=True, chain_from_ref=False):
-        """Compare with layout-agnostic alignment. Returns the aligned ref view
-        only when gating=chain_from_ref and alignment is good (attention_out);
-        otherwise None -> the chain continues from the emu value (R08 UNKNOWN-1
-        precedent for width-mismatched pseudo taps)."""
+    def emit(stage, emu, ref, gating=True):
+        """Compare with layout-agnostic alignment and return the value the next
+        stage should consume: the aligned ref view when re-anchoring is on and
+        alignment passed (cos>0.9999), else the emu value (cumulative-drift
+        mode via --no-reanchor)."""
         emu = np.asarray(emu, np.float32)
         Wx = emu.shape[1]
         cands = align_candidates(np.atleast_2d(ref), Wx)
@@ -180,35 +188,41 @@ def main():
         lay = "" if list(cands) == ["direct"] else f"[align {best}]"
         rows.append((b, stage, f"{cos:.6f}", f"{rmse:.3e}", f"{mx:.3e}", f"{med:.2f}", f"{relrmse:.5f}", ok + lay))
         print(f"b{b} {stage:18s} cos={cos:.6f} rel_rmse={relrmse:.5f} ulp_med={med:.2f} {ok}{lay}")
-        if chain_from_ref and cos > 0.9999 and bestv.shape == emu.shape:
-            return bestv
-        return None
+        if ANCHOR and cos > 0.9999 and bestv.shape == emu.shape:
+            return np.asarray(bestv, np.float32)
+        return emu
     # modulation: rows 0..2 = step0 slot rows selected per token by engine row_map (R08-certified)
     M = mod[:3][row_map].reshape(-1, 6, HID)
     sh1, sc1, g1, sh2, sc2, g2 = [M[:, i] for i in range(6)]
     eps = 1e-5
     h0 = bf16r(rms(hidden, w1, eps))
-    adaln_out = bf16r(h0 * (1.0 + sc1) + sh1); emit("attn_adaln_out", adaln_out, tap_bf16_wide(D, b, "attn_adaln_out"))
-    qkv = bf16r((bf16r(adaln_out) @ Wqkv.T).astype(np.float32)); emit("qkv_pre_norm", qkv, tap_bf16_wide(D, b, "qkv_pre_norm"))
+    adaln_out = bf16r(h0 * (1.0 + sc1) + sh1)
+    adaln_out = bf16r(emit("attn_adaln_out", adaln_out, tap_bf16_wide(D, b, "attn_adaln_out")))
+    qkv = bf16r((bf16r(adaln_out) @ Wqkv.T).astype(np.float32))
+    qkv = bf16r(emit("qkv_pre_norm", qkv, tap_bf16_wide(D, b, "qkv_pre_norm")))
     qkv4 = qkv.reshape(N_TOK, HEADS, 3, DIM)
     q, k, v = (x.reshape(N_TOK, INNER) for x in (qkv4[:, :, 0], qkv4[:, :, 1], qkv4[:, :, 2]))
     qn = bf16r(rms(bf16r(q).reshape(-1, DIM), wq, eps).reshape(N_TOK, INNER))
     kn = bf16r(rms(bf16r(k).reshape(-1, DIM), wk, eps).reshape(N_TOK, INNER))
     qpr = bf16r(apply_rope_std(qn, ctab, stab)); kpr = bf16r(apply_rope_std(kn, ctab, stab))
-    emit("q_post_rope", qpr, tap_bf16_wide(D, b, "q_post_rope"))
-    emit("k_post_rope", kpr, tap_bf16_wide(D, b, "k_post_rope"))
-    emit("v_after_qkv", v, tap_bf16_wide(D, b, "v_after_qkv"))
+    qpr = bf16r(emit("q_post_rope", qpr, tap_bf16_wide(D, b, "q_post_rope")))
+    kpr = bf16r(emit("k_post_rope", kpr, tap_bf16_wide(D, b, "k_post_rope")))
+    v = bf16r(emit("v_after_qkv", v, tap_bf16_wide(D, b, "v_after_qkv")))
     ao = bf16r(attention(bf16r(qpr), bf16r(kpr), bf16r(v), 1 / np.sqrt(128.0)))
-    ao_aligned = emit("attention_out", ao, tap_bf16_wide(D, b, "attention_out"), chain_from_ref=True)
-    if ao_aligned is not None: ao = np.asarray(ao_aligned, np.float32)
-    proj = bf16r((ao @ Wout.T).astype(np.float32)); emit("out_proj_out", proj, tap_bf16_wide(D, b, "out_proj_out"))
-    res = bf16r(bf16r(hidden) + bf16r(proj * g1)); emit("post_attn_hidden", res, tap_bf16_wide(D, b, "post_attn_hidden"))
+    ao = bf16r(emit("attention_out", ao, tap_bf16_wide(D, b, "attention_out")))
+    proj = bf16r((ao @ Wout.T).astype(np.float32))
+    proj = bf16r(emit("out_proj_out", proj, tap_bf16_wide(D, b, "out_proj_out")))
+    res = bf16r(bf16r(hidden) + bf16r(proj * g1))
+    res = bf16r(emit("post_attn_hidden", res, tap_bf16_wide(D, b, "post_attn_hidden")))
     h2 = bf16r(bf16r(rms(bf16r(res), w2, eps)) * (1.0 + sc2) + sh2)
-    emit("mlp_adaln_in", h2, tap_bf16_wide(D, b, "mlp_adaln_in"), gating=False)  # pseudo tap per R08 UNKNOWN-1
-    fc1 = bf16r((bf16r(h2) @ Wfc1.T).astype(np.float32)); emit("fc1_out", fc1, tap_bf16_wide(D, b, "fc1_out"))
+    h2 = bf16r(emit("mlp_adaln_in", h2, tap_bf16_wide(D, b, "mlp_adaln_in"), gating=False))
+    fc1 = bf16r((bf16r(h2) @ Wfc1.T).astype(np.float32))
+    fc1 = bf16r(emit("fc1_out", fc1, tap_bf16_wide(D, b, "fc1_out")))
     gate, val = fc1[:, :14336], fc1[:, 14336:]
-    act = bf16r((val * gate / (1.0 + np.exp(-gate))).astype(np.float32)); emit("swiglu_out", act, tap_bf16_wide(D, b, "swiglu_out"))
-    fc2 = bf16r((act @ Wfc2.T).astype(np.float32)); emit("fc2_out", fc2, tap_bf16_wide(D, b, "fc2_out"))
+    act = bf16r((val * gate / (1.0 + np.exp(-gate))).astype(np.float32))
+    act = bf16r(emit("swiglu_out", act, tap_bf16_wide(D, b, "swiglu_out")))
+    fc2 = bf16r((act @ Wfc2.T).astype(np.float32))
+    fc2 = bf16r(emit("fc2_out", fc2, tap_bf16_wide(D, b, "fc2_out")))
     out = bf16r(bf16r(res) + bf16r(fc2 * g2)); emit("block_out", out, tap_bf16_wide(D, b, "block_out"))
     new = not os.path.exists(a.csv)
     with open(a.csv, "a") as f:
