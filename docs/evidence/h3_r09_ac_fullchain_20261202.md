@@ -46,5 +46,10 @@
 
 ## 證據位置
 - 統計：/Volumes/SSD2T/tmp/h3_r09_wcheck/r09_ac_stats_anchored.csv（repo 內副本）
-- chained 漂移部分數據（R10 前置）：r09_ac_stats_chained_partial_b0-b28.csv
+- chained 漂移全量數據（R10 前置，2026-12-02 跑完 0..49）：
+  r09_ac_stats_chained.csv（repo 副本 h3_r09_ac_chained_full50_20261202.csv）。
+  彙總：650 tap 中 47 行 DIVERGE（swiglu_out×20、fc2_out×15、attention_out×12），
+  首現 b3，全為微幅漂移：min cos 0.999918、max rel_rmse 1.40%。
+  判讀：無 re-anchor 時 bf16 微差在 MLP 尾端累積，量級不構成結構性分歧；
+  結構性第一分歧仍指向 RoPE spatial scale（見 h3_r10_finalhead pm addendum）。
 - 執行：proc_40181a747cbd（nice，CPU-only，逐塊折疊→對拍→釋放，未觸 GPU/Strata）

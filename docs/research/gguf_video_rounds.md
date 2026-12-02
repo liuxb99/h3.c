@@ -42,8 +42,10 @@ Single-variable arm: identical AC params + --use-reference-rope; C1–C5 accepta
 - Verdict: PASS (engine-table mode). Does not substitute cross-engine R08b acceptance (still gated).
 
 ## Next (depends on R08b GO)
-R09-refrope ladder vs refrope engine dump → R10 model_raw/x0/Euler two-step drift (chained mode evidence started:
-r09_ac_stats_chained_partial_b0-b28.csv) → R11 same-seed video vs oracle → R12 Metal/GGUF perf with permanent reference path.
+R09-refrope ladder vs refrope engine dump → R10 model_raw/x0/Euler two-step drift。
+Chained (no re-anchor) full-50 done 2026-12-02: 47/650 mild DIVERGE (swiglu 20 / fc2 15 / attn 12,
+first b3; min cos 0.999918, max rel 1.4%) — rounding-tail accumulation only, not structural.
+→ R11 same-seed video vs oracle → R12 Metal/GGUF perf with permanent reference path.
 
 ## Update 2026-12-02 (pm) — single-variable candidate found: spatial_rope_scale
 - Source: --use-reference-rope = spatial_rope_scale 0.5→1.0 (h3.h:95, h3_cli.c; AC runs used default 0.5;
