@@ -33,8 +33,8 @@ export H3_ZERO_AUDIO=1
 export H3_DUMP_MIN_FREE_GB=150
 export H3_DUMP_DIR="$DUMP" H3_DUMP_ALL=1 HF_HUB_OFFLINE=1
 export H3_DUMP_STEPS=0
-export H3_DUMP_QUOTA_GB=2
-export H3_DUMP_TAPS="b0_layout_positions,b0_rope_cos_table,b0_rope_sin_table,b0_s0_adaln_mod_table,b0_s0_hidden_in,b0_s0_attn_adaln_out,b0_s0_qkv_pre_norm,b0_s0_q_post_qknorm_rope,b0_s0_k_post_qknorm_rope,b0_s0_v_after_qkv,b0_s0_attention_out,b0_s0_out_proj_out,b0_s0_post_attn_hidden,b0_s0_swiglu_out,b0_s0_fc1_out,b0_s0_fc2_out,b0_s0_block_out"
+export H3_DUMP_QUOTA_GB=26
+export H3_DUMP_TAPS="b0_layout_positions,b0_rope_cos_table,b0_rope_sin_table,b*_s0_*,b*_row_map"
 ( while :; do
     echo "$(date '+%F %H:%M:%S') | swap: $(sysctl -n vm.swapusage) | mem_free $(memory_pressure -Q | grep -o 'percentage: [0-9]*')" >> "$EV/sampling_r08b_refrope_AC.log"
     sleep 15
