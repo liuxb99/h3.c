@@ -111,10 +111,10 @@ def align_candidates(ref, W):
         for i in range(k):
             cands[f"cols{i}"] = ref[:, i*W:(i+1)*W]
             cands[f"blk{i}"] = ref.reshape(N_TOK, k, W)[:, i]
-        cands_rows = ref.shape[0] // N_TOK
-        if ref.size == cands_rows * N_TOK * W and cands_rows != k:
-            for i in range(cands_rows):
-                cands[f"rows{i}"] = ref.reshape(cands_rows, N_TOK, W)[i]
+        slabs = ref.size // (N_TOK * W)  # stacked sub-tensors (R08 'step' layout)
+        if slabs > 1 and slabs * N_TOK * W == ref.size:
+            for i in range(slabs):
+                cands[f"slab{i}"] = ref.reshape(slabs, N_TOK, W)[i]
     return cands
 
 def main():
@@ -161,18 +161,25 @@ def main():
         best = max(scored, key=scored.get)
         bestv = cands[best]
         cos, rmse, mx, mu, xu = stats(emu, bestv)
+        # robust ulp stats: near-zero-ref cancellation tails blow up mean/max;
+        # R08 FINDINGS standard is cos envelope + fraction of elements >2ulp.
+        ebv = bf16r(emu).astype(np.float64).ravel(); rv = np.asarray(bestv, np.float64).ravel()
+        mg = np.abs(rv) + 1e-30
+        du = np.abs(ebv - rv) / (mg * 2 ** np.floor(np.log2(mg)) * 2 ** -7)
+        du = du[np.isfinite(du)]
+        med, pct2 = float(np.median(du)), float((du > 2).mean())
         if not np.isfinite(cos):
             ok = "PSEUDO"
-        elif cos > 0.99995 and xu < 40:
+        elif cos > 0.99995 and pct2 < 0.02 and med < 4:
             ok = "OK"
         elif not gating and bestv.shape != emu.shape and scored[best] < 0.9:
             ok = "PSEUDO"
         else:
             ok = "DIVERGE"
         lay = "" if list(cands) == ["direct"] else f"[align {best}]"
-        rows.append((b, stage, f"{cos:.6f}", f"{rmse:.3e}", f"{mx:.3e}", f"{mu:.1f}", f"{xu:.1f}", ok + lay))
-        print(f"b{b} {stage:18s} cos={cos:.6f} ulp(mean/max)={mu:.1f}/{xu:.1f} {ok}{lay}")
-        if chain_from_ref and ok in ("OK", "DIVERGE") and bestv.shape == emu.shape:
+        rows.append((b, stage, f"{cos:.6f}", f"{rmse:.3e}", f"{mx:.3e}", f"{med:.2f}", f"{pct2:.4f}", ok + lay))
+        print(f"b{b} {stage:18s} cos={cos:.6f} ulp(median/pct>2)={med:.2f}/{pct2:.4f} {ok}{lay}")
+        if chain_from_ref and cos > 0.9999 and bestv.shape == emu.shape:
             return bestv
         return None
     # modulation: rows 0..2 = step0 slot rows selected per token by engine row_map (R08-certified)
@@ -204,7 +211,7 @@ def main():
     out = bf16r(bf16r(res) + bf16r(fc2 * g2)); emit("block_out", out, tap_bf16_wide(D, b, "block_out"))
     new = not os.path.exists(a.csv)
     with open(a.csv, "a") as f:
-        if new: f.write("block,stage,cos,rmse,maxabs,ulp_mean,ulp_max,verdict\n")
+        if new: f.write("block,stage,cos,rmse,maxabs,ulp_median,pct_gt2,verdict\n")
         for r in rows: f.write(",".join(map(str, r)) + "\n")
     div = [r[1] for r in rows if str(r[-1]).startswith("DIVERGE")]
     print(f"b{b} DONE diverge={div if div else 'none'}")
