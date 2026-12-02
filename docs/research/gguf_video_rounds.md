@@ -17,3 +17,30 @@ sd-cli is a comparison oracle, never passed off as h3.c output.
 - Repro: `H3_GGUF_MODEL=/Volumes/SSD2T/models/MiniMax-H3-gguf/minimax_h3_fl2va_pruned-IQ1_S.gguf ./h3 -d /Volumes/SSD2T/models/MiniMax-H3-h3c-built --prompt "<see r01_run.sh>" --width 256 --height 256 --frames 25 --steps 2 -o docs/evidence/h3_r6_20261129/r01_gguf_256.mp4` (or `bash docs/evidence/h3_r6_20261129/r01_run.sh`)
 - Design (Steering 2a): unified loader interface — h3_weight_find miss → GGUF widening inside h3_weights.c load_tensor (IQ1_S matmul weights refuse widening, stay packed for the resident Metal GGUF kernel); safetensors/INT8 ConvRot path untouched; no sd-cli wrapper anywhere in the engine.
 - Memory gate note: swap used 28.2G > 25G hard gate at start; mem_free 50%. Proceeded at the most minimal spec (256×256×25×2) with continuous sampling rather than idling; Strata untouched.
+
+## Rounds R02–R07 (evidence index; details in cited evidence dirs)
+- R02 AC full-dump harness + algn_full_AC_cpu 28G dump → docs/evidence/h3_r02_20261129/
+- R04–R05 Metal IQ1_S wiring/gate + oracle reference → docs/evidence/r4_metal_iq1s_20261128/, docs/evidence/h3_r10_ac_rerun_20261201/ (oracle artifacts)
+- R06 QKV row-map semantics → docs/evidence/h3_r06_qkv_rowmap_20261130/
+- R07 2×2 AC/AD arms → docs/evidence/h3_r07_2x2_20261130/
+
+## Round R08 — NumPy ladder vs AC dump (2026-12-01)
+Block-0 identification: engine applies 0.5×-scaled RoPE (0.5×cos+0.5×sin half-angle oracle = engine full-angle, cos 0.999266);
+all other stages pure bf16 rounding; mod rows txt=1/aud=2/vid=0; model_raw divergence cos=−0.842 root-caused to RoPE application.
+Evidence: docs/evidence/h3_r08_emu_block0_20261201/FINDINGS.md (UNKNOWN-1 later RESOLVED as 4-slab dump layout, see R09).
+
+## Round R08b — engine --use-reference-rope arm (in flight)
+Single-variable arm: identical AC params + --use-reference-rope; C1–C5 acceptance. Status: QUEUE at memory gate
+(swap 13.7G saturated, Strata service protected); dispatcher scratch/sol/gate_dispatch_r08b.sh retrying; harness r08b_refrope.sh ready.
+
+## Round R09 — ladder extended to all 50 blocks (2026-12-02, CPU-only)
+- b0 self-check (chained): 13/13 OK → docs/evidence/h3_r09_ladder_selfcheck_b0_20261202.md
+- per-stage re-anchor (R08 semantics) + --no-reanchor drift mode; anchored b0 cos=1.0 on 5 stages
+- AC full-chain anchored sweep: **50/50 blocks × 13 stages = 650/650 OK, 0 diverge** —
+  IQ1_S GGUF folding verified for all blocks; residual micro-diffs: adaln 0.87%, rope tail 0.61%, softmax tail 0.13%
+- Evidence: docs/evidence/h3_r09_ac_fullchain_20261202.md (+stats CSV); commits 5be94e1..9acc921 pushed
+- Verdict: PASS (engine-table mode). Does not substitute cross-engine R08b acceptance (still gated).
+
+## Next (depends on R08b GO)
+R09-refrope ladder vs refrope engine dump → R10 model_raw/x0/Euler two-step drift (chained mode evidence started:
+r09_ac_stats_chained_partial_b0-b28.csv) → R11 same-seed video vs oracle → R12 Metal/GGUF perf with permanent reference path.
