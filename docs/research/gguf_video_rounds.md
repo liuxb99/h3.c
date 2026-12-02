@@ -57,3 +57,10 @@ first b3; min cos 0.999918, max rel 1.4%) — rounding-tail accumulation only, n
 - Reprioritized: R08b run is critical path (dispatcher pid 43015, QUEUE at gate swap 13.4/14GB,
   wired 48% — Strata protected). R10 final-head dump demoted to secondary diagnostic post-R08b.
 - Evidence: docs/evidence/h3_r10_finalhead_20261202.md (pm addendum). Commit 94b8954 pushed.
+
+## R08b 前置審計（2026-12-02 晚，純 CPU）
+- FACT: AC 臂輸入 bit 級對齊定案（engine==inject==oracle step1_noised 前綴）；CPU 路徑全部 tap 同佈局 unpatched c_t_h_w（meta.txt）。
+- FACT: velocity 同佈局直比 pred vs oracle v1 cos +0.8418，無符號翻轉；逐通道 0.657–0.970 全 <0.999、norm ratio 1.11–1.53 全通道過放大；正交殘差幅=|cond_inj|。
+- FACT: oracle cond_input ≡ velocity 輸出（cos 1.0000）——(b) cond 傳遞無獨立分歧面；R09 階梯全 50 塊 cos≥0.9999 排除線性/norm/MLP。
+- 收斂: 缺口只剩 (a) RoPE spatial scale 與 (c) final head。R08b 真機單變因 run 在閘門排隊（admit#236）；CPU-emu ref-table 全鏈 forward 預測已派發；postwatch 閉環（verdict+velocity 譜+自動 commit/push）已上線 pid 41526。
+- 證據: docs/evidence/h3_r08b_preaudit_20261202.md；commit b3dd67d 已推 fork。
