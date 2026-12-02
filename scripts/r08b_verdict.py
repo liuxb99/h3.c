@@ -79,6 +79,28 @@ else:
 dcol = np.abs(new_cos - ac_cos).max(0)
 out["C3_axisblocks_maxdiff"] = [dcol[0:16].max().item(), dcol[16:32].max().item(), dcol[32:48].max().item()]
 
+# C0 PREFLIGHT (fixed 2026-12-02 after layout audit scratch/sol/r08b_layout_audit.py):
+# engine dump init buffer is c-major [c][t][h][w] and equals the inject file
+# bit-for-bit; the correct oracle-side alignment target is step1_noised_input
+# (init_x_t is the pre-injection noise stream and is NOT the comparison key).
+# Gate: cos(engine init 24ch prefix, oracle step1_noised 24ch prefix) >= 0.999.
+try:
+    import glob
+    g = glob.glob(NEW + "step0_denoise_input_latents*") or glob.glob(NEW + "*denoise_input*")
+    ora_noisey = np.fromfile("/Volumes/SSD2T/tmp/h3_r02_dumps/taps_oracle2/"
+                             "step1_noised_input_16_16_12_26_1_f32.raw", dtype=np.float64)
+    if g:
+        e = np.fromfile(g[0], dtype=np.float64)[:73728]
+        o = ora_noisey[:73728]  # first 24 channels c-major, same layout
+        c0 = float(e @ o / (np.linalg.norm(e) * np.linalg.norm(o) + 1e-30))
+        out["C0_init_vs_oracle_cos"] = c0
+        out["C0_init_gate"] = "PASS" if c0 >= 0.999 else "FAIL(cross-engine numbers not interpretable)"
+    else:
+        out["C0_init_gate"] = "N/A(no engine init tap in dump)"
+except Exception as ex:
+    out["C0_init_vs_oracle_cos"] = None
+    out["C0_gate_note"] = str(ex)
+
 with open(os.environ.get("R08B_OUT", "/Volumes/SSD2T/tmp/h3_r08b_verdict.json"), "w") as f:
     json.dump(out, f, indent=1, ensure_ascii=False)
 print(json.dumps(out, indent=1, ensure_ascii=False))
