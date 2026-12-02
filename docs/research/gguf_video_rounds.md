@@ -44,3 +44,14 @@ Single-variable arm: identical AC params + --use-reference-rope; C1–C5 accepta
 ## Next (depends on R08b GO)
 R09-refrope ladder vs refrope engine dump → R10 model_raw/x0/Euler two-step drift (chained mode evidence started:
 r09_ac_stats_chained_partial_b0-b28.csv) → R11 same-seed video vs oracle → R12 Metal/GGUF perf with permanent reference path.
+
+## Update 2026-12-02 (pm) — single-variable candidate found: spatial_rope_scale
+- Source: --use-reference-rope = spatial_rope_scale 0.5→1.0 (h3.h:95, h3_cli.c; AC runs used default 0.5;
+  test_h3.c asserts default 0). Engine table = [row][axis*16+f], axes (t, h*scale, w*scale)×inv[f].
+- Measured: emutables(ref-trig) smoke b0 → q_post_rope cos 0.792 (rel 0.64); engine-table anchored chain
+  same tap = 0.999992. Scale difference is energy-level, not ulp → propagates through 50 blocks.
+- s0_model_raw = video_velocity pre-pred-conversion (h3_dit.c:4297–4312); oracle step1_denoised_scaled
+  vs engine model_raw/pred: all slice candidates cos≈0 (measured) — consistent with scale-0.5 upstream.
+- Reprioritized: R08b run is critical path (dispatcher pid 43015, QUEUE at gate swap 13.4/14GB,
+  wired 48% — Strata protected). R10 final-head dump demoted to secondary diagnostic post-R08b.
+- Evidence: docs/evidence/h3_r10_finalhead_20261202.md (pm addendum). Commit 94b8954 pushed.
