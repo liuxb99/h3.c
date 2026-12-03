@@ -1,0 +1,70 @@
+== syntax (bash -n) ==
+OK  chain_timeshare_r08b.sh
+OK  gate_dispatch_r08b.sh
+bash: /Users/cyliu99/AI/h3c_mac_20261125/h3c/scratch/sol/postwatch_r08b.sh: No such file or directory
+FAIL postwatch_r08b.sh
+
+== external binaries used (must resolve on PATH) ==
+  chain_timeshare_r08b.sh uses curl -> /usr/bin/curl
+  chain_timeshare_r08b.sh uses gguf -> (missing)
+  chain_timeshare_r08b.sh uses grep -> /usr/bin/grep
+  chain_timeshare_r08b.sh uses jq -> /usr/bin/jq
+  chain_timeshare_r08b.sh uses mkdir -> /bin/mkdir
+  chain_timeshare_r08b.sh uses python3 -> /usr/bin/python3
+  chain_timeshare_r08b.sh uses sleep -> /bin/sleep
+  gate_dispatch_r08b.sh uses curl -> /usr/bin/curl
+  gate_dispatch_r08b.sh uses grep -> /usr/bin/grep
+  gate_dispatch_r08b.sh uses python3 -> /usr/bin/python3
+  gate_dispatch_r08b.sh uses sleep -> /bin/sleep
+grep: /Users/cyliu99/AI/h3c_mac_20261125/h3c/scratch/sol/postwatch_r08b.sh: No such file or directory
+
+== file/endpoint references (liveness) ==
+  -- chain_timeshare_r08b.sh:
+     [file] /Users/cyliu99 EXISTS 512G
+     [file] /Volumes/SSD2T/models/qwen3-vl-8b-instruct-q4_0.gguf MISSING
+     [file] /Volumes/SSD2T/tmp/h3_r08_emu_ACref EXISTS 512K
+     [net] http://100.82.174.58:8095} -> /health http ERR
+  -- gate_dispatch_r08b.sh:
+     [net] http://100.82.174.58:8095/admit) -> /health http 401
+  -- postwatch_r08b.sh:
+grep: /Users/cyliu99/AI/h3c_mac_20261125/h3c/scratch/sol/postwatch_r08b.sh: No such file or directory
+
+== wait budgets (the v1 ghost-wait pattern: max wall time spent waiting for admit) ==
+  chain_timeshare_r08b.sh: admit-wait loops=2 (poll-counts: seq 1 30 seq 1 30 ) sleep-secs: sleep 120 sleep 120 
+  gate_dispatch_r08b.sh: admit-wait loops=1 (poll-counts: ) sleep-secs: sleep 300 
+grep: /Users/cyliu99/AI/h3c_mac_20261125/h3c/scratch/sol/postwatch_r08b.sh: No such file or directory
+grep: /Users/cyliu99/AI/h3c_mac_20261125/h3c/scratch/sol/postwatch_r08b.sh: No such file or directory
+grep: /Users/cyliu99/AI/h3c_mac_20261125/h3c/scratch/sol/postwatch_r08b.sh: No such file or directory
+grep: /Users/cyliu99/AI/h3c_mac_20261125/h3c/scratch/sol/postwatch_r08b.sh: No such file or directory
+grep: /Users/cyliu99/AI/h3c_mac_20261125/h3c/scratch/sol/postwatch_r08b.sh: No such file or directory
+grep: /Users/cyliu99/AI/h3c_mac_20261125/h3c/scratch/sol/postwatch_r08b.sh: No such file or directory
+  postwatch_r08b.sh: admit-wait loops= (poll-counts: ) sleep-secs: 
+
+== lock/pid files referenced (ghost check: stale pid/lock without live owner) ==
+grep: /Users/cyliu99/AI/h3c_mac_20261125/h3c/scratch/sol/postwatch_r08b.sh: No such file or directory
+
+== env vars consumed (auth tokens etc.) ==
+  $DONE
+  $DUMP
+  $GO
+  $HOME
+  $MODEL
+  $OUT
+  $PY
+  $PYTORCH_T
+  $TOK
+  $EV
+  $HOME
+  $POLLS
+  $TOKEN
+  ${POLLS
+grep: /Users/cyliu99/AI/h3c_mac_20261125/h3c/scratch/sol/postwatch_r08b.sh: No such file or directory
+
+== cross-script ghost dependency matrix (does script A wait on something only script B creates?) ==
+  chain_timeshare_r08b.sh waits-on markers/artifacts:
+     rgov.json | producers: /Users/cyliu99/AI/h3c_mac_20261125/h3c/scratch/sol/chain_dispatch_r08b.sh,/Users/cyliu99/AI/h3c_mac_20261125/h3c/scratch/sol/chain_timeshare_r08b_v2.sh,/Users/cyliu99/AI/h3c_mac_20261125/h3c/scratch/sol/gate_dispatch_r08b.sh,/Users/cyliu99/AI/h3c_mac_20261125/h3c/scratch/sol/run_p4e_pair_newbuilt2.sh, | on-disk: NO
+  gate_dispatch_r08b.sh waits-on markers/artifacts:
+     rgov.json | producers: /Users/cyliu99/AI/h3c_mac_20261125/h3c/scratch/sol/chain_dispatch_r08b.sh,/Users/cyliu99/AI/h3c_mac_20261125/h3c/scratch/sol/chain_timeshare_r08b.sh,/Users/cyliu99/AI/h3c_mac_20261125/h3c/scratch/sol/chain_timeshare_r08b_v2.sh,/Users/cyliu99/AI/h3c_mac_20261125/h3c/scratch/sol/run_p4e_pair_newbuilt2.sh, | on-disk: NO
+  postwatch_r08b.sh waits-on markers/artifacts:
+grep: /Users/cyliu99/AI/h3c_mac_20261125/h3c/scratch/sol/postwatch_r08b.sh: No such file or directory
+AUDIT_DONE
