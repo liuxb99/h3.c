@@ -5,8 +5,10 @@
 set -uo pipefail
 cd /Users/cyliu99/AI/h3c_mac_20261125/h3c
 set -a; . .env; set +a
-TOK=$(grep -o '"token":"[a-f0-9]*"' docs/evidence/h3_r08_emu_block0_20261201/gate_token | cut -d'"' -f4)
+TOK=$(python3 -c "import json;print(json.load(open('$HOME/AI/workbench/governor/rgov.json'))['token'])")
+G="${G:-http://100.82.174.58:8095}"  # governor admit endpoint (engine arm same host)
 OUT=docs/evidence/h3_r08_emu_block0_20261203
+mkdir -p "$OUT"  # patrol fix 2026-12-04: redirect targets must exist
 PY=/Users/cyliu99/.venvs/h3c-emu/bin/python3
 MODEL=/Volumes/SSD2T/models/qwen3-vl-8b-instruct-q4_0.gguf
 DUMP=/Volumes/SSD2T/tmp/h3_r08_emu_ACref
@@ -43,4 +45,9 @@ for B in 1 2 3 4 5 6 7 8; do
       > "$OUT/timeshare_block$B.log" 2>&1
   fi
 done
-echo "ALL_BLOCKS_DONE timeshare"
+DONE=1
+for B in 1 2 3 4 5 6 7 8; do
+  grep -q "^folded_block=$B$" "$OUT/logs_emu.txt" 2>/dev/null || { echo "INCOMPLETE b$B fold"; DONE=0; }
+  grep -q "^emu_block=$B$" "$OUT/logs_emu.txt" 2>/dev/null || { echo "INCOMPLETE b$B emu"; DONE=0; }
+done
+if [ "$DONE" = 1 ]; then echo "ALL_BLOCKS_DONE timeshare"; else echo "BLOCKED_RESOURCE timeshare incomplete (Strata resident, honest)"; exit 1; fi
