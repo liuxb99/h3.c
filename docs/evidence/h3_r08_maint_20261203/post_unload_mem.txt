@@ -1,0 +1,8 @@
+== 2026-12-04 01:38:10
+percentage: 85
+total = 16384.00M  used = 14885.31M  free = 1498.69M  (encrypted)
+awk: syntax error at source line 1
+ context is
+	 >>> /wired|free|active/compress/{ <<< 
+awk: bailing out at source line 1
+PhysMem: 93G used (2711M wired, 15G compressor), 34G unused.

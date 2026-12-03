@@ -1,0 +1,71 @@
+{
+ "engine_heavy_45metal": {
+  "verdict": "DENY",
+  "reasons": [
+   "committed 166GB > hard 115GB",
+   "WARN wired 46% (Metal-pinned, incompressible)"
+  ],
+  "committed_gb": 166.3,
+  "snapshot": {
+   "swap_used_gb": 14.51,
+   "swapfile_cnt": 16,
+   "compressed_frac": 0.117,
+   "wired_frac": 0.465,
+   "disk_free_gb": 338.2,
+   "avail_frac": 0.133,
+   "free_gb": 1.64
+  }
+ },
+ "chain_6gb_medium": {
+  "verdict": "QUEUE",
+  "reasons": [
+   "predicted swap 15GB > warn 10GB",
+   "WARN wired 46% (Metal-pinned, incompressible)"
+  ],
+  "committed_gb": 97.3,
+  "snapshot": {
+   "swap_used_gb": 14.51,
+   "swapfile_cnt": 16,
+   "compressed_frac": 0.117,
+   "wired_frac": 0.465,
+   "disk_free_gb": 338.2,
+   "avail_frac": 0.133,
+   "free_gb": 1.64
+  }
+ },
+ "bogus_200gb": {
+  "verdict": "DENY",
+  "reasons": [
+   "committed 291GB > hard 115GB",
+   "WARN wired 46% (Metal-pinned, incompressible)"
+  ],
+  "committed_gb": 291.3,
+  "snapshot": {
+   "swap_used_gb": 14.51,
+   "swapfile_cnt": 16,
+   "compressed_frac": 0.117,
+   "wired_frac": 0.465,
+   "disk_free_gb": 338.2,
+   "avail_frac": 0.133,
+   "free_gb": 1.64
+  }
+ },
+ "light_2gb_analysis": {
+  "verdict": "QUEUE",
+  "reasons": [
+   "predicted swap 15GB > warn 10GB",
+   "WARN wired 46% (Metal-pinned, incompressible)"
+  ],
+  "committed_gb": 93.3,
+  "snapshot": {
+   "swap_used_gb": 14.51,
+   "swapfile_cnt": 16,
+   "compressed_frac": 0.117,
+   "wired_frac": 0.465,
+   "disk_free_gb": 338.2,
+   "avail_frac": 0.133,
+   "free_gb": 1.64
+  }
+ },
+ "strata_identical_before_after": true
+}

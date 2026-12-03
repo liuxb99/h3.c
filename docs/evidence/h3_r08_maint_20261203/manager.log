@@ -1,0 +1,6 @@
+2026-12-04 01:12:35 MANAGER START window=B-enhanced
+2026-12-04 01:37:39 SLOT_BUSY_TIMEOUT forced proceed (busy=1)
+2026-12-04 01:37:39 mem before unload: total = 16384.00M  used = 14885.31M  free = 1498.69M  (encrypted)
+2026-12-04 01:37:39 BOOTTOUT issued (health+server)
+2026-12-04 01:38:10 UNLOADED mem: total = 16384.00M  used = 14885.31M  free = 1498.69M  (encrypted) pressure=percentage: 85
+2026-12-04 01:38:10 POSTWATCH_ARMED pid=36116
