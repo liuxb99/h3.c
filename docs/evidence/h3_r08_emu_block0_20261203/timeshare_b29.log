@@ -1,0 +1,2 @@
+CHAIN_SKIP b29 exists
+R08B_CHAIN_DONE blocks=29..29 csv=/Volumes/SSD2T/tmp/h3_r09_wcheck/r09_refrope_chain.csv

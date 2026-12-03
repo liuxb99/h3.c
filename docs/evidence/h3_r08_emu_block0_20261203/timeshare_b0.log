@@ -1,0 +1,2 @@
+CHAIN_SKIP b0 exists
+R08B_CHAIN_DONE blocks=0..0 csv=/Volumes/SSD2T/tmp/h3_r09_wcheck/r09_refrope_chain.csv
