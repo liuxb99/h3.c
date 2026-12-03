@@ -201,3 +201,5 @@ PRECOMPLETED b48 (artifacts on disk, zero-compute verify, no admit needed)
 CHAIN_OK b48 rows=13 diverge=13 2026-12-04 07:24:00
 PRECOMPLETED b49 (artifacts on disk, zero-compute verify, no admit needed)
 CHAIN_OK b49 rows=13 diverge=13 2026-12-04 07:24:00
+HEAD_EMU_BLOCKED (light admit not GO within 20min; honest, no queue-forever)
+ALL_BLOCKS_DONE timeshare-v3 2026-12-04 07:44:01
