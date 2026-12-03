@@ -151,7 +151,7 @@ def main():
         os.path.join(D, next(f for f in os.listdir(D) if f.startswith(f"b0_s{STEP}_row_map")))
     row_map = np.fromfile(rm_path, dtype=np.uint32).astype(np.int64)
     mod = tap_bf16_wide(D, b, "adaln_mod")
-    hidden = np.load(a.prev_out, dtype=np.float32) if a.prev_out else tap_bf16_wide(D, b, "hidden_in")
+    hidden = np.asarray(np.load(a.prev_out), dtype=np.float32) if a.prev_out else tap_bf16_wide(D, b, "hidden_in")
     if a.emu_tables:
         ctab, stab = build_positions(invf)
     else:
