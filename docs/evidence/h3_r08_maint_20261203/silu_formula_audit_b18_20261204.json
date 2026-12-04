@@ -1,0 +1,187 @@
+{
+  "ts": "2026-12-11:20:18 CST",
+  "job": "R08b CPU-light silu-formula audit (b18 spike attribution)",
+  "class": "CPU-light zero-gate (RSS 635MB, chunked, landed taps only)",
+  "strata_ops": "none",
+  "method": "row-chunk f32 recomputation of emu line-228 silu (naive gate/(1+exp(-gate)) mult-order) vs branch-stable sigmoid, both bf16-rounded, vs oracle swiglu_out taps; blocks b0(control no-ovf) b18(spike) b29/b49(ovf-no-spike)",
+  "overflow_blocks_from_chain_log": [
+    18,
+    29,
+    30,
+    32,
+    33,
+    34,
+    35,
+    36,
+    43,
+    47,
+    48,
+    49
+  ],
+  "block_out_rel_rmse_traj": {
+    "b17": 0.0781,
+    "b18": 0.7058,
+    "b19": 0.6818,
+    "plateau": "b19-b25 ~0.68 decay->0.2"
+  },
+  "facts": {
+    "overflow_region_rare": {
+      "b0": {
+        "gate_lt_m88": 0,
+        "of_elements": 13205504
+      },
+      "b18": {
+        "gate_lt_m88": 2,
+        "of_elements": 13205504
+      },
+      "b29": {
+        "gate_lt_m88": 2,
+        "of_elements": 13205504
+      },
+      "b49": {
+        "gate_lt_m88": 10,
+        "of_elements": 13205504
+      }
+    },
+    "naive_matches_oracle_in_overflow_region": {
+      "b18": [
+        0,
+        2
+      ],
+      "b29": [
+        0,
+        2
+      ],
+      "b49": [
+        0,
+        10
+      ],
+      "ulp_deviation": "0 on every overflow element (oracle stores 0; naive computes 0; stable variant instead mismatches oracle 2-6 elems)"
+    },
+    "formula_deviation_vs_oracle_whole_tensor_rel": {
+      "b0": 5.694681440649241e-06,
+      "b18": 2.8450344486128973e-06,
+      "b29": 1.0079573092558267e-05,
+      "b49": 2.808612078965496e-07
+    },
+    "no_inf_no_nan": {
+      "b0": {
+        "inf": 0,
+        "nan": 0
+      },
+      "b18": {
+        "inf": 0,
+        "nan": 0
+      },
+      "b29": {
+        "inf": 0,
+        "nan": 0
+      },
+      "b49": {
+        "inf": 0,
+        "nan": 0
+      }
+    },
+    "catastrophic_branch_bound": "inf/inf=NaN needs |val*gate|>3.4e38 f32; oracle b18 fc1 absmax=244, chain CSV delta maxabs b18 fc1=152 -> emu |gate|,|val|<=396 -> |prod|<=1.6e5, six orders of magnitude below trigger; exp-overflow only yields exact-0 outputs (0 ulp vs oracle)"
+  },
+  "inference": "b18 spike cannot originate from silu exp overflow: max per-element effect = 0 ulp (measured on all 14 overflow elements across 3 blocks), whole-tensor formula rel-deviation <=1.1e-5 (five orders below the 1.088 rel divergence); emu naive implementation is oracle-faithful in the overflow region (oracle numerics track naive, not stable-torch form)",
+  "verdict": {
+    "silu_overflow_to_b18_spike": "REJECTED",
+    "silu_warning_benign": "CONFIRMED (prior INFERENCE -> FACT)",
+    "code_change": "none required; frozen golden emu_blocks_r09.py line-228 kept as-is",
+    "spike_attribution_next": "data-dependent MLP-tail energy event (fc2*g2 correction energy grows vs residual: abs rmse 6.5e1->8.3e2, denominator scale effect); fine-grained b18 rerun (CPU-medium peak6GB) stays gate-queued: admit probe 11:16:18 = QUEUE (predicted swap 13GB>warn10, wired 46.4% Metal-pinned) — no queue-forever, next patrol retries"
+  },
+  "gate_probe_raw": {
+    "verdict": "QUEUE",
+    "reasons": [
+      "predicted swap 13GB > warn 10GB",
+      "WARN wired 46% (Metal-pinned, incompressible)"
+    ],
+    "committed_gb": 85.3,
+    "swap_used_gb": 12.57,
+    "free_gb": 2.89,
+    "disk_free_gb": 310.5
+  },
+  "results": {
+    "b0": {
+      "gate_min": -42.0,
+      "gate_max": 112.0,
+      "n_overflow_lt_m88": 0,
+      "n_overflow_m88_m100": 0,
+      "naive_inf_count": 0,
+      "naive_nan_count": 0,
+      "rel_rmse_naive": 5.694681440649241e-06,
+      "rel_rmse_stable": 7.861131063099853e-07,
+      "mismatch_naive": 65,
+      "mismatch_stable": 119,
+      "rel_rmse_naive_ovfregion": 0.0,
+      "rel_rmse_stable_ovfregion": 0.0,
+      "mismatch_naive_ovfregion": 0,
+      "mismatch_stable_ovfregion": 0,
+      "oracle_sw_rms": 9.58052738859772,
+      "oracle_sw_absmax": 16640.0,
+      "maxabsdiff_naive": 0.125,
+      "maxabsdiff_stable": 0.0078125
+    },
+    "b18": {
+      "gate_min": -92.5,
+      "gate_max": 153.0,
+      "n_overflow_lt_m88": 2,
+      "n_overflow_m88_m100": 2,
+      "naive_inf_count": 0,
+      "naive_nan_count": 0,
+      "rel_rmse_naive": 2.8450344486128973e-06,
+      "rel_rmse_stable": 1.5451471384931e-07,
+      "mismatch_naive": 30,
+      "mismatch_stable": 120,
+      "rel_rmse_naive_ovfregion": 0.0,
+      "rel_rmse_stable_ovfregion": 0.0,
+      "mismatch_naive_ovfregion": 0,
+      "mismatch_stable_ovfregion": 2,
+      "oracle_sw_rms": 58.54163495615366,
+      "oracle_sw_absmax": 19328.0,
+      "maxabsdiff_naive": 0.5,
+      "maxabsdiff_stable": 0.015625
+    },
+    "b29": {
+      "gate_min": -95.5,
+      "gate_max": 67.0,
+      "n_overflow_lt_m88": 2,
+      "n_overflow_m88_m100": 2,
+      "naive_inf_count": 0,
+      "naive_nan_count": 0,
+      "rel_rmse_naive": 1.0079573092558267e-05,
+      "rel_rmse_stable": 1.0202150115373813e-06,
+      "mismatch_naive": 187,
+      "mismatch_stable": 96,
+      "rel_rmse_naive_ovfregion": 0.0,
+      "rel_rmse_stable_ovfregion": 0.0,
+      "mismatch_naive_ovfregion": 0,
+      "mismatch_stable_ovfregion": 2,
+      "oracle_sw_rms": 11.726410515722224,
+      "oracle_sw_absmax": 4512.0,
+      "maxabsdiff_naive": 0.125,
+      "maxabsdiff_stable": 0.015625
+    },
+    "b49": {
+      "gate_min": -92.5,
+      "gate_max": 436.0,
+      "n_overflow_lt_m88": 10,
+      "n_overflow_m88_m100": 10,
+      "naive_inf_count": 0,
+      "naive_nan_count": 0,
+      "rel_rmse_naive": 2.808612078965496e-07,
+      "rel_rmse_stable": 1.4424834811243304e-08,
+      "mismatch_naive": 61,
+      "mismatch_stable": 86,
+      "rel_rmse_naive_ovfregion": 0.0,
+      "rel_rmse_stable_ovfregion": 0.0,
+      "mismatch_naive_ovfregion": 0,
+      "mismatch_stable_ovfregion": 6,
+      "oracle_sw_rms": 1501.0122823476502,
+      "oracle_sw_absmax": 168960.0,
+      "maxabsdiff_naive": 1.0,
+      "maxabsdiff_stable": 0.0625
+    }
+  }
+}
