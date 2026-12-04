@@ -1,0 +1,26 @@
+{
+ "dump": "/Volumes/SSD2T/tmp/h3_r02_dumps/algn_full_AC_cpu",
+ "rows": 920,
+ "candidates": {
+  "0.5": {
+   "cos_ulp_hits": 0,
+   "cos_ulp_max": 0.0,
+   "cos_absmax": 0.0,
+   "sin_ulp_hits": 0,
+   "sin_ulp_max": 0.0,
+   "sin_absmax": 0.0,
+   "bitwise": false
+  },
+  "1.0": {
+   "cos_ulp_hits": 13579,
+   "cos_ulp_max": 8032.233,
+   "cos_absmax": 1.99893,
+   "sin_ulp_hits": 22544,
+   "sin_ulp_max": 695.0,
+   "sin_absmax": 1.755733,
+   "bitwise": false
+  }
+ },
+ "scale": 0.5,
+ "pass": true
+}
