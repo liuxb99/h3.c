@@ -1,0 +1,52 @@
+{
+ "ts": "2026-12-04T14:25+08:00",
+ "method": "CPU-zero-gate analysis of existing r09_refrope_chain.csv (emu oracle-tables vs engine AC taps algn_full_AC_cpu, per-block chained; no new compute, no GPU, no Strata touch)",
+ "comparison_pair": "scripts/emu_blocks_r09.py --emu-tables (oracle rope) vs engine dump taps; chained input b{i-1}->b{i}",
+ "FACT_first_diverge": {
+  "block0": {
+   "attn_adaln_out_rel": 0.00517,
+   "attn_adaln_out_verdict": "OK",
+   "qkv_pre_norm_rel": 5e-05,
+   "qkv_pre_norm_verdict": "OK",
+   "v_after_qkv_rmse": 0.0,
+   "v_after_qkv_verdict": "OK (bitwise-exact vs engine tap)",
+   "q_post_rope": {
+    "cos": 0.792042,
+    "rel_rmse": 0.64474,
+    "verdict": "DIVERGE"
+   },
+   "k_post_rope": {
+    "cos": 0.815618,
+    "rel_rmse": 0.60709,
+    "verdict": "DIVERGE"
+   },
+   "attention_out_rel": 0.26375,
+   "block_out_rel": 0.03987
+  },
+  "blocks_1_49": "first sub-threshold diverge tap uniformly attn_adaln_out (input-contaminated); 49/49; n_diverge_taps min 10 max 13; post_rope tap gap flat (consistent with drift_fingerprint_20261204.json mean 0.595)"
+ },
+ "FACT_localization": "pre-RoPE qkv path (adaln modulation, qkv GEMM, pre-norm, V) matches engine to <=5e-5 rel (V exact 0.0); the entire large q/k gap (cos 0.79/0.82) appears only AFTER RoPE application at block 0 from identical inputs => divergence lives in RoPE application semantics, not in weights/GEMM/quantization/precision",
+ "INFERENCE_next": "rope_expect already ruled table scale (0.5, 0 ulp on AC table dump) => remaining candidates are application-convention level: rotation pairing order (interleaved vs half-split), negation/rotation direction, or q/k row/segment mapping at apply time (cf. r06 qkv rowmap findings). Downstream absorption confirmed again (rope-tap 0.64 -> block_out 0.040 at b0): gap is non-propagating, so single-point fix at rope tap is NOT required for latent trajectory match (consistent with prior (a)-REJECT closure verdict).",
+ "gate_probe": {
+  "ts": "2026-12-04T14:23:59+08:00",
+  "job": "h3c_r08b_engine_table_second_chain",
+  "class": "medium",
+  "verdict": "QUEUE",
+  "reasons": [
+   "predicted swap 12GB > warn 10GB",
+   "WARN wired 49% (Metal-pinned, incompressible)"
+  ],
+  "swap_used_gb": 12.47,
+  "free_gb_governor": 0.13,
+  "wired_frac": 0.486,
+  "note": "b18 fine-grained rerun superseded per prior-round guidance (value downgraded by silu REJECT); both alternatives honestly not mounted, no infinite queue"
+ },
+ "chain_status": "R08B_CHAIN_DONE 1..49 already achieved; no live r08b_refrope_chain proc; refchain 50/50 (b0.npy..b49.npy; b0 log DONE line absent = resume-skip, CSV covers block 0..49, 50 unique blocks verified); ACref (h3_r08b_fixrope_ACref) absent = ghost item skipped per rule; postwatch not mounted",
+ "strata": {
+  "health": "ok",
+  "model": "qwen3.8-flash-next-gsq-rco-iq3_xxs",
+  "models_endpoint_single_model": true,
+  "ops": "ZERO (no stop/restart/config/swap-clean; no kill)"
+ },
+ "verdict": "PASS (increment analysis); gate QUEUE (honest, not mounted)"
+}
