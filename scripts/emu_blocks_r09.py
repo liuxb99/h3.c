@@ -153,7 +153,18 @@ def main():
     mod = tap_bf16_wide(D, b, "adaln_mod")
     hidden = np.asarray(np.load(a.prev_out), dtype=np.float32) if a.prev_out else tap_bf16_wide(D, b, "hidden_in")
     if a.emu_tables:
-        ctab, stab = build_positions(invf)
+        # 2026-12-04 R08c fix: build_positions() column mapping is WRONG for
+        # audio/video rows (oracle uses t=invf[0:16], h/w = shifted invf[1:]
+        # with per-axis pos offsets; only rows 0..86 text agree). The oracle
+        # table files (b0_rope_*_table) are row-exact vs engine taps (cos 1.0),
+        # so prefer them; keep build_positions only as last-resort fallback.
+        _oc = os.path.join(D, next((f for f in os.listdir(D) if f.startswith("b0_rope_cos_table")), ""))
+        _os = os.path.join(D, next((f for f in os.listdir(D) if f.startswith("b0_rope_sin_table")), ""))
+        if _oc and _os:
+            ctab = np.fromfile(_oc, dtype=np.float32).reshape(N_TOK, 48)
+            stab = np.fromfile(_os, dtype=np.float32).reshape(N_TOK, 48)
+        else:
+            ctab, stab = build_positions(invf)
     else:
         ctab = np.fromfile(os.path.join(D, next(f for f in os.listdir(D) if f.startswith("b0_rope_cos_table"))), dtype=np.float32).reshape(N_TOK, 48)
         stab = np.fromfile(os.path.join(D, next(f for f in os.listdir(D) if f.startswith("b0_rope_sin_table"))), dtype=np.float32).reshape(N_TOK, 48)

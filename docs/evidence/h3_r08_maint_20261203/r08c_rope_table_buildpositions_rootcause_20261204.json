@@ -1,0 +1,75 @@
+{
+ "id": "r08c_rope_table_buildpositions_rootcause_20261204",
+ "ts": "2026-12-04T16:24:49+08:00",
+ "round": "R08c (R08b chain follow-up)",
+ "verdict": "ROOT_CAUSE_FOUND: emu --emu-tables build_positions() recomputes rope tables with WRONG column mapping for 89.24% of rows (audio/video slabs; only rows 0..86 text agree). Engine & oracle tables agree row-exact. Patch: --emu-tables now loads oracle table files (b0_rope_*_table) which are proven row-exact vs engine taps; build_positions kept as fallback only.",
+ "facts": {
+  "oracle_table_vs_engine_tap_b0": {
+   "cos_rows": "row-wise exact: bad_frac(>0.01 abs)=0.0, cos 1.0/0.999999 (cos/sin)"
+  },
+  "emu_build_positions_vs_engine": {
+   "cos": 0.916061,
+   "first_bad_row": 87,
+   "bad_frac": 0.8924
+  },
+  "decoded_oracle_mapping": {
+   "text_cols_0_15": "axis0 x invf[0:16], offset 0 (conc=1.0)",
+   "h_cols_16_31": "axis1 x invf[1:16] shifted, shared pos offset -1.2956",
+   "w_cols_32_47": "axis2 x invf[1:16] shifted, shared pos offset -1.5149",
+   "method": "wrap-safe complex concentration scan cis_orc * exp(-i pos_a invf_k), best conc 1.0 all 48 cols"
+  },
+  "engine_b0_qpost_semantics_probe": {
+   "formula": "q_post = bf16( perhead_RMSnorm(q) * W_main_qnorm ) then half48 rope with oracle table",
+   "cos_main_norm": "~0.999997 (bf16 exact-level)",
+   "cos_refiner_saved_norm": 0.9927,
+   "qkv_col_layout": "per-head interleaved (N,56,3,128); v slice cos 1.0"
+  },
+  "chain_csv_pre_fix_b0": {
+   "qkv_pre_norm": "1.000000 OK",
+   "v_after_qkv": "1.000000 OK",
+   "q_post_rope": "0.792042 DIVERGE",
+   "k_post_rope": "0.815618 DIVERGE",
+   "downstream": "attention_out 0.9648 DIVERGE[align slab0] -> block_out 0.99958 DIVERGE",
+   "note": "divergence onset exactly at rope stage; align-slab0 tag consistent with table rows correct only for text slab"
+  },
+  "weights_audit": {
+   "gguf_main_named_b0_qk_norm_vs_engine_tap_maxabs": 0.0078,
+   "gguf_main_named_b7_q_vs_tap_maxabs": 0.0078,
+   "gguf_main_named_b49_q_vs_tap_maxabs": 0.25,
+   "gguf_token_refiner_named_b0_norms": "== checkpoint token_refiner (maxabs 0.0) = NOT what engine uses",
+   "gguf_main_named_qkv_iq1s_dequant_vs_ref_fold_cos": -3.7e-05,
+   "chain_qkv_stage": "numerically exact vs engine taps (rel_rmse 5e-5) despite IQ1_S GGUF (sidecar-assisted dequant)"
+  },
+  "norm_weight_semantics": {
+   "engine_qk_norm_source": "MAIN-chain safetensors values for ALL sampled blocks (b0/b1/b7/b24/b49 within 0.008-0.023 bf16-ulp)",
+   "token_refiner_saved_norms": "differ from engine (maxabs 0.574/0.617) — chain must NOT use checkpoint token_refiner norms; GGUF main-named tensors already provide engine-consistent norms"
+  }
+ },
+ "fix": {
+  "file": "scripts/emu_blocks_r09.py",
+  "change": "--emu-tables loads b0_rope_cos/sin_table oracle files from dump dir; build_positions(invf) fallback only",
+  "archived": "refchain_preFixTable_badrope_20261204/ + r09_refrope_chain_preFixTable_badrope_20261204.csv"
+ },
+ "relaunch": {
+  "cmd": "r08b_refrope_chain.sh 0 49 1 49",
+  "log": "/Volumes/SSD2T/tmp/h3_r08b_chain_full_pilot.log",
+  "proc": "proc_b6994e289e04 persist_on_release"
+ },
+ "open_items": [
+  "gguf main-named b49 q_norm vs engine tap maxabs 0.25 (investigate if new-chain block49 q_post diverges)",
+  "audio/video slab freq-shift (-1.2956/-1.5149 offsets) remains undocumented upstream — table-file path sidesteps it",
+  "b1 checkpoint qk-norm content differs from engine (0.574/0.617)"
+ ],
+ "strata": {
+  "health": "ok",
+  "models": [
+   "qwen3.8-flash-next-gsq-rco-iq3_xxs"
+  ],
+  "untouched": true
+ },
+ "resources": {
+  "swap_used_M": 16152.94,
+  "swap_free_M": 1255.06,
+  "chain": "CPU-only, nice, serial single instance"
+ }
+}
