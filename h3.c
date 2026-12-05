@@ -1764,6 +1764,14 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
         h3_set_error(ctx, "cannot construct the requested sigma schedule");
         goto cleanup;
     }
+    /* MI-02 audit: print the exact sigma table the sampler will consume so
+     * recipes (knots/shift/CSV overrides) can be verified against a run log. */
+    fprintf(stderr, "h3: sigma schedule steps=%d video_shift=%.1f audio_shift=%.1f csv=%s\n",
+            sigmas.steps, (double)H3_VIDEO_SIGMA_SHIFT, (double)H3_AUDIO_SIGMA_SHIFT,
+            (getenv("H3_SIGMA_VIDEO_CSV") && *getenv("H3_SIGMA_VIDEO_CSV")) ? "on" : "off");
+    for (int sigma_row = 0; sigma_row <= sigmas.steps; sigma_row++)
+        fprintf(stderr, "h3:   sigma[%d] video=%.9g audio=%.9g\n",
+                sigma_row, sigmas.video[sigma_row], sigmas.audio[sigma_row]);
     float spatial_rope_scale = !params->use_reference_rope &&
         render_width == 256 && render_height == 256 ? 0.5f : 1.0f;
     if (ctx->cache_enabled && ctx->dit && ctx->dit_key &&
