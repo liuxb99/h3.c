@@ -9,6 +9,7 @@
 #include "h3_text_encoder.h"
 #include "h3_tokenizer.h"
 #include "h3_video_encoder.h"
+#include "h3_cond_io.h"
 #include "h3_video_vae.h"
 #include "h3_weights.h"
 #include "h3_vision_encoder.h"
@@ -1053,6 +1054,8 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
     h3_tokenizer *tokenizer = NULL;
     uint32_t *ids = NULL;
     size_t token_count = 0;
+    h3_cond_io_result cond_io = {0};
+    int cond_io_active = 0;
     size_t visual_capacity = ref2va ? params->reference_count :
         (size_t)(params->first_frame != NULL) +
         (size_t)(params->last_frame != NULL);
@@ -1589,6 +1592,24 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
         }
         for (size_t image = 0; image < vision_output_count; image++)
             h3_vision_output_free(&vision_outputs[image]);
+    } else if (params->cond_file_path) {
+        /* R17: replay external conditioning — the text encoder is never
+         * opened on this path. */
+        char cond_error[1024];
+        if (!h3_cond_io_load(params->cond_file_path, text_path,
+                             tokenizer_path, prompt, &cond_io, cond_error,
+                             sizeof(cond_error))) {
+            h3_set_error(ctx, "cond-file: %s", cond_error);
+            goto cleanup;
+        }
+        cond_io_active = 1;
+        text = cond_io.text;
+        ids = NULL;
+        token_count = text.tokens;
+        fprintf(stderr, "h3: cond-file: text conditioning replayed from %s "
+                        "(%zu tokens, width %zu); %s\n",
+                params->cond_file_path, text.tokens, text.width,
+                cond_io.identity_note);
     } else {
         if (!h3_tokenizer_encode(tokenizer, prompt, 1, &ids, &token_count,
                                  detail, sizeof(detail))) {
@@ -1605,6 +1626,46 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
         }
     }
     conditioned = visual_count != 0 || condition_audio_elements != 0;
+    if (params->unload_te_after_encode) {
+        /* The text encoder's weights, Metal slots and tokenizer-side
+         * scratch are released inside h3_text_encode_* /
+         * h3_multimodal_encode_* before this point; log the measured
+         * footprint so denoise/decode run with proof TE is gone. */
+        uint64_t te_resident = h3_cond_io_resident_mib();
+        if (cond_io_active)
+            fprintf(stderr, "h3: TE lifecycle: text encoder never loaded "
+                            "(--cond-file); resident now %llu MiB\n",
+                    (unsigned long long)te_resident);
+        else
+            fprintf(stderr, "h3: TE lifecycle: text encoder weights "
+                            "released with the encode call "
+                            "(h3_text_encoder.c:812-816 cleanup); resident "
+                            "now %llu MiB\n",
+                    (unsigned long long)te_resident);
+    }
+    if (params->dump_cond_path) {
+        char cond_error[1024];
+        char cond_sha[65];
+        size_t cond_bytes = 0, cond_tensors = 0;
+        if (!h3_cond_io_dump(params->dump_cond_path, text_path,
+                             tokenizer_path, prompt, NULL, ids,
+                             ids ? token_count : 0, &text,
+                             conditioned ? condition_video_rows : NULL,
+                             conditioned ? condition_video_elements : 0,
+                             conditioned ? condition_audio_rows : NULL,
+                             conditioned ? condition_audio_elements : 0,
+                             (visual_count != 0 || params->reference_count != 0)
+                                 ? "span_marks(cond_text_tags)"
+                                 : "valid_token_range[0,tokens)",
+                             cond_sha, &cond_bytes, &cond_tensors,
+                             cond_error, sizeof(cond_error))) {
+            h3_set_error(ctx, "cond-dump: %s", cond_error);
+            goto cleanup;
+        }
+        fprintf(stderr, "h3: cond-dump: %s: %zu tensors, %llu payload "
+                        "bytes, SHA256 %s\n", params->dump_cond_path,
+                cond_tensors, (unsigned long long)cond_bytes, cond_sha);
+    }
     if (ctx->cache_enabled) {
         if (!h3_conditioning_cache_store(
                 ctx, conditioning_key, &text,
