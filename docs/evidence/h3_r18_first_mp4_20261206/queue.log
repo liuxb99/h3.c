@@ -1,0 +1,215 @@
+2026-12-06 00:59:52 === R18 waiter start === head=fd8f20f839 h3_sha=e42ae8ba4e935450 dirty_engine_files=10 (pre-existing MI-agent edits; R18 does not modify them)
+2026-12-06 00:59:52 engine legality note: requested 4f is rejected by h3.c:1052 (min legal = 22-frame trained chunk, latent_t 7); ladder runs 22f x 2 steps at each rung
+2026-12-06 00:59:52 cond_synth start (manifest hashes the TE dir once)
+2026-12-06 01:12:07 cond_synth rc=0 size=249275
+2026-12-06 01:12:07 --- rung 640x352 (declare ram 12GB metal 8GB) ---
+2026-12-06 01:12:07 strata models sha=f38e9802779e
+2026-12-06 01:12:07 admit h3_r18_iq1s_640x352_22f (ram 12 metal 8) -> QUEUE
+2026-12-06 01:15:08 strata models sha=f38e9802779e
+2026-12-06 01:15:08 admit h3_r18_iq1s_640x352_22f (ram 12 metal 8) -> QUEUE
+2026-12-06 01:18:03 strata models sha=f38e9802779e
+2026-12-06 01:18:03 admit h3_r18_iq1s_640x352_22f (ram 12 metal 8) -> QUEUE
+2026-12-06 01:20:54 strata models sha=f38e9802779e
+2026-12-06 01:20:54 admit h3_r18_iq1s_640x352_22f (ram 12 metal 8) -> QUEUE
+2026-12-06 01:24:10 strata models sha=f38e9802779e
+2026-12-06 01:24:10 admit h3_r18_iq1s_640x352_22f (ram 12 metal 8) -> QUEUE
+2026-12-06 01:27:10 strata models sha=f38e9802779e
+2026-12-06 01:27:10 admit h3_r18_iq1s_640x352_22f (ram 12 metal 8) -> QUEUE
+2026-12-06 01:30:23 strata models sha=f38e9802779e
+2026-12-06 01:30:24 admit h3_r18_iq1s_640x352_22f (ram 12 metal 8) -> QUEUE
+2026-12-06 01:33:14 strata models sha=f38e9802779e
+2026-12-06 01:33:14 admit h3_r18_iq1s_640x352_22f (ram 12 metal 8) -> QUEUE
+2026-12-06 01:36:13 strata models sha=f38e9802779e
+2026-12-06 01:36:13 admit h3_r18_iq1s_640x352_22f (ram 12 metal 8) -> QUEUE
+2026-12-06 01:39:38 strata models sha=f38e9802779e
+2026-12-06 01:39:38 admit h3_r18_iq1s_640x352_22f (ram 12 metal 8) -> QUEUE
+2026-12-06 01:42:20 strata models sha=f38e9802779e
+2026-12-06 01:42:20 admit h3_r18_iq1s_640x352_22f (ram 12 metal 8) -> QUEUE
+2026-12-06 01:45:27 strata models sha=f38e9802779e
+2026-12-06 01:45:28 admit h3_r18_iq1s_640x352_22f (ram 12 metal 8) -> QUEUE
+2026-12-06 01:48:40 strata models sha=f38e9802779e
+2026-12-06 01:48:40 admit h3_r18_iq1s_640x352_22f (ram 12 metal 8) -> QUEUE
+2026-12-06 01:51:35 strata models sha=f38e9802779e
+2026-12-06 01:51:35 admit h3_r18_iq1s_640x352_22f (ram 12 metal 8) -> QUEUE
+
+2026-12-06 01:53:23 VERDICT-PROBE: 4GB/3GB minimal declaration also QUEUE for same systemic reasons (predicted swap 19GB>warn10, wired49% WARN) -> rung size does not change verdict while swap saturated; ladder declarations recalibrated to realistic engine peaks (8/5, 7/4.5, 6/4), waiter restarting
+2026-12-06 01:58:41 === R18 waiter start === head=fe2eb24ade h3_sha=44bc3c7dd849cecf dirty_engine_files=0 (pre-existing MI-agent edits; R18 does not modify them)
+2026-12-06 01:58:41 engine legality note: requested 4f is rejected by h3.c:1052 (min legal = 22-frame trained chunk, latent_t 7); ladder runs 22f x 2 steps at each rung
+2026-12-06 01:58:41 cond file present, skipping synth
+2026-12-06 01:58:41 --- rung 640x352 (declare ram 8GB metal 5GB) ---
+2026-12-06 01:58:41 strata models sha=f38e9802779e
+2026-12-06 01:58:41 admit h3_r18_iq1s_640x352_22f (ram 8 metal 5) -> QUEUE
+2026-12-06 02:01:19 strata models sha=f38e9802779e
+2026-12-06 02:01:19 admit h3_r18_iq1s_640x352_22f (ram 8 metal 5) -> QUEUE
+2026-12-06 02:04:21 strata models sha=f38e9802779e
+2026-12-06 02:04:22 admit h3_r18_iq1s_640x352_22f (ram 8 metal 5) -> QUEUE
+2026-12-06 02:07:51 strata models sha=f38e9802779e
+2026-12-06 02:07:51 admit h3_r18_iq1s_640x352_22f (ram 8 metal 5) -> QUEUE
+2026-12-06 02:10:52 strata models sha=f38e9802779e
+2026-12-06 02:10:52 admit h3_r18_iq1s_640x352_22f (ram 8 metal 5) -> QUEUE
+2026-12-06 02:14:14 strata models sha=f38e9802779e
+2026-12-06 02:14:14 admit h3_r18_iq1s_640x352_22f (ram 8 metal 5) -> QUEUE
+2026-12-06 02:17:06 strata models sha=f38e9802779e
+2026-12-06 02:17:06 admit h3_r18_iq1s_640x352_22f (ram 8 metal 5) -> QUEUE
+2026-12-06 02:20:12 strata models sha=f38e9802779e
+2026-12-06 02:20:12 admit h3_r18_iq1s_640x352_22f (ram 8 metal 5) -> QUEUE
+2026-12-06 02:23:11 strata models sha=f38e9802779e
+2026-12-06 02:23:12 admit h3_r18_iq1s_640x352_22f (ram 8 metal 5) -> QUEUE
+2026-12-06 02:25:46 strata models sha=f38e9802779e
+2026-12-06 02:25:46 admit h3_r18_iq1s_640x352_22f (ram 8 metal 5) -> QUEUE
+2026-12-06 02:28:50 strata models sha=f38e9802779e
+2026-12-06 02:28:50 admit h3_r18_iq1s_640x352_22f (ram 8 metal 5) -> QUEUE
+2026-12-06 02:31:43 strata models sha=f38e9802779e
+2026-12-06 02:31:43 admit h3_r18_iq1s_640x352_22f (ram 8 metal 5) -> QUEUE
+2026-12-06 02:34:27 strata models sha=f38e9802779e
+2026-12-06 02:34:27 admit h3_r18_iq1s_640x352_22f (ram 8 metal 5) -> QUEUE
+2026-12-06 02:37:23 strata models sha=f38e9802779e
+2026-12-06 02:37:23 admit h3_r18_iq1s_640x352_22f (ram 8 metal 5) -> QUEUE
+2026-12-06 02:40:38 strata models sha=f38e9802779e
+2026-12-06 02:40:38 admit h3_r18_iq1s_640x352_22f (ram 8 metal 5) -> QUEUE
+2026-12-06 02:43:14 strata models sha=f38e9802779e
+2026-12-06 02:43:14 admit h3_r18_iq1s_640x352_22f (ram 8 metal 5) -> QUEUE
+2026-12-06 02:46:06 strata models sha=f38e9802779e
+2026-12-06 02:46:06 admit h3_r18_iq1s_640x352_22f (ram 8 metal 5) -> QUEUE
+2026-12-06 02:49:07 strata models sha=f38e9802779e
+2026-12-06 02:49:07 admit h3_r18_iq1s_640x352_22f (ram 8 metal 5) -> QUEUE
+2026-12-06 02:52:35 strata models sha=f38e9802779e
+2026-12-06 02:52:35 admit h3_r18_iq1s_640x352_22f (ram 8 metal 5) -> QUEUE
+2026-12-06 02:55:41 strata models sha=f38e9802779e
+2026-12-06 02:55:41 admit h3_r18_iq1s_640x352_22f (ram 8 metal 5) -> QUEUE
+2026-12-06 02:59:00 strata models sha=f38e9802779e
+2026-12-06 02:59:00 admit h3_r18_iq1s_640x352_22f (ram 8 metal 5) -> QUEUE
+2026-12-06 03:02:06 strata models sha=f38e9802779e
+2026-12-06 03:02:06 admit h3_r18_iq1s_640x352_22f (ram 8 metal 5) -> QUEUE
+2026-12-06 03:04:57 strata models sha=f38e9802779e
+2026-12-06 03:04:57 admit h3_r18_iq1s_640x352_22f (ram 8 metal 5) -> QUEUE
+2026-12-06 03:08:11 strata models sha=f38e9802779e
+2026-12-06 03:08:11 admit h3_r18_iq1s_640x352_22f (ram 8 metal 5) -> QUEUE
+2026-12-06 03:11:16 strata models sha=f38e9802779e
+2026-12-06 03:11:16 admit h3_r18_iq1s_640x352_22f (ram 8 metal 5) -> QUEUE
+2026-12-06 03:14:26 strata models sha=f38e9802779e
+2026-12-06 03:14:26 admit h3_r18_iq1s_640x352_22f (ram 8 metal 5) -> QUEUE
+2026-12-06 03:17:31 strata models sha=f38e9802779e
+2026-12-06 03:17:31 admit h3_r18_iq1s_640x352_22f (ram 8 metal 5) -> QUEUE
+2026-12-06 03:20:40 strata models sha=f38e9802779e
+2026-12-06 03:20:41 admit h3_r18_iq1s_640x352_22f (ram 8 metal 5) -> QUEUE
+2026-12-06 03:24:00 strata models sha=f38e9802779e
+2026-12-06 03:24:00 admit h3_r18_iq1s_640x352_22f (ram 8 metal 5) -> QUEUE
+2026-12-06 03:27:04 strata models sha=f38e9802779e
+2026-12-06 03:27:04 admit h3_r18_iq1s_640x352_22f (ram 8 metal 5) -> QUEUE
+2026-12-06 03:29:45 strata models sha=f38e9802779e
+2026-12-06 03:29:45 admit h3_r18_iq1s_640x352_22f (ram 8 metal 5) -> QUEUE
+2026-12-06 03:33:09 strata models sha=f38e9802779e
+2026-12-06 03:33:09 admit h3_r18_iq1s_640x352_22f (ram 8 metal 5) -> QUEUE
+2026-12-06 03:36:04 strata models sha=f38e9802779e
+2026-12-06 03:36:05 admit h3_r18_iq1s_640x352_22f (ram 8 metal 5) -> QUEUE
+2026-12-06 03:38:53 strata models sha=f38e9802779e
+2026-12-06 03:38:53 admit h3_r18_iq1s_640x352_22f (ram 8 metal 5) -> QUEUE
+2026-12-06 03:41:54 strata models sha=f38e9802779e
+2026-12-06 03:41:54 admit h3_r18_iq1s_640x352_22f (ram 8 metal 5) -> QUEUE
+2026-12-06 03:44:39 strata models sha=f38e9802779e
+2026-12-06 03:44:39 admit h3_r18_iq1s_640x352_22f (ram 8 metal 5) -> QUEUE
+2026-12-06 03:47:31 strata models sha=f38e9802779e
+2026-12-06 03:47:31 admit h3_r18_iq1s_640x352_22f (ram 8 metal 5) -> QUEUE
+2026-12-06 03:50:40 strata models sha=f38e9802779e
+2026-12-06 03:50:40 admit h3_r18_iq1s_640x352_22f (ram 8 metal 5) -> QUEUE
+2026-12-06 03:53:11 strata models sha=f38e9802779e
+2026-12-06 03:53:11 admit h3_r18_iq1s_640x352_22f (ram 8 metal 5) -> QUEUE
+2026-12-06 03:56:33 strata models sha=f38e9802779e
+2026-12-06 03:56:33 admit h3_r18_iq1s_640x352_22f (ram 8 metal 5) -> QUEUE
+2026-12-06 03:59:16 strata models sha=f38e9802779e
+2026-12-06 03:59:16 admit h3_r18_iq1s_640x352_22f (ram 8 metal 5) -> QUEUE
+2026-12-06 04:02:09 strata models sha=f38e9802779e
+2026-12-06 04:02:09 admit h3_r18_iq1s_640x352_22f (ram 8 metal 5) -> QUEUE
+2026-12-06 04:05:14 strata models sha=f38e9802779e
+2026-12-06 04:05:15 admit h3_r18_iq1s_640x352_22f (ram 8 metal 5) -> QUEUE
+2026-12-06 04:08:43 strata models sha=f38e9802779e
+2026-12-06 04:08:43 admit h3_r18_iq1s_640x352_22f (ram 8 metal 5) -> QUEUE
+2026-12-06 04:11:44 strata models sha=f38e9802779e
+2026-12-06 04:11:44 admit h3_r18_iq1s_640x352_22f (ram 8 metal 5) -> QUEUE
+2026-12-06 04:14:22 strata models sha=f38e9802779e
+2026-12-06 04:14:22 admit h3_r18_iq1s_640x352_22f (ram 8 metal 5) -> DENY
+2026-12-06 04:17:24 strata models sha=f38e9802779e
+2026-12-06 04:17:25 admit h3_r18_iq1s_640x352_22f (ram 8 metal 5) -> QUEUE
+2026-12-06 04:20:17 strata models sha=f38e9802779e
+2026-12-06 04:20:17 admit h3_r18_iq1s_640x352_22f (ram 8 metal 5) -> DENY
+2026-12-06 04:23:46 strata models sha=f38e9802779e
+2026-12-06 04:23:46 admit h3_r18_iq1s_640x352_22f (ram 8 metal 5) -> QUEUE
+2026-12-06 04:27:13 strata models sha=f38e9802779e
+2026-12-06 04:27:13 admit h3_r18_iq1s_640x352_22f (ram 8 metal 5) -> QUEUE
+2026-12-06 04:30:39 strata models sha=f38e9802779e
+2026-12-06 04:30:40 admit h3_r18_iq1s_640x352_22f (ram 8 metal 5) -> DENY
+2026-12-06 04:30:40 DENY streak 3 on h3_r18_iq1s_640x352_22f -> drop rung
+2026-12-06 04:30:40 rung 640x352 denied 3x consecutive; descending
+2026-12-06 04:30:40 --- rung 512x288 (declare ram 7GB metal 4.5GB) ---
+2026-12-06 04:30:40 strata models sha=f38e9802779e
+2026-12-06 04:30:40 admit h3_r18_iq1s_512x288_22f (ram 7 metal 4.5) -> DENY
+2026-12-06 04:33:43 strata models sha=f38e9802779e
+2026-12-06 04:33:43 admit h3_r18_iq1s_512x288_22f (ram 7 metal 4.5) -> DENY
+2026-12-06 04:36:14 strata models sha=f38e9802779e
+2026-12-06 04:36:14 admit h3_r18_iq1s_512x288_22f (ram 7 metal 4.5) -> QUEUE
+2026-12-06 04:39:33 strata models sha=f38e9802779e
+2026-12-06 04:39:33 admit h3_r18_iq1s_512x288_22f (ram 7 metal 4.5) -> QUEUE
+2026-12-06 04:42:14 strata models sha=f38e9802779e
+2026-12-06 04:42:14 admit h3_r18_iq1s_512x288_22f (ram 7 metal 4.5) -> QUEUE
+2026-12-06 04:45:42 strata models sha=f38e9802779e
+2026-12-06 04:45:42 admit h3_r18_iq1s_512x288_22f (ram 7 metal 4.5) -> QUEUE
+2026-12-06 04:48:27 strata models sha=f38e9802779e
+2026-12-06 04:48:27 admit h3_r18_iq1s_512x288_22f (ram 7 metal 4.5) -> DENY
+2026-12-06 04:48:27 DENY streak 3 on h3_r18_iq1s_512x288_22f -> drop rung
+2026-12-06 04:48:27 rung 512x288 denied 3x consecutive; descending
+2026-12-06 04:48:27 --- rung 384x224 (declare ram 6GB metal 4GB) ---
+2026-12-06 04:48:27 strata models sha=f38e9802779e
+2026-12-06 04:48:27 admit h3_r18_iq1s_384x224_22f (ram 6 metal 4) -> DENY
+2026-12-06 04:51:25 strata models sha=f38e9802779e
+2026-12-06 04:51:26 admit h3_r18_iq1s_384x224_22f (ram 6 metal 4) -> QUEUE
+2026-12-06 04:54:19 strata models sha=f38e9802779e
+2026-12-06 04:54:19 admit h3_r18_iq1s_384x224_22f (ram 6 metal 4) -> DENY
+2026-12-06 04:57:48 strata models sha=f38e9802779e
+2026-12-06 04:57:48 admit h3_r18_iq1s_384x224_22f (ram 6 metal 4) -> QUEUE
+2026-12-06 05:01:13 strata models sha=f38e9802779e
+2026-12-06 05:01:13 admit h3_r18_iq1s_384x224_22f (ram 6 metal 4) -> QUEUE
+2026-12-06 05:04:09 strata models sha=f38e9802779e
+2026-12-06 05:04:09 admit h3_r18_iq1s_384x224_22f (ram 6 metal 4) -> QUEUE
+2026-12-06 05:07:04 strata models sha=f38e9802779e
+2026-12-06 05:07:05 admit h3_r18_iq1s_384x224_22f (ram 6 metal 4) -> QUEUE
+2026-12-06 05:10:15 strata models sha=f38e9802779e
+2026-12-06 05:10:15 admit h3_r18_iq1s_384x224_22f (ram 6 metal 4) -> QUEUE
+2026-12-06 05:12:45 strata models sha=f38e9802779e
+2026-12-06 05:12:45 admit h3_r18_iq1s_384x224_22f (ram 6 metal 4) -> QUEUE
+2026-12-06 05:15:42 strata models sha=f38e9802779e
+2026-12-06 05:15:42 admit h3_r18_iq1s_384x224_22f (ram 6 metal 4) -> QUEUE
+2026-12-06 05:18:20 strata models sha=f38e9802779e
+2026-12-06 05:18:20 admit h3_r18_iq1s_384x224_22f (ram 6 metal 4) -> QUEUE
+2026-12-06 05:21:04 strata models sha=f38e9802779e
+2026-12-06 05:21:04 admit h3_r18_iq1s_384x224_22f (ram 6 metal 4) -> QUEUE
+2026-12-06 05:24:11 strata models sha=f38e9802779e
+2026-12-06 05:24:11 admit h3_r18_iq1s_384x224_22f (ram 6 metal 4) -> QUEUE
+2026-12-06 05:27:09 strata models sha=f38e9802779e
+2026-12-06 05:27:09 admit h3_r18_iq1s_384x224_22f (ram 6 metal 4) -> QUEUE
+2026-12-06 05:30:22 strata models sha=f38e9802779e
+2026-12-06 05:30:22 admit h3_r18_iq1s_384x224_22f (ram 6 metal 4) -> QUEUE
+2026-12-06 05:33:11 strata models sha=f38e9802779e
+2026-12-06 05:33:11 admit h3_r18_iq1s_384x224_22f (ram 6 metal 4) -> QUEUE
+2026-12-06 05:36:37 strata models sha=f38e9802779e
+2026-12-06 05:36:37 admit h3_r18_iq1s_384x224_22f (ram 6 metal 4) -> QUEUE
+2026-12-06 05:39:57 strata models sha=f38e9802779e
+2026-12-06 05:39:57 admit h3_r18_iq1s_384x224_22f (ram 6 metal 4) -> QUEUE
+2026-12-06 05:42:47 strata models sha=f38e9802779e
+2026-12-06 05:42:47 admit h3_r18_iq1s_384x224_22f (ram 6 metal 4) -> QUEUE
+2026-12-06 05:45:32 strata models sha=f38e9802779e
+2026-12-06 05:45:32 admit h3_r18_iq1s_384x224_22f (ram 6 metal 4) -> QUEUE
+2026-12-06 05:48:36 strata models sha=f38e9802779e
+2026-12-06 05:48:36 admit h3_r18_iq1s_384x224_22f (ram 6 metal 4) -> QUEUE
+2026-12-06 05:51:30 strata models sha=f38e9802779e
+2026-12-06 05:51:30 admit h3_r18_iq1s_384x224_22f (ram 6 metal 4) -> QUEUE
+2026-12-06 05:54:04 strata models sha=f38e9802779e
+2026-12-06 05:54:04 admit h3_r18_iq1s_384x224_22f (ram 6 metal 4) -> QUEUE
+2026-12-06 05:56:37 strata models sha=f38e9802779e
+2026-12-06 05:56:37 admit h3_r18_iq1s_384x224_22f (ram 6 metal 4) -> QUEUE
+2026-12-06 05:59:27 strata models sha=f38e9802779e
+2026-12-06 05:59:27 admit h3_r18_iq1s_384x224_22f (ram 6 metal 4) -> QUEUE
+2026-12-06 05:59:27 BLOCKED_RESOURCE: 4h window expired
+2026-12-06 05:59:27 R18_BLOCKED: governor window expired before ALLOW
+2026-12-06 05:59:27 R18_BLOCKED: no accepted rung produced a QA-passing MP4; governor verdicts in admit_responses.jsonl
+2026-12-06 05:59:27 evidence dir: /Users/cyliu99/AI/evidence/r18_first_mp4_0059

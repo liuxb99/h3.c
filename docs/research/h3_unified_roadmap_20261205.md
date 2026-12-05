@@ -41,7 +41,7 @@ Strata 8080 不停不重不改；不繞 Governor；Phase MEM Director 修復繼�
 
 ## 已知 BLOCKED / UNKNOWN
 - zcag/tela 內容未審（R01 子項進行中）。
-- Q5_K_M/Q4_K_M **TE** GGUF 尚未見於資產庫（僅 DiT 側 Q4_K/IQ1_S 存在）→ R06 產出清單。
+- Q5_K_M/Q4_K_M **TE** GGUF 已由 R06 產出入資產庫（f16/Q5/Q4 大小+sha 見進度表 R06 列）。
 - 1344×768×124 全鏈 GGUF-Metal 記憶體峰值未測（Governor 佇列）。
 
 ## h3-unified 進度表（2026-12-05，as of 21:00）
@@ -53,5 +53,6 @@ Strata 8080 不停不重不改；不繞 Governor；Phase MEM Director 修復繼�
 | R17 TE 生命週期 + cond-on-disk | 已合併 `57b7196d6` | `--dump-cond` / `--cond-file` / `--unload-te-after-encode` + H3C1 v2 共享 cond 格式（fail-closed），11/11 UT 通過；oracle C_diff、e2e-lite、RSS 三實測 Governor 佇列中：`tools/verify_r17_oracle_queued.sh`（`db70326`）21:00 實測 **DENY 誠實排隊**（committed 156GB > hard 115GB），16h 窗口，過窗記 BLOCKED_RESOURCE |
 | R11 planner+ring（本輪收官，A/B 佇列中） | `r11_unif_engine` @ `fd854e3`（fork tip=本地 tip） | T-A budget planner **PASS（單元層）**：`h3_mem_planner.c/.h` clean-room 算術 + `--memory-budget-gib` 白名單 CLI；Governor headroom 9.41GiB 實測封顶 resident 15（6→3、8→10），無 flag 時語意逐位等同基底 `15f8487`。T-B prefetch ring depth-2 **PARTIAL**：雙緩衝 ping-pong + lease/GPU-drain-gated release（修掉提前覆寫 data race）、新舊兩樹 `make h3` 0 錯誤；peak-mem 端到端待放行。T-C **PASS**：`docs/design/r11_stream_quant_gemm_gate.md`（gate 現位 2284–2292；建議下一步＝GGUF engine×ring 對拍 R5c golden）。A/B 煙火（base/d2/b8、640×352×17 steps=1 seed42）佇列中：`tools/verify_r11_budget_ab_queued.sh`（21:20 實測仍在輪詢，12+ 次 DENY：committed 187–191GB>115、wired 47–49%，壓力=Strata pinned+用戶 app；6h 窗口逾時自動記 BLOCKED_RESOURCE）。合併入 docs 分支待 A/B 數值補齊。每筆 commit 附「mechanism port, no tela-derived code」。 |
 | R18–R25 分散式 TE 批次 | 收官、多項佇列中 | 路線圖 `docs/research/r18_r25_distributed_te_roadmap.md`。進行中實據：TE GGUF 量化階梯 `llama-quantize` Q5_K_M run 中（21:20 觀測 pid 79212，QAT 產物路線、原版不載入）。各項 DENY/QUEUE 皆誠實佇列、未繞閘、Strata 零觸碰（細項證據見各項 evidence 文件）。 |
-| R06 TE-GGUF 階梯（進行中） | worktree 在途 | `wt-h3c-tegg` branch `r06_te_gguf` @ `1d79d92`——僅存在本地，**尚未推 fork**（ls-remote 無此 ref） |
+| R18 第一支 MP4（驗收 2026-12-06） | **BLOCKED_RESOURCE**（Governor 4h 窗口 01:58→05:59 無 ALLOW，97 判定 89 QUEUE/8 DENY；swap_used 18.7–19.3GB>warn10 恒發、wired 47–49%） | 階梯 640×352×22f(12/8→8/5)→512×288(7/4.5)→384×224(6/4) 皆拒；verdict 探測 3.5/2 亦 QUEUE（飽和與宣告規格無關）。4f 對引擎非法（`h3.c:1055-1057` 最短 22f chunk，issue 轉 MI）。Strata `/v1/models` 97/97 sha `f38e9802779e` 零變化；卸載觀察 **BLOCKED_OBSERVATION**（引擎未放行故無切換點）。cond-file 路線就緒（`r18_cond24_seed7.cond` 249KB）供下輪跳過 TE：`docs/evidence/h3_r18_first_mp4_20261206/`（README 全量統計+可重現命令） |
+| R06 TE-GGUF 階梯（validation 收官） | 完成 `7aa6ed5`，已推 fork `r06_te_gguf`（ls-remote 2026-12-06 核驗同 tip） | 產物：f16 65.5G sha `9dde6383…`、Q5_K_M 23.2G `ceb29b37…`、Q4_K_M 19.7G `c7a4a484…`；tensor 映射 **707/707 PASS**（0 缺 0 多 0 shape 不符）；cosine≥0.995 兩量化 **93/93 PASS**（Q5 最低 0.999165、Q4 最低 0.996765）；maxerr≤2.5%×RMS 嚴門檻各 **60/93 FAIL**（outlier 尾、如實記錄不假 PASS）；tokenizer 151936=embed 行數、merges 151387、與 FL2VA 乾淨 vocab 逐 token 前綴一致（293 PAD 保留行合法）。引擎 TE 端只讀 HF safetensors → conditioning 端到端 A/B **BLOCKED_INTEGRATION**（名字映射/Q4Q5Q6 dequant dispatcher/反序 shape 未現，GGUF-TE loader 開發中）：`wt-h3c-tegg docs/research/te_gguf_ladder_validation_20261205.md` + `docs/design/r06_te_gguf_engine_integration.md` |
 
