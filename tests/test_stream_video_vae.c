@@ -72,6 +72,125 @@ static char popen_line(const char *command, char *digest, size_t size) {
     return (char)ok;
 }
 
+/* ---- R23 sol_vae low-memory band-streaming tile tests (CPU only, public
+ * engine API; run via mode "tiles", no weights needed). Equivalence is
+ * bitwise against the retained h3_vae_stitch_tiles reference. */
+static h3_vae_tile_axis *tiles_axis_build(int extent, int tile_pixels) {
+    h3_vae_tile_axis *axis = calloc(1, sizeof(*axis));
+    char error[256];
+    if (!h3_vae_tile_axis_build(extent, tile_pixels, axis, error,
+                                sizeof(error))) abort();
+    for (int index = 1; index < axis->count; index++) {
+        int gap = axis->starts[index] - axis->starts[index - 1];
+        if (gap <= 0 || gap > axis->length) abort();
+        if (axis->overlaps[index - 1] != axis->length - gap) abort();
+    }
+    if (axis->starts[axis->count - 1] + axis->length != extent) abort();
+    return axis;
+}
+
+static float *tiles_synth(const h3_vae_tile_axis *y, const h3_vae_tile_axis *x,
+                          int tile_y, int tile_x, int frames) {
+    float *tile = malloc((size_t)frames * (size_t)y->length *
+                         (size_t)x->length * 3 * sizeof(*tile));
+    if (!tile) abort();
+    for (int frame = 0; frame < frames; frame++)
+        for (int row = 0; row < y->length; row++)
+            for (int col = 0; col < x->length; col++)
+                for (int channel = 0; channel < 3; channel++) {
+                    size_t index = (((size_t)frame * (size_t)y->length +
+                                     (size_t)row) * (size_t)x->length +
+                                    (size_t)col) * 3 + (size_t)channel;
+                    tile[index] = (float)(((int)((unsigned)(col * 2971215073u) ^
+                        (unsigned)(tile_y * 73856093) ^
+                        (unsigned)(tile_x * 19349663) ^ (row * 83492791) ^
+                        (unsigned)(frame * 111111111u) ^
+                        (channel * 7))) % 977u) - 488.0f;
+                }
+    return tile;
+}
+
+typedef struct {
+    h3_vae_tile_axis *y, *x;
+    int frames, next;
+    float **all; /* retain-all provider storage */
+    float *held[2]; /* streamed provider live tiles */
+    size_t max_held_bytes;
+} tiles_provider;
+
+static int tiles_provide_streamed(void *opaque, int tile_y, int tile_x,
+                                  const float **tile_out) {
+    tiles_provider *state = opaque;
+    free(state->held[0]);
+    state->held[0] = state->held[1];
+    if (tile_y < 0) { /* sentinel: release the last held tile */
+        state->held[1] = NULL;
+        return 0;
+    }
+    (void)tile_y; (void)tile_x;
+    state->held[1] = tiles_synth(state->y, state->x, tile_y, tile_x,
+                                 state->frames);
+    size_t tile_bytes = (size_t)state->frames * (size_t)state->y->length *
+        (size_t)state->x->length * 3 * sizeof(float);
+    size_t held = (state->held[0] ? tile_bytes : 0) + tile_bytes;
+    if (held > state->max_held_bytes) state->max_held_bytes = held;
+    if (tile_out) *tile_out = state->held[1];
+    return 0;
+}
+
+static void h3_vae_test_tile(int extent_h, int extent_w, int tile_pixels,
+                             int frames, const char *label) {
+    h3_vae_tile_axis *y = tiles_axis_build(extent_h, tile_pixels);
+    h3_vae_tile_axis *x = tiles_axis_build(extent_w, tile_pixels);
+    int tiles = y->count * x->count;
+    tiles_provider state;
+    memset(&state, 0, sizeof(state));
+    state.y = y; state.x = x; state.frames = frames;
+    state.all = malloc((size_t)tiles * sizeof(*state.all));
+    if (!state.all) abort();
+    for (int tile_y = 0; tile_y < y->count; tile_y++)
+        for (int tile_x = 0; tile_x < x->count; tile_x++)
+            state.all[tile_y * x->count + tile_x] =
+                tiles_synth(y, x, tile_y, tile_x, frames);
+    h3_video_frames retained, streamed;
+    memset(&retained, 0, sizeof(retained));
+    memset(&streamed, 0, sizeof(streamed));
+    char error[256];
+    state.next = 0;
+    if (!h3_vae_stitch_tiles(state.all, y, x, frames, &retained, error,
+                             sizeof(error))) abort();
+    if (!h3_vae_stitch_tiles_streamed(y, x, frames, tiles_provide_streamed,
+                                      &state, &streamed, error,
+                                      sizeof(error))) {
+        fprintf(stderr, "streamed stitch failed: %s\n", error);
+        abort();
+    }
+    if (retained.frames != frames || streamed.frames != frames ||
+        retained.height != streamed.height ||
+        retained.width != streamed.width) abort();
+    size_t elements = (size_t)frames * (size_t)retained.height *
+                      (size_t)retained.width * 3;
+    if (memcmp(retained.rgb, streamed.rgb, elements * sizeof(float)) != 0) {
+        fprintf(stderr, "%s: streamed stitch differs at %dx%d tiles %dpx\n",
+                label, extent_h, extent_w, tile_pixels);
+        exit(1);
+    }
+    size_t tile_bytes = (size_t)frames * (size_t)y->length *
+        (size_t)x->length * 3 * sizeof(float);
+    printf("tiles %dx%d extent %dx%d frames %d: %dx%d tiles, "
+           "retained %zu B live tiles, streamed peak %zu B live tiles\n",
+           extent_h, extent_w, extent_h, extent_w, frames, y->count,
+           x->count, (size_t)tiles * tile_bytes, state.max_held_bytes);
+    for (int index = 0; index < tiles; index++) free(state.all[index]);
+    free(state.all);
+    free(state.held[0]);
+    free(state.held[1]);
+    free(retained.rgb);
+    free(streamed.rgb);
+    h3_vae_tile_axis_free(y);
+    h3_vae_tile_axis_free(x);
+}
+
 int main(int argc, char **argv) {
     /* mode: "mux" runs the CPU-only mux equivalence, "full" (default) also
      * runs the Metal decode equivalence (needs a Governor admit). */
@@ -82,6 +201,43 @@ int main(int argc, char **argv) {
     snprintf(weights, sizeof(weights), "%s/FL2VA/video_vae/source",
              model_root);
     if (strcmp(mode, "mux") != 0) {
+    if (strcmp(mode, "tiles") == 0) { /* R23 CPU band-stream equivalence */
+        h3_vae_test_tile(128, 192, 128, 3, "tiles A");  /* 2x2 uniform */
+        h3_vae_test_tile(96, 96, 128, 2, "tiles B");    /* 1x1 whole frame */
+        h3_vae_test_tile(48, 176, 128, 1, "tiles C");   /* 1x2 uneven overlap */
+        h3_vae_test_tile(768, 1344, 256, 1, "tiles D"); /* production grid, 1f */
+        h3_vae_lowmem_peak_info peak;
+        if (!h3_vae_lowmem_peak(48, 84, 36, &peak)) die("peak formula failed");
+        printf("peak 1344x768x124: tiles %dx%d @%dpx, resident %zu B, "
+               "gpu act %zu B, window %zu B, temporal %zu B, strips %zu B, "
+               "live tiles %zu B, latent %zu B, total %zu B (%.2f GiB)\n",
+               peak.tile_count_y, peak.tile_count_x, peak.tile_pixels,
+               peak.resident_weights_bytes, peak.gpu_activations_bytes,
+               peak.host_window_bytes, peak.host_temporal_bytes,
+               peak.host_strips_bytes, peak.host_live_tiles_bytes,
+               peak.host_latent_bytes, peak.total_bytes,
+               (double)peak.total_bytes / 1073741824.0);
+        /* resident float32 weight set, engine-computed (pins the model) */
+        if (peak.resident_weights_bytes != 3027805208ull) die("peak weights");
+        if (peak.window_frames != 22) die("peak window");
+        if (peak.total_bytes > peak.resident_weights_bytes +
+                peak.gpu_activations_bytes + peak.host_window_bytes +
+                peak.host_temporal_bytes + peak.host_strips_bytes +
+                peak.host_live_tiles_bytes +            peak.host_latent_bytes) die("peak sum");
+        /* geometry invariant: rebuilt public axes must agree with the model */
+        h3_vae_tile_axis *gy = tiles_axis_build(768, peak.tile_pixels);
+        h3_vae_tile_axis *gx = tiles_axis_build(1344, peak.tile_pixels);
+        if (gy->count != peak.tile_count_y ||
+            gx->count != peak.tile_count_x) die("peak tiling geometry");
+        h3_vae_tile_axis_free(gy);
+        h3_vae_tile_axis_free(gx);
+        if (peak.total_bytes > 25ull * 1024ull * 1024ull * 1024ull)
+            die("peak exceeds 25 GiB tier");
+        if (peak.window_frames != 22) die("peak window");
+        printf("h3_vae_test_tile: PASS (bitwise equal stitch; 25 GiB tier "
+               "satisfied)\n");
+        return 0;
+    }
     float *latent = synthetic_latent();
 
     h3_video_vae_decoder *decoder = h3_video_vae_decoder_load(
