@@ -24,6 +24,8 @@ static void usage(const char *program) {
         "exit\n"
         "  --cond-file PATH       Replay conditioning from .cond; skip "
         "TE\n"
+        "  --gguf PATH              Bind IQ1_S GGUF weights (alias of the "
+        "H3_GGUF_MODEL env)\n"
         "  --unload-te-after-encode  Release TE before denoise/decode\n"
         "  -o, --output PATH      Output MP4 (default: outputs/h3.mp4)\n"
         "      --width N          Output width (default: 864)\n"
@@ -290,7 +292,8 @@ int main(int argc, char **argv) {
            OPT_REF_VIDEO, OPT_REF_SILENT_VIDEO, OPT_REF_VIDEO_AUDIO,
            OPT_REF_AUDIO, OPT_FRAMES_DIR, OPT_SHOW, OPT_ZOOM,
            OPT_PROFILE, OPT_INFO, OPT_PRINT_BUDGET,
-           OPT_DUMP_COND, OPT_COND_FILE, OPT_UNLOAD_TE_AFTER_ENCODE };
+           OPT_DUMP_COND, OPT_COND_FILE, OPT_UNLOAD_TE_AFTER_ENCODE,
+           OPT_GGUF };
     static const struct option options[] = {
         {"model-dir", required_argument, NULL, 'd'},
         {"prompt", required_argument, NULL, 'p'},
@@ -346,6 +349,7 @@ int main(int argc, char **argv) {
         {"print-budget", no_argument, NULL, OPT_PRINT_BUDGET},
         {"dump-cond", required_argument, NULL, OPT_DUMP_COND},
         {"cond-file", required_argument, NULL, OPT_COND_FILE},
+        {"gguf", required_argument, NULL, OPT_GGUF},
         {"unload-te-after-encode", no_argument, NULL,
          OPT_UNLOAD_TE_AFTER_ENCODE},
         {"help", no_argument, NULL, 'h'},
@@ -511,6 +515,7 @@ int main(int argc, char **argv) {
             case OPT_PRINT_BUDGET: print_budget = 1; break;
             case OPT_DUMP_COND: params.dump_cond_path = optarg; break;
             case OPT_COND_FILE: params.cond_file_path = optarg; break;
+            case OPT_GGUF: setenv("H3_GGUF_MODEL", optarg, 1); break;
             case OPT_UNLOAD_TE_AFTER_ENCODE:
                 params.unload_te_after_encode = 1; break;
             default: usage(argv[0]); return 2;
