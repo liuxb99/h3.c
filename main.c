@@ -20,6 +20,11 @@ static void usage(const char *program) {
         "Options:\n"
         "  -d, --model-dir PATH   MiniMax-H3 local directory\n"
         "  -p, --prompt TEXT      Raw H3 prompt\n"
+        "  --dump-cond PATH       Write prompt conditioning (.cond) and "
+        "exit\n"
+        "  --cond-file PATH       Replay conditioning from .cond; skip "
+        "TE\n"
+        "  --unload-te-after-encode  Release TE before denoise/decode\n"
         "  -o, --output PATH      Output MP4 (default: outputs/h3.mp4)\n"
         "      --width N          Output width (default: 864)\n"
         "      --height N         Output height (default: 480)\n"
@@ -284,7 +289,8 @@ int main(int argc, char **argv) {
            OPT_FIRST, OPT_LAST, OPT_REF_IMAGE, OPT_REF_IMAGE_SIZE,
            OPT_REF_VIDEO, OPT_REF_SILENT_VIDEO, OPT_REF_VIDEO_AUDIO,
            OPT_REF_AUDIO, OPT_FRAMES_DIR, OPT_SHOW, OPT_ZOOM,
-           OPT_PROFILE, OPT_INFO, OPT_PRINT_BUDGET };
+           OPT_PROFILE, OPT_INFO, OPT_PRINT_BUDGET,
+           OPT_DUMP_COND, OPT_COND_FILE, OPT_UNLOAD_TE_AFTER_ENCODE };
     static const struct option options[] = {
         {"model-dir", required_argument, NULL, 'd'},
         {"prompt", required_argument, NULL, 'p'},
@@ -338,6 +344,10 @@ int main(int argc, char **argv) {
         {"profile", no_argument, NULL, OPT_PROFILE},
         {"info", no_argument, NULL, OPT_INFO},
         {"print-budget", no_argument, NULL, OPT_PRINT_BUDGET},
+        {"dump-cond", required_argument, NULL, OPT_DUMP_COND},
+        {"cond-file", required_argument, NULL, OPT_COND_FILE},
+        {"unload-te-after-encode", no_argument, NULL,
+         OPT_UNLOAD_TE_AFTER_ENCODE},
         {"help", no_argument, NULL, 'h'},
         {NULL, 0, NULL, 0}
     };
@@ -373,10 +383,12 @@ int main(int argc, char **argv) {
             case OPT_FRAMES:
                 params.frames = parse_int(optarg, "frames");
                 frames_given = 1;
+                params.frames_explicit = 1;
                 break;
             case OPT_SECONDS:
                 params.frames = frames_from_seconds(optarg);
                 seconds_given = 1;
+                params.frames_explicit = 1;
                 break;
             case OPT_STEPS: params.steps = parse_int(optarg, "steps"); break;
             case OPT_REUSE:
@@ -497,6 +509,10 @@ int main(int argc, char **argv) {
             case OPT_PROFILE: profile = 1; break;
             case OPT_INFO: info = 1; break;
             case OPT_PRINT_BUDGET: print_budget = 1; break;
+            case OPT_DUMP_COND: params.dump_cond_path = optarg; break;
+            case OPT_COND_FILE: params.cond_file_path = optarg; break;
+            case OPT_UNLOAD_TE_AFTER_ENCODE:
+                params.unload_te_after_encode = 1; break;
             default: usage(argv[0]); return 2;
         }
     }
@@ -504,6 +520,27 @@ int main(int argc, char **argv) {
         usage(argv[0]);
         return 2;
     }
+    if (params.cond_file_path && params.dump_cond_path) {
+        fprintf(stderr, "h3: --cond-file already supplies conditioning; "
+                        "--dump-cond would have nothing to export\n");
+        return 2;
+    }
+    if ((params.dump_cond_path || params.cond_file_path ||
+         params.unload_te_after_encode) && !prompt) {
+        fprintf(stderr, "h3: --dump-cond/--cond-file/--unload-te-after-encode "
+                        "require -p PROMPT\n");
+        return 2;
+    }
+    if (params.cond_file_path && params.reference_count) {
+        fprintf(stderr, "h3: --cond-file replays stored text conditioning; "
+                        "reference conditioning with it is not supported "
+                        "yet\n");
+        return 2;
+    }
+    if (params.cond_file_path && frames_given)
+        fprintf(stderr, "h3: note: --cond-file + explicit frame count "
+                        "(R10-iter); files that actually carry frame "
+                        "conditioning rows are refused inside the engine\n");
     if (frames_given && seconds_given) {
         fprintf(stderr, "h3: --seconds and --frames are mutually exclusive\n");
         return 2;

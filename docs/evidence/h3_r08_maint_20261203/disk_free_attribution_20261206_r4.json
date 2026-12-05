@@ -1,0 +1,32 @@
+{
+ "round": "r4_disk_free_attribution_20261206",
+ "timestamp_local": "2026-12-06 00:16 CST",
+ "verdict": "PASS",
+ "question": "MONITOR CHANGE: FREE5GB 196645 -> 115185 (monitor window 2026-12-05 20:34:37 -> 2026-12-06 00:16:04, drop 81460 MB). Cause?",
+ "fact_label": "FACT = measured output; INFER = rate/time arithmetic",
+ "root_cause": "TE GGUF ladder 量化寫入（h3c TE 資產線 / R06 ladder）：llama.cpp b13005 官方 prebuilt llama-quantize（nice10，無 imatrix）由 f16 產 q5_k_m（23214832576B，完成 21:27:08）+ q4_k_m（19762150336B，完成 21:39:00）+ te_gguf_sha256.txt（401B，21:48:39）寫入 /Volumes/SSD2T/models/MiniMax-H3-gguf/TE/。非 Strata、非 ComfyX、非外來junk。",
+ "event_ledger_ssd2t_mb_1MiB": [
+  {"t": "20:34:37->21:27:08", "event": "minimax_h3_te_qwen3vl-q5_k_m.gguf 寫入 23214832576B（含 20:5x 窗口部分完成段）", "free_delta_MB": -22139.08},
+  {"t": "21:27:08->21:39:00", "event": "minimax_h3_te_qwen3vl-q4_k_m.gguf 寫入 19762150336B", "free_delta_MB": -18846.38},
+  {"t": "21:48:39", "event": "te_gguf_sha256.txt 401B（粒度外）", "free_delta_MB": 0}
+ ],
+ "completeness_scan": "FACT: find /Volumes/SSD2T -newermt '2026-12-05 20:50' -type f（排除 .Spotlight-*/.fseventsd*/System Volume Information）→ 僅 TE 三檔（q5/q4/sha256.txt）；-newermt 20:48 -size +1G → 僅 q5/q4。窗口內無其他寫入者。",
+ "arithmetic_closure": {
+  "predicted_free": "196645 - (22139.08 + 18846.38) = 156659.5（tick 20:34:37 起算，q5 於該刻尚在寫入，屬速率 INFER）",
+  "measured_free_now": 115185,
+  "measured_free_at_r3_tick": {"value": 156177, "t": "r3 記錄於 20:5x（f16 完成 20:47:19 之後）", "note": "r3 算術閉案当时已 PASS（Δ2.2MB），其值涵蓋 f16 完成、尚未涵蓋 q5 完成"},
+  "projection_from_r3": "156177 - 40985.46 = 115191.5 vs 實測 115185 → Δ 6.5MB（< tick 粒度，閉案 PASS）",
+  "residual_at_2034_tick": {"gap_MB": 1440.5, "pct_of_total_writes": 3.5, "label": "UNKNOWN（待驗）", "candidates": "APFS/Spotlight 對 ~109GB 新 TE 資產的索引分配（r1 巡檢曾見 mdworker 瞬態 5.7GB）與 f16 尾段速率偏差；無直接證據，不結案、不造假"}
+ },
+ "asset_integrity": {
+  "method": "FACT: 現盤三 gguf 位元組數對 te_gguf_sha256.txt 登記 sha（9dde6383/ceb29b37/c7a4a484/3a5087db 對應 f16/q5/q4/mmproj）逐一相符（檔名↔bytes 一致）；sha 登記由 h3-unified R06 worktree commit 7aa6ed5（分支 r06_te_gguf）落盤",
+  "validation": "PASS（引用 wt-h3c-tegg docs/research/te_gguf_ladder_validation_20261205.md：707/707 tensor 映射、f16 93/93 cosine=1.000000、q5 93/93 cosine≥0.999165、q4 93/93 cosine≥0.996765、tokenizer PASS；maxerr≤2.5%RMS 嚴門檻 q4/q5 各 60/93 如實 FAIL——§3 判讀：q4/q5 同 tensor maxerr 比=1.96=步長比→反量化移植正確、誤差源於 bf16 outlier 尾部，非 corruption，未假 PASS）"
+ },
+ "gate_health": {
+  "strata": "FACT: 8080 /health ok、主模型 qwen3.8-flash-next-gsq-rco-iq3_xxs 未變（=本 cron 設定核對 PASS）、PID 55912/55853/55889 與 r2/r3 逐一同款、engine footprint 66.8GB——零操作",
+  "governor_8095": "FACT: wired 60.16GB(47%)、free 1.28GB、compressed 19.51GB、swap 19.1/20GB(20 swapfiles) → heavy/Metal 維持 QUEUE，門檻未動",
+  "arms": "FACT(governor events.jsonl+臂日志): h3_r11_e2e_pixel/h3_r11_ab_base/h3_r17_oracle_dump 誠實 DENY 連打至各自窗口盡（最後 gate 事件 21:27-21:30）後退出、現無存活進程；e2e_pixel 日志末行 21:27:30 DENY、無 BLOCKED_RESOURCE 尾行（DEADLINE 21:27:30 與 tee 競態，INFER 窗口自然結束非外力）；依『存活才續、死則記』原則不重掛；佇列現存 h3_r10_r01_probe（queued 22:00:36，序列化等待）",
+  "comfyx": "未打斷（本輪零 GPU 操作）"
+ },
+ "round_deliverable": "根因閉案（逐字節賬目+完備掃描+投影閉案）＋ladder 資產完整性登記＋臂生命週期 FACT 建檔；無本倉庫程式碼改動需要（主線 R10-iter cond_synth/memlog WIP 屬並行主線 session、本看門狗不代提交）；無造假、無降門檻、對 Strata 零操作"
+}

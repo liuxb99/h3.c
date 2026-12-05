@@ -1,0 +1,41 @@
+{
+  "round": "r3_disk_free_attribution_20261205",
+  "timestamp_local": "2026-12-05 20:5x CST",
+  "verdict": "PASS",
+  "question": "MONITOR CHANGE: FREE5GB 215860 -> 196645 (monitor window 19:53:34 -> 20:34:37, drop 19215 MB). Cause?",
+  "fact_label": "FACT = measured output; INFER = rate/time arithmetic",
+  "root_cause": "TE GGUF f16 build: convert_hf_to_gguf.py (llama.cpp-b13005, .venv, nice10 + /usr/bin/time) converting MiniMax-H3 FL2VA/text_encoder -> MiniMax-H3-gguf/TE, cwd scratch/r06_te_gguf, h3c TE-asset workstream (R17 TE-independent-lifecycle line). Started ~20:26 (venv 20:03, tarballs 19:59), main gguf birth 20:30:14, completed 20:47:19. NOT Strata, NOT ComfyX, not external junk.",
+  "event_ledger_ssd2t_mb_1MiB": [
+    {"t": "20:17", "event": "scratch_h3/r06_audit/events-v3-alpha6.compact.jsonl rewritten 4216796081B -> 72218411B (workbench ledger recompaction; journal-c now holds original 9.6GB jsonl read-only)", "free_delta_MB": 3952.59},
+    {"t": "20:30:14->20:30:57", "event": "mmproj-minimax_h3_te_qwen3vl-f16.gguf written 1196794848B", "free_delta_MB": -1141.73},
+    {"t": "20:30:14->20:47:19", "event": "minimax_h3_te_qwen3vl-f16.gguf written 65531576256B (avg INFER rate ~3590 MB/min, ~59.8 MiB/s sequential)", "free_delta_MB": -62495.86}
+  ],
+  "completeness_scan": "find /Volumes/SSD2T -newermt '2026-12-05 19:50' -size +100M (excl Spotlight/fseventsd) -> ONLY the two TE GGUF files. PASS: no other >100MB writer in window.",
+  "arithmetic_closure": {
+    "predicted_free": "215860 - (62495.86 + 1141.73 - 3952.59) = 156174.8",
+    "measured_free_after_completion": 156177,
+    "diff_MB": 2.2,
+    "mid_window_203437": "main-gguf at ~6.1-6.4 min mark (rate-consistent) + mmproj - compact-shrink reproduces 196645 within monitor tick granularity"
+  },
+  "asset_manifest": {
+    "minimax_h3_te_qwen3vl-f16.gguf": {"path": "/Volumes/SSD2T/models/MiniMax-H3-gguf/TE/", "bytes": 65531576256, "sha256": "9dde63838752788b004d54a3ffdada9536b534b2b102490d01a1d1def0347efd", "n_tensors": 707, "params": 32762123264, "dtype_hist": {"f16(1)": 450, "f32(0)": 257}, "offset_gaps": 0, "header_calc_vs_file": "delta 0 (byte-exact)"},
+    "mmproj-minimax_h3_te_qwen3vl-f16.gguf": {"bytes": 1196794848, "sha256": "3a5087db28eae8dae028098b8c858273c83f70a6b07633d2b33e6c97fb92bce7", "n_tensors": 352, "params": 595266800, "offset_gaps": 0, "header_calc_vs_file": "delta 0"}
+  },
+  "gguf_metadata_validated": {
+    "main": {"arch": "qwen3vl", "name": "Text_Encoder", "size_label": "33B", "block_count": 64, "context_length": 262144, "embedding_length": 5120, "feed_forward_length": 25600, "heads": "64/8 GQA", "head_dim": 128, "rope_freq_base": 5000000.0, "rope_dimension_sections": "array(4)", "n_deepstack_layers": 3, "file_type": 1, "quantization_version": 2, "vocab": 151936, "eos": 151645, "bos": 151643},
+    "mmproj": {"arch": "clip", "type": "mmproj", "size_label": "595M", "vision": "27L, emb1152, patch16, image768, heads16, proj_dim 5120, spatial_merge 2, deepstack flags, projector=qwen3vl_merger", "file_type": 1},
+    "crosscheck_R16": "TE=Qwen3VL 5120/64L/151936 matches stored R16 fact. PASS. f32 tensor upcasts (257) explain +1.55GB vs pure-f16 expectation.",
+    "parser_pitfall_FACT": "b13005 converter emits LEGACY GGUF type numbering (UINT32=4, BOOL=7, STRING=8, ARRAY=9; no INVALID shift). ggml.h C enum / gguf-py aligned numbering desyncs a naive parser on these files."
+  },
+  "constraints_compliance": {
+    "strata": "zero-touch; /health ok; model qwen3.8-flash-next-gsq-rco-iq3_xxs unchanged; no ops",
+    "emulation_arm": "chain_timeshare_r08b closed 50/50 earlier, no process, NOT restarted",
+    "governor": "read-only cron round; no heavy dispatch; no threshold change",
+    "comfyx": "untouched; 8390 /queue not answering because no ComfyUI process running (FACT), not an interruption by us"
+  },
+  "watch_items": [
+    "SSD2T free 156177 MB: above 100G hard stop; future TE quant ladder (q8_0/q4_K, ~30-35GB) fits within budget but belongs to TE workstream session",
+    "swap elevated: used 18220M/19456M after converter peak RSS 5.9GB (/usr/bin/time footprint 5906781272); watch recovery next round; heavy jobs will QUEUE per gate",
+    "monitor FREE5GB now static unless further TE writes/quant or another ledger recompaction (compact file was rewritten 4.2GB->72MB at 20:17; recompactor journal-c still holds 9.6GB source open)"
+  ]
+}

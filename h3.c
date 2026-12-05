@@ -2,6 +2,7 @@
 #include "h3_audio_vae.h"
 #include "h3_host.h"
 #include "h3_dit.h"
+#include "h3_dit_gguf.h"
 #include "h3_ffmpeg.h"
 #include "h3_metal.h"
 #include "h3_multimodal.h"
@@ -9,6 +10,7 @@
 #include "h3_text_encoder.h"
 #include "h3_tokenizer.h"
 #include "h3_video_encoder.h"
+#include "h3_cond_io.h"
 #include "h3_video_vae.h"
 #include "h3_weights.h"
 #include "h3_vision_encoder.h"
@@ -752,6 +754,20 @@ static void h3_progress_emit(h3_generation_progress *state, const char *phase,
     }
 }
 
+/* R10-iter: env-guarded (H3_MEM_LOG=1) stage-boundary resident-footprint
+ * probe.  host_resident_mib() measures the process's wired+dirty resident
+ * bytes from the Mach host port — same accounting the memory governor
+ * watches — and includes Metal-backed wired pages, which getrusage RSS
+ * alone misses on Apple Silicon unified memory. */
+static h3_dit_gguf *g_h3_te_gguf_binding;
+
+static void h3_memlog(const char *stage) {
+    if (!getenv("H3_MEM_LOG")) return;
+    fprintf(stderr, "h3: memlog: %-24s resident %llu MiB\n", stage,
+            (unsigned long long)h3_cond_io_resident_mib());
+    fflush(stderr);
+}
+
 static void h3_text_progress_bridge(int completed, int total, void *opaque) {
     h3_progress_emit(opaque, "text encoder", completed, total);
 }
@@ -1053,6 +1069,8 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
     h3_tokenizer *tokenizer = NULL;
     uint32_t *ids = NULL;
     size_t token_count = 0;
+    h3_cond_io_result cond_io = {0};
+    int cond_io_active = 0;
     size_t visual_capacity = ref2va ? params->reference_count :
         (size_t)(params->first_frame != NULL) +
         (size_t)(params->last_frame != NULL);
@@ -1112,6 +1130,42 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
         !audio_vae_path) {
         h3_set_error(ctx, "out of memory resolving generation model paths");
         goto cleanup;
+    }
+
+    /* R10-iter audit hook: H3_TE_GGUF_DIR = path to a text-encoder
+       GGUF (llama-style tensor names, e.g. the TE farm ladder).  The
+       containing directory opens as an empty safetensors store (the
+       GGUF-backed-dir path already supported for the transformer) and
+       the TE alias fallback in h3_weights.c answers every weight
+       request from the GGUF.  Geometry that does not match the engine
+       TE constants fails closed at the shape check — no silent
+       reinterpretation. */
+    {
+        const char *te_gguf_path = getenv("H3_TE_GGUF_DIR");
+        if (te_gguf_path && te_gguf_path[0]) {
+            char terr[256];
+            g_h3_te_gguf_binding =
+                h3_dit_gguf_scan_te(te_gguf_path, terr, sizeof terr);
+            if (!g_h3_te_gguf_binding) {
+                h3_set_error(ctx, "H3_TE_GGUF_DIR scan failed: %s", terr);
+                goto cleanup;
+            }
+            char *dir = strdup(te_gguf_path);
+            char *slash = dir ? strrchr(dir, '/') : NULL;
+            if (!dir || !slash) {
+                free(dir);
+                h3_set_error(ctx,
+                    "H3_TE_GGUF_DIR must be an absolute path to a .gguf file");
+                goto cleanup;
+            }
+            *slash = '\0';
+            free(text_path);
+            text_path = dir;
+            h3_weights_set_te_gguf_fallback(g_h3_te_gguf_binding);
+            fprintf(stderr,
+                "[h3] TE GGUF adapter armed: %s (%zu tensors); text_encoder dir -> %s\n",
+                te_gguf_path, h3_dit_gguf_entry_count(g_h3_te_gguf_binding), dir);
+        }
     }
     conditioning_key = h3_conditioning_key(
         prompt, params, render_width, render_height, ref2va);
@@ -1589,6 +1643,36 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
         }
         for (size_t image = 0; image < vision_output_count; image++)
             h3_vision_output_free(&vision_outputs[image]);
+    } else if (params->cond_file_path) {
+        /* R17: replay external conditioning — the text encoder is never
+         * opened on this path. */
+        char cond_error[1024];
+        if (!h3_cond_io_load(params->cond_file_path, text_path,
+                             tokenizer_path, prompt, &cond_io, cond_error,
+                             sizeof(cond_error))) {
+            h3_set_error(ctx, "cond-file: %s", cond_error);
+            goto cleanup;
+        }
+        cond_io_active = 1;
+        text = cond_io.text;
+        ids = NULL;
+        token_count = text.tokens;
+        fprintf(stderr, "h3: cond-file: text conditioning replayed from %s "
+                        "(%zu tokens, width %zu); %s\n",
+                params->cond_file_path, text.tokens, text.width,
+                cond_io.identity_note);
+        /* R10-iter: main.c allows explicit --frames/--seconds with
+         * --cond-file because stored text conditioning is frame-count
+         * independent.  Files that actually carry frame/audio conditioning
+         * rows are gated here, once the file contents are known. */
+        if (cond_io.conditioned && params->frames_explicit) {
+            h3_set_error(ctx, "cond-file: this file carries frame/audio "
+                              "conditioning rows; replaying them with an "
+                              "explicit --frames/--seconds count is not "
+                              "supported yet");
+            goto cleanup;
+        }
+        h3_memlog("after cond-file load");
     } else {
         if (!h3_tokenizer_encode(tokenizer, prompt, 1, &ids, &token_count,
                                  detail, sizeof(detail))) {
@@ -1605,6 +1689,46 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
         }
     }
     conditioned = visual_count != 0 || condition_audio_elements != 0;
+    if (params->unload_te_after_encode) {
+        /* The text encoder's weights, Metal slots and tokenizer-side
+         * scratch are released inside h3_text_encode_* /
+         * h3_multimodal_encode_* before this point; log the measured
+         * footprint so denoise/decode run with proof TE is gone. */
+        uint64_t te_resident = h3_cond_io_resident_mib();
+        if (cond_io_active)
+            fprintf(stderr, "h3: TE lifecycle: text encoder never loaded "
+                            "(--cond-file); resident now %llu MiB\n",
+                    (unsigned long long)te_resident);
+        else
+            fprintf(stderr, "h3: TE lifecycle: text encoder weights "
+                            "released with the encode call "
+                            "(h3_text_encoder.c:812-816 cleanup); resident "
+                            "now %llu MiB\n",
+                    (unsigned long long)te_resident);
+    }
+    if (params->dump_cond_path) {
+        char cond_error[1024];
+        char cond_sha[65];
+        size_t cond_bytes = 0, cond_tensors = 0;
+        if (!h3_cond_io_dump(params->dump_cond_path, text_path,
+                             tokenizer_path, prompt, NULL, ids,
+                             ids ? token_count : 0, &text,
+                             conditioned ? condition_video_rows : NULL,
+                             conditioned ? condition_video_elements : 0,
+                             conditioned ? condition_audio_rows : NULL,
+                             conditioned ? condition_audio_elements : 0,
+                             (visual_count != 0 || params->reference_count != 0)
+                                 ? "span_marks(cond_text_tags)"
+                                 : "valid_token_range[0,tokens)",
+                             cond_sha, &cond_bytes, &cond_tensors,
+                             cond_error, sizeof(cond_error))) {
+            h3_set_error(ctx, "cond-dump: %s", cond_error);
+            goto cleanup;
+        }
+        fprintf(stderr, "h3: cond-dump: %s: %zu tensors, %llu payload "
+                        "bytes, SHA256 %s\n", params->dump_cond_path,
+                cond_tensors, (unsigned long long)cond_bytes, cond_sha);
+    }
     if (ctx->cache_enabled) {
         if (!h3_conditioning_cache_store(
                 ctx, conditioning_key, &text,
@@ -1699,6 +1823,7 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
         h3_set_error(ctx, "%s", detail);
         goto cleanup;
     }
+    h3_memlog("after DiT load");
     if (ctx->cache_enabled && !dit_is_cached) {
         char *key_copy = strdup(prepared_key);
         if (!key_copy) {
@@ -1773,6 +1898,7 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
         memset(audio, 0, audio_count * sizeof(*audio));
     else
         h3_rng_fill_normal(&audio_rng, audio, audio_count);
+    h3_memlog("denoise begin");
     if (!h3_dit_denoise_euler_preview(
             dit, video, audio, params->denoise_reuse,
             h3_dit_progress_bridge, &progress,
@@ -1788,9 +1914,11 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
         }
         goto cleanup;
     }
+    h3_memlog("after denoise");
     if (!dit_is_cached) h3_dit_free(dit);
     dit = NULL;
     if (progress.cancelled) goto cleanup;
+    h3_memlog("free DiT after denoise");
     h3_progress_emit(&progress, "audio VAE", 0, 7);
     if (!h3_audio_vae_decode(audio_vae_path, "h3_shaders.metal", audio,
                              temporal.audio_t, h3_audio_vae_progress_bridge,
@@ -1800,6 +1928,7 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
     }
     free(audio);
     audio = NULL;
+    h3_memlog("after audio VAE decode");
     if (progress.cancelled) goto cleanup;
     if (!preview_decoder && ctx->cache_enabled) {
         h3_progress_emit(&progress, "video VAE load", 0, 36);
@@ -1837,6 +1966,7 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
         }
         streamed = 1;
     }
+    h3_memlog("video VAE begin");
     int video_ok = streamed ?
         h3_video_vae_decoder_decode_stream(
             preview_decoder, video, temporal.video_t, h3_av_sink_call,
@@ -1859,6 +1989,7 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
             h3_set_error(ctx, "%s", detail);
         goto cleanup;
     }
+    h3_memlog("after video decode");
     free(video);
     video = NULL;
     if (progress.cancelled) goto cleanup;
@@ -1952,6 +2083,11 @@ cleanup:
     free(conditioning_key);
     free(prepared_key);
     free(decoder_key);
+    h3_weights_set_te_gguf_fallback(NULL);
+    if (g_h3_te_gguf_binding) {
+        h3_dit_gguf_free(g_h3_te_gguf_binding);
+        g_h3_te_gguf_binding = NULL;
+    }
     free(tokenizer_path); free(text_path); free(dit_path); free(vae_path);
     free(audio_vae_path);
     h3_tokenizer_free(tokenizer);

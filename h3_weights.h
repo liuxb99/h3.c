@@ -63,6 +63,9 @@ h3_gpu_tensor *h3_weight_load_bf16_auto(const h3_weight_store *store,
    engine to leave such slots empty and route them through the resident
    Metal GGUF kernel instead. */
 void h3_weights_set_gguf_fallback(const void *gguf);
+/* R10-iter TE adapter: binding = h3_dit_gguf* from h3_dit_gguf_scan_te;
+   lifetime owned by the caller (h3.c).  NULL clears. */
+void h3_weights_set_te_gguf_fallback(const void *binding);
 int h3_weights_gguf_packed_iq1s(const char *name);
 
 #endif

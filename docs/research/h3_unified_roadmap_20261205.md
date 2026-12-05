@@ -3,6 +3,20 @@
 **最終交付**：單一 Mac 原生 C/Metal GGUF **Pika H3 Flex 6-step** 低記憶體影片推理引擎（暫名 h3-unified）。
 不是三套工具外部串接、不是 Python wrapper、不是 ComfyUI workflow。核心原則：**相同模型、相同 LoRA、相同推理配方，只換推理引擎與量化儲存格式**。
 
+## 研發方法切換（2026-12-05 21:35/21:47 用戶指令，最高優先，凌駕本檔舊節奏）
+
+**驗收回合 R01–R10（用戶 21:47 定義，未通過不得標 PASS；不得小步停下等指示）**：
+R01 IQ1_S 真實模型載入+單層 Metal 運算 ▸ R02 既有 conditioning 跑通全部 DiT blocks 單步 ▸ R03 修 IQ1_S 算子/RoPE/sigma/velocity 數值差異（與同權重 CPU 參考對拍） ▸ R04 Pika H3 Flex 6-step 整合+LoRA×pruned 相容性 ▸ R05 VAE 分塊解碼，輸出第一支真實 MP4 ▸ R06 tela 低記憶體移植（clean-room），逐步降峰值 ▸ R07 逐級升解析度/幀數至 1344×768×124f×6-step ▸ R08 單一 Mac 原生 CLI（無 ComfyUI/常駐 Python 推理服務） ▸ R09 Strata×影片引擎併發穩定性 ▸ R10 技術文件+GitHub+AI-Skills。
+**記憶體預算目標 8GB**（必要時以分層串流/分塊/buffer 重壓低；可行預算依實測調整）。TE 未完成前以既有 conditioning 驗 DiT，不得阻塞主線；不再下載任何 DiT；Q4_K 僅作數值/畫質對照。排隊/巡檢/磁碟歸因不再是研發成果——成果 = 源碼修改 + 模型執行 + 影片輸出。
+
+- **唯一主線模型** = 現有最小 pruned IQ1_S GGUF（`MiniMax-H3-gguf/minimax_h3_fl2va_pruned-IQ1_S.gguf`，4.06GB，sha 已錄）。直接在現有 h3.c 源碼上修改，每回合閉環：真實模型執行 → 定位瓶頸（逐階段記錄記憶體配置/峰值/失敗位置）→ 修改 C/Metal 源碼 → 重新編譯 → 同模型重跑 → 數值+記憶體驗證 → **Git commit+push 後才進下一個瓶頸**。
+- 研究報告/設計文件/獨立 Python 原型**不構成回合產出**；小張量測試僅為源碼修復的輔助驗證，不得代替真實模型測試。
+- **逐級擴大階梯**（Pika H3 Flex 六步配方，驗 GGUF+LoRA 相容性）：640×352×4f → 640×352×12f → 832×480×32f → 1344×768×64f → 1344×768×124f。每級遇記憶體瓶頸就回源碼修改，**不得單純排隊等待**。
+- Governor 拒完整推理 → 改用更小的實際模型執行單元驗證；不得強行執行、不得繞閘/降門檻。以 `--cond-file` 避免載入 TE。
+- 源碼修改優先序：GGUF mmap（禁全模型反量化常駐）→ 逐 tensor/逐 block 載入釋放的 → tela 低記憶體量化運算移植 Metal（clean-room）→ fused dequant+matmul → attention 分塊 → activation/scratch 重用 → ring buffer depth-1 優先（穩定後才研究 depth-2）→ TE/DiT/VAE 分階段執行與卸載 → VAE 時空分塊串流解碼。
+- **次要支線**：TE GGUF 轉換（f16/Q4_K_M/Q5_K_M 已產出 @ MiniMax-H3-gguf/TE/，數值驗證繼續但不阻擋主線）；大型模型新下載暫停。初期不追求生成速度，優先穩定性與正確性。
+- **核心驗收**：以最小 GGUF 成功生成完整六步影片，且 Strata 8080 全程正常服務。
+
 ## 階段（用戶 R01–R40 定義）
 
 | 階段 | 內容 | 主要地基（繼承，勿重做） |
@@ -29,3 +43,15 @@ Strata 8080 不停不重不改；不繞 Governor；Phase MEM Director 修復繼�
 - zcag/tela 內容未審（R01 子項進行中）。
 - Q5_K_M/Q4_K_M **TE** GGUF 尚未見於資產庫（僅 DiT 側 Q4_K/IQ1_S 存在）→ R06 產出清單。
 - 1344×768×124 全鏈 GGUF-Metal 記憶體峰值未測（Governor 佇列）。
+
+## h3-unified 進度表（2026-12-05，as of 21:00）
+
+| 項 | 狀態 | 實證 / 位置（均已 git 核驗） |
+|---|---|---|
+| R01 tela 雙源審計 | 已落地 main 分支 | `25b5a51`（upstream v0.4.1→v0.4.10 re-anchor、Sfumato Source-Available 授權判定、zcag/tela=同名 AGPL Go wiki 非 fork、16 列移植差距表）+ `15f8487`（zcag 更正複核 + 授權紅線：**clean-room 機制移植專用、嚴禁複製 tela 碼進 MIT 倉**）。（任務單所列 `29104ed`/`0834290` 兩 hash 於本倉不存在，對應實據即上述兩筆。） |
+| R01-assets 資產盤點 | 已落地 | `docs/research/production_assets_audit_20261205.md` @ `1d79d92`：Pika H3 Flex 6-step 配方 ground-truth（含 rho-erratum 更正、sol_vae 不在生產鏈發現）、89 檔 / 571GB SHA256 manifest 全數比对 upstream oids 相符 |
+| R17 TE 生命週期 + cond-on-disk | 已合併 `57b7196d6` | `--dump-cond` / `--cond-file` / `--unload-te-after-encode` + H3C1 v2 共享 cond 格式（fail-closed），11/11 UT 通過；oracle C_diff、e2e-lite、RSS 三實測 Governor 佇列中：`tools/verify_r17_oracle_queued.sh`（`db70326`）21:00 實測 **DENY 誠實排隊**（committed 156GB > hard 115GB），16h 窗口，過窗記 BLOCKED_RESOURCE |
+| R11 planner+ring（本輪收官，A/B 佇列中） | `r11_unif_engine` @ `fd854e3`（fork tip=本地 tip） | T-A budget planner **PASS（單元層）**：`h3_mem_planner.c/.h` clean-room 算術 + `--memory-budget-gib` 白名單 CLI；Governor headroom 9.41GiB 實測封顶 resident 15（6→3、8→10），無 flag 時語意逐位等同基底 `15f8487`。T-B prefetch ring depth-2 **PARTIAL**：雙緩衝 ping-pong + lease/GPU-drain-gated release（修掉提前覆寫 data race）、新舊兩樹 `make h3` 0 錯誤；peak-mem 端到端待放行。T-C **PASS**：`docs/design/r11_stream_quant_gemm_gate.md`（gate 現位 2284–2292；建議下一步＝GGUF engine×ring 對拍 R5c golden）。A/B 煙火（base/d2/b8、640×352×17 steps=1 seed42）佇列中：`tools/verify_r11_budget_ab_queued.sh`（21:20 實測仍在輪詢，12+ 次 DENY：committed 187–191GB>115、wired 47–49%，壓力=Strata pinned+用戶 app；6h 窗口逾時自動記 BLOCKED_RESOURCE）。合併入 docs 分支待 A/B 數值補齊。每筆 commit 附「mechanism port, no tela-derived code」。 |
+| R18–R25 分散式 TE 批次 | 收官、多項佇列中 | 路線圖 `docs/research/r18_r25_distributed_te_roadmap.md`。進行中實據：TE GGUF 量化階梯 `llama-quantize` Q5_K_M run 中（21:20 觀測 pid 79212，QAT 產物路線、原版不載入）。各項 DENY/QUEUE 皆誠實佇列、未繞閘、Strata 零觸碰（細項證據見各項 evidence 文件）。 |
+| R06 TE-GGUF 階梯（進行中） | worktree 在途 | `wt-h3c-tegg` branch `r06_te_gguf` @ `1d79d92`——僅存在本地，**尚未推 fork**（ls-remote 無此 ref） |
+

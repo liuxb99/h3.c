@@ -21,7 +21,7 @@ LIB_C := h3.c h3_host.c h3_gguf.c h3_safetensors.c h3_weights.c h3_text_encoder.
 	h3_dit_schedule.c h3_dit.c
 
 LIB_C += h3_video_vae.c h3_video_encoder.c h3_audio_vae.c h3_ffmpeg.c \
-	h3_terminal.c h3_vision_encoder.c h3_multimodal.c
+		h3_terminal.c h3_vision_encoder.c h3_multimodal.c h3_cond_io.c
 
 # R5b: GGUF -> engine weight binding + type dispatcher (opt-in at runtime
 # via H3_GGUF_MODEL; linking it into the lib does not run it by default).
@@ -325,4 +325,9 @@ clean:
 # Explicit rule: implicit rule pulled SDKSettings.json + headers into $^ via
 # the generated .d file, breaking the link (2026-11-28). Keep prerequisites .o-only.
 probe_sidecar: probe_sidecar.o h3_weights.o h3_safetensors.o h3_gpu.o
+	$(CC) -o $@ $^ $(LDLIBS)
+
+# R10-iter: TE-free conditioning synthesizer (.o-only prerequisites, same
+# SDKSettings.json .d pitfall as probe_sidecar above).
+cond_synth: tools/cond_synth.o h3_cond_io.o
 	$(CC) -o $@ $^ $(LDLIBS)
