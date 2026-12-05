@@ -1,0 +1,30 @@
+{
+  "ts": "2026-12-05T18:4x+08:00 (watchdog cron, monitor-diff triggered)",
+  "trigger": "MONITOR CHANGE: FREE5GB 219880 -> 215860 (-4020 MB); all other monitor lines unchanged",
+  "cause": {
+    "file": "/Volumes/SSD2T/scratch_h3/r06_audit/events-v3-alpha6.compact.jsonl",
+    "bytes": 4216796081,
+    "mb": 4021.45,
+    "mtime": "2026-12-05 18:27:05",
+    "arith": "FACT: prior free in [219880,219885) MB; minus 4021.45 -> [215858.6,215863.6); monitor floor-to-5 => 215860 (observed). Exact match; no other unattributed delta (find -mtime -3h on SSD2T shows only this file + prior-round jsonl/._/copy_sha).",
+    "provenance_chain": [
+      "FACT: App Support ledger sha f14058b3 -> referenced by SSD2T copy header (journal_epoch 8b979882) — prior round",
+      "FACT: SSD2T copy sha ea8a9f35 (copy_sha.txt sidecar; re-verified matches last round)",
+      "FACT: compact header migration_source_sha256=ea8a9f35 (= copy sha), new journal_epoch 99a8a3d8 => compaction replayed FROM the SSD2T copy itself",
+      "FACT: last record of compact == last record of source ledger ('at':'2026-12-05T08:46:16.814469Z', vm-footprint probe event) => no truncation vs source timeline",
+      "INFERENCE: workbench store-format-3 compaction (journal replay removing superseded writes; 9156MB -> 4021MB) run against the audit copy by an external workbench process"
+    ],
+    "writer": "external AI-Movies-Director workbench side (FACT: director pid 10424 footprint 14.4GB, director-alpha6 pid 10347 alive; FACT: zero 'scratch_h3' references in watchdog repo scratch/sol|scripts|tools => not h3c; not Strata/GPU work)",
+    "state": "FACT: source 9156MB jsonl still present alongside compact (swap not performed yet); external owner may later replace source (would reclaim ~9.1GB). Watchdog leaves both untouched — foreign audit ledger."
+  },
+  "gate": "FREE5GB 215860 MB (210.8GB) >> 15GB write gate => OK, no write freeze",
+  "system": {
+    "strata": "ZERO-TOUCH. 8080 /v1/models = qwen3.8-flash-next-gsq-rco-iq3_xxs (dynamic main-model cross-check = unchanged, matches this cron's serving model), /health ok; PIDs 55912 (fused engine, footprint 68.5GB per governor), 55853, 55889 (vision) alive as before",
+    "comfyx": "8390 queue endpoint empty/idle",
+    "governor": "8095 /status FACT: wired 60.28GB (47.1%), free 0.16GB, compressed 23.55GB, swap 15.65/17.0GB (17 swapfiles) — service-baseline pressure (Strata 68.5 + director 14.4); heavy/Metal stays QUEUE",
+    "emulation_arm": "closed 50/50 (R08B_CHAIN_DONE 1..49 on disk), no live process => correctly NOT restarted",
+    "r11_e2e_pixel_arm": "alive, honest DENY streak continuing (18:51/18:55/18:59 admit=DENY, log updated); 8h window self-exits ~00:03 -> BLOCKED_RESOURCE; compliant, not killed",
+    "monitor_job_lines": "unchanged since last round (p4g run bytes=0 pending-state lines, p4h_544 cat/corgi 105120B done, rc=1 lines already attributed in prior rounds: 1280-tier 720->736 fix + EINTR transient in chain_p4h_ladder.sh v2 header)"
+  },
+  "verdict": "PASS (root cause CLOSED with byte-level attribution + provenance chain + completeness check; Strata zero-touched; no fabricated data; no threshold lowered; no SSD2T writes by watchdog this round)"
+}
