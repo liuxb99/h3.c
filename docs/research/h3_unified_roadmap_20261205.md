@@ -7,7 +7,7 @@
 
 | 階段 | 內容 | 主要地基（繼承，勿重做） |
 |---|---|---|
-| R01–05 資產審計 | antirez/h3.c、sfumato-ai/tela、**zcag/tela**、我方 fork、AI-Skills、ODA tela 成果；GGUF/Metal kernel/低記憶體串流/六步成果全盤回；功能·算子·格式·**授權**·缺口對照表 | upstream_h3c_audit_20261128.md；tela_v041_streaming_audit.md + tela_port_decision_20261205.md（e07fc32）；r16 gap audit G1-G6（9e20564）；low_memory_tiers_plan；本文件以下資產清單 |
+| R01–05 資產審計 | antirez/h3.c、sfumato-ai/tela（**v0.4.10**，24h 內 9 版，機制逐項重驗在位）、~~zcag/tela~~ **勘誤：非 tela fork，是 Go+PG wiki（AGPL）**、我方 fork、AI-Skills、ODA tela 成果；GGUF/Metal kernel/低記憶體串流/六步成果全盤回；功能·算子·模型格式·**授權**·缺口對照表 | upstream_h3c_audit_20261128.md；tela_v041_streaming_audit.md（標註 v0.4.1 tag）+ tela_port_decision_20261205.md（e07fc32）；**tela_duo_source_audit_20261205.md（25b5a51，16 列缺口表+授權判定）**；r16 gap audit G1-G6（9e20564）；low_memory_tiers_plan；本文件以下資產清單 |
 | R06–10 統一模型層 | ODA 驗證之 Pika H3 Flex 模型來源+LoRA；GGUF TE/DiT/VAE；Q4/Q5/Q8/IQ1_S/INT8；tensor mapping、LoRA 合併、tokenizer、RoPE；manifest+SHA256 | MiniMax-H3-gguf/（IQ1_S pruned 4.06GB sha 已錄、Q4_K 11.4GB sha dd948e08…）；FL2VA_R01/；convrot sidecar（skill native_a8w8）；gguf_native_iq1s.md；fold_flex_lora.py 已落地 |
 | R11–16 tela 低記憶體移植 | 真实源碼審計（不憑文件）；分層串流、非同步預取、雙緩衝、有界 buffer、SSD mmap 按需、禁全量反量化、記憶體預算+動態調度器 | r16 gap audit G1-G6 對應 P0-P3 計劃（credit admission、per-block admit）；既有 ssd-streaming 路（h3_dit.c:940-972,3468-3543）為半成品地基 |
 | R17–22 Metal 算子 | fused dequant matmul、W4A4 等效、attention/RoPE/MLP 優化、CPU/CUDA/Metal 數值一致性、kernel 效能+峰值比較 | TE 生命週期支線（worktree wt-h3c-te，R17 flags --dump-cond/--cond-file/--unload-te-after-encode，H3C1 fail-closed 格式）直接併入；native_a8w8.md（NAX INT8 事實）；forward_tap_replay.md |
@@ -18,6 +18,7 @@
 
 ## 硬性限制（永久）
 Strata 8080 不停不重不改；不繞 Governor；Phase MEM Director 修復繼續；穩定性>速度、品質>極端量化；單模組 PASS ≠ 整片 PASS；缺陷從源碼修復不用外部腳本掩蓋；既有成果全部繼承。
+**授權紅線（tela_duo_source_audit 判定）**：tela = Sfumato Source-Available Community License（<$1M 免費、衍生散布受綁、可撤銷）→ **只准 clean-room 移植機制、嚴禁複製 tela 碼進我方 MIT 倉**；antirez/h3.c = MIT 乾淨（h3_shaders.metal:850 ccv BSD-3 出處註記保留）；AGPL（telawiki）零接觸。
 
 ## 節點可达性 FACT（2026-12-05 實測）
 - ODA desktop-odaqn0d（Windows，RTX5060Ti×2）Tailscale active，但 SSH 從 Mac 不可達（publickey,password 全拒）→ ODA 成果經 GitHub/AI-Skills 回收，SSH 通道另行建設。
