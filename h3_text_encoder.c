@@ -1,6 +1,7 @@
 #include "h3_text_encoder.h"
 
 #include "h3_weights.h"
+#include "h3_te_gguf.h"
 
 #include <math.h>
 #include <pthread.h>
@@ -10,7 +11,12 @@
 #include <string.h>
 
 enum {
-    TEXT_LAYERS = 50,
+    /* 2026-12-06 main-agent ruling: TE truncation 50 vs the model's true
+       64-layer Qwen3VL is an asymmetry the blueprint never intended —
+       H3cApp's trim 64->50 defaults OFF (docs/research/
+       h3capp_line_analysis_20261130.md:107), reference semantics are 64.
+       Engine extended 50 -> 64; all sizes below derive from this. */
+    TEXT_LAYERS = 64,
     TEXT_VOCAB = 151936,
     TEXT_HIDDEN = 5120,
     TEXT_INTERMEDIATE = 25600,
@@ -219,6 +225,21 @@ static int read_weight_bf16(const h3_weight_store *store, const char *name,
     const h3_st_header *header = NULL;
     const h3_st_tensor *tensor = h3_weight_find(store, name, &header);
     if (!tensor) {
+        /* R06-loader (2026-12-06): with the chunked TE-GGUF binding
+           attached, mapped names stream bf16 16k elements at a time out
+           of the mmap into this destination — the same file-read shape
+           the prefetch lanes already use, so the lane machinery is
+           untouched. */
+        const h3_te_gguf *te = h3_te_gguf_current();
+        if (te && h3_te_gguf_has(te, name, ndim, shape)) {
+            char gguf_error[256];
+            if (!h3_te_gguf_fill_bf16(te, name, destination,
+                                      gguf_error, sizeof gguf_error)) {
+                fail(error, error_size, "GGUF TE %s: %s", name, gguf_error);
+                return 0;
+            }
+            return 1;
+        }
         fail(error, error_size, "required weight is absent: %s", name);
         return 0;
     }

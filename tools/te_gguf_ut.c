@@ -10,12 +10,16 @@
  * 4. Geometry audit lines: where the farm export's shapes disagree with
  *    the engine TE constants, print the mismatch (the engine would then
  *    fail closed at its shape check; this UT records it, not crashes).
+ * 5. (2026-12-06 R06-loader) the chunked mmap loader (h3_te_gguf) answers
+ *    the same q4_k golden bit-for-bit, serves the extended 64-layer
+ *    engine contract, and passes the silent-miss probe.
  *
  * CPU-only, ~200 MB transient: no governor job.
  * Build + run line lives in docs/evidence/h3_r10_iter/R01.md.
  */
 #include "h3_dit_gguf.h"
 #include "h3_gguf.h"
+#include "h3_te_gguf.h"
 
 #include <stdint.h>
 #include <stdio.h>
@@ -29,41 +33,60 @@ extern void dequantize_row_q6_K(const void *x, float *y, long long k);
 /* h3_weights.c alias map (linked with stubs; see compile line) */
 extern int h3_te_gguf_map_name(const char *engine_name, char *out, size_t cap);
 
-/* ---- stubs for h3_weights.o GPU/store leaves (never called) ---- */
-typedef struct h3_gpu h3_gpu;
-typedef struct h3_gpu_tensor h3_gpu_tensor;
-void h3_gpu_dequant_convrot(h3_gpu *g, const void *a, const void *b,
-                            const void *c, const void *d, const void *e) {
-    (void)g; (void)a; (void)b; (void)c; (void)d; (void)e;
+/* ---- stubs for GPU leaves of the linked engine objects (never called;
+   signatures must match h3_gpu.h, which h3_te_gguf.h pulls in) ---- */
+int h3_gpu_dequant_convrot(h3_gpu *gpu, h3_gpu_tensor *output,
+                           const h3_gpu_tensor *input,
+                           const h3_gpu_tensor *scales,
+                           const h3_gpu_tensor *had,
+                           const h3_gpu_tensor *rowmap, uint32_t rows,
+                           uint32_t columns, uint32_t groupsize) {
+    (void)gpu; (void)output; (void)input; (void)scales; (void)had;
+    (void)rowmap; (void)rows; (void)columns; (void)groupsize; return 0;
 }
-void h3_gpu_dequant_int8_rows(h3_gpu *g, const void *a, const void *b,
-                              const void *c, const void *d, const void *e) {
-    (void)g; (void)a; (void)b; (void)c; (void)d; (void)e;
+int h3_gpu_dequant_int8_rows(h3_gpu *gpu, h3_gpu_tensor *output,
+                             const h3_gpu_tensor *input,
+                             const h3_gpu_tensor *scales, uint32_t rows,
+                             uint32_t columns) {
+    (void)gpu; (void)output; (void)input; (void)scales; (void)rows;
+    (void)columns; return 0;
 }
-const char *h3_gpu_error(const h3_gpu *g) { (void)g; return "stub"; }
-void h3_gpu_tensor_free(h3_gpu *g, h3_gpu_tensor *t) { (void)g; (void)t; }
-h3_gpu_tensor *h3_gpu_tensor_from_bf16(h3_gpu *g, const uint16_t *d,
-                                       size_t n, int a, int b, int c) {
-    (void)g; (void)d; (void)n; (void)a; (void)b; (void)c; return NULL;
+const char *h3_gpu_error(const h3_gpu *gpu) { (void)gpu; return "stub"; }
+void h3_gpu_tensor_free(h3_gpu_tensor *tensor) { (void)tensor; }
+h3_gpu_tensor *h3_gpu_tensor_from_bf16(h3_gpu *gpu, const uint16_t *values,
+                                       size_t elements) {
+    (void)gpu; (void)values; (void)elements; return NULL;
 }
-h3_gpu_tensor *h3_gpu_tensor_from_f32(h3_gpu *g, const float *d,
-                                      size_t n, int a, int b, int c) {
-    (void)g; (void)d; (void)n; (void)a; (void)b; (void)c; return NULL;
+h3_gpu_tensor *h3_gpu_tensor_from_f32(h3_gpu *gpu, const float *values,
+                                      size_t elements) {
+    (void)gpu; (void)values; (void)elements; return NULL;
 }
-h3_gpu_tensor *h3_gpu_tensor_load_bf16(h3_gpu *g, const char *p,
-                                       unsigned long long o, size_t n) {
-    (void)g; (void)p; (void)o; (void)n; return NULL;
+h3_gpu_tensor *h3_gpu_tensor_load_bf16(h3_gpu *gpu, const char *path,
+                                       uint64_t file_offset, size_t elements) {
+    (void)gpu; (void)path; (void)file_offset; (void)elements; return NULL;
 }
-h3_gpu_tensor *h3_gpu_tensor_load_f32(h3_gpu *g, const char *p,
-                                      unsigned long long o, size_t n) {
-    (void)g; (void)p; (void)o; (void)n; return NULL;
+h3_gpu_tensor *h3_gpu_tensor_load_f32(h3_gpu *gpu, const char *path,
+                                      uint64_t file_offset, size_t elements) {
+    (void)gpu; (void)path; (void)file_offset; (void)elements; return NULL;
 }
-h3_gpu_tensor *h3_gpu_tensor_load_i8(h3_gpu *g, const char *p,
-                                     unsigned long long o, size_t n) {
-    (void)g; (void)p; (void)o; (void)n; return NULL;
+h3_gpu_tensor *h3_gpu_tensor_load_i8(h3_gpu *gpu, const char *path,
+                                     uint64_t file_offset, size_t elements) {
+    (void)gpu; (void)path; (void)file_offset; (void)elements; return NULL;
 }
-h3_gpu_tensor *h3_gpu_tensor_new_bf16(h3_gpu *g, size_t n, int a, int b) {
-    (void)g; (void)n; (void)a; (void)b; return NULL;
+h3_gpu_tensor *h3_gpu_tensor_new_bf16(h3_gpu *gpu, size_t elements) {
+    (void)gpu; (void)elements; return NULL;
+}
+size_t h3_gpu_tensor_elements(const h3_gpu_tensor *tensor) {
+    (void)tensor; return 0;
+}
+h3_gpu_dtype h3_gpu_tensor_dtype(const h3_gpu_tensor *tensor) {
+    (void)tensor; return (h3_gpu_dtype)0;
+}
+int h3_gpu_tensor_write_bf16_range(h3_gpu_tensor *tensor,
+                                   size_t destination_offset,
+                                   const uint16_t *values, size_t elements) {
+    (void)tensor; (void)destination_offset; (void)values; (void)elements;
+    return 0;
 }
 /* h3_dtype_name comes from h3_safetensors.o (real) */
 
@@ -267,7 +290,8 @@ int main(int argc, char **argv) {
     }
 
     /* 5. geometry audit vs engine TE constants (h3_text_encoder.c enum:
-       TEXT_LAYERS=50, hidden 5120, q 64x128=8192, kv 8x128=1024,
+       TEXT_LAYERS=64 since the 2026-12-06 ruling (was 50), hidden 5120,
+       q 64x128=8192, kv 8x128=1024,
        ffn 25600, vocab 151936). */
     {
         const h3_dit_gguf_entry *q =
@@ -292,12 +316,66 @@ int main(int argc, char **argv) {
             snprintf(nm, sizeof nm, "blk.%zu.attn_norm.weight", i);
             if (h3_dit_gguf_find(g, nm)) max_layer = i + 1u;
         }
-        printf("AUDIT gguf TE layers = %zu; engine TEXT_LAYERS = 50 "
-               "(engine consumes blk.0..49; layers 50..%zu unused -> "
-               "cond-depth asymmetry vs 64-layer oracle TE, see R-notes)\n",
+        printf("AUDIT gguf TE layers = %zu; engine TEXT_LAYERS = 64 "
+               "(2026-12-06 ruling: H3cApp trim 64->50 defaults OFF, the "
+               "engine now consumes blk.0..%zu — depth asymmetry closed)\n",
                max_layer, max_layer > 0 ? max_layer - 1 : 0);
+        expect("gguf carries all 64 engine TE layers", max_layer == 64u);
         expect("token_embd bf16 widen needs ~4.3 GB host (declared)",
                tok && tok->rows * tok->cols > 700u * 1024u * 1024u);
+    }
+
+    /* 6. (2026-12-06 R06-loader) the chunked mmap loader must answer the
+       same q4_k golden bit-for-bit through 16k-element chunks served in
+       64-row pieces — blk.10.attn_k carries 10 subnormal q4_K super-block
+       scales, so a pass also proves the hardware __fp16 (hub fe2eb24)
+       subnormal fix. */
+    {
+        char lerr[512];
+        h3_te_gguf *lc = h3_te_gguf_open(path, lerr, sizeof lerr);
+        expect("chunked loader opens the TE gguf", lc != NULL);
+        if (!lc) printf("  open error: %s\n", lerr);
+        if (lc) {
+            expect("chunked loader registers every mapped TE weight",
+                   h3_te_gguf_entry_count(lc) == h3_dit_gguf_entry_count(g));
+            expect("chunked loader answers the 64-layer engine contract",
+                   h3_te_gguf_layer_count(lc) == 64);
+            const char *kname =
+                "model.language_model.layers.10.self_attn.k_proj.weight";
+            uint64_t probe[] = {1024u, 5120u};
+            expect("has() matches k_proj name+shape",
+                   h3_te_gguf_has(lc, kname, 2, probe));
+            float *chunky = malloc(elements * sizeof *chunky);
+            expect("chunked expansion buffer allocates", chunky != NULL);
+            if (chunky) {
+                int rowok = 1;
+                for (size_t row0 = 0; row0 < 1024u && rowok; row0 += 64u) {
+                    if (h3_te_gguf_expand_rows_f32(lc, kname, row0, 64u,
+                                                   chunky + row0 * 5120u,
+                                                   64u * 5120u, lerr,
+                                                   sizeof lerr) != 1) {
+                        printf("FAIL chunked expand: %s\n", lerr);
+                        rowok = 0;
+                    }
+                }
+                int bitwise = rowok;
+                for (size_t i = 0; bitwise && i < elements; i++) {
+                    if (memcmp(&chunky[i], &gold[i], sizeof *gold) != 0)
+                        bitwise = 0;
+                }
+                expect("chunked answers bit-identical to libggml golden "
+                       "(5,242,880 elems incl. 10 subnormal q4_K scales)",
+                       bitwise);
+                free(chunky);
+            }
+            char serr[8] = {1, 1, 1, 1, 1, 1, 1, 0};
+            uint64_t one[] = {4096u};
+            expect("silent-miss: unmapped name -> NULL, error untouched",
+                   !h3_te_gguf_try_materialize_bf16(lc, NULL,
+                       "model.language_model.layers.99.norm.weight", 1, one,
+                       serr, sizeof serr) && serr[0] == 0);
+            h3_te_gguf_close(lc);
+        }
     }
 
     free(raw); free(mine); free(gold);

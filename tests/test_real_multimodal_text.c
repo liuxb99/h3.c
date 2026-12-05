@@ -44,8 +44,8 @@ int main(int argc, char **argv) {
     const char *model_root = argc > 1 ? argv[1] : "MiniMax-H3";
     const char *fixture_path = argc > 2 ? argv[2] :
         "misc/fixtures/h3_real_multimodal_text_64.safetensors";
-    int layers = argc > 3 ? atoi(argv[3]) : 50;
-    if (layers < 1 || layers > 50) die("invalid requested layer prefix");
+    int layers = argc > 3 ? atoi(argv[3]) : 64;
+    if (layers < 1 || layers > 64) die("invalid requested layer prefix");
     char error[512];
     h3_st_header fixture;
     if (!h3_st_read_header(fixture_path, &fixture, error, sizeof(error)))
@@ -108,7 +108,7 @@ int main(int argc, char **argv) {
     char weights[1024];
     snprintf(weights, sizeof(weights), "%s/FL2VA/text_encoder", model_root);
     h3_text_embedding got;
-    if (layers == 50) {
+    if (layers == 64) {
         uint32_t vision_base = positions[span.start];
         uint32_t max_h = vision_base, max_w = vision_base;
         for (size_t index = span.start; index < span.start + span.tokens; index++) {

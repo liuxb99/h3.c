@@ -18,7 +18,7 @@ FRAMEWORKS := -framework Foundation -framework Metal \
 LDLIBS := $(FRAMEWORKS) -licucore -lm
 
 LIB_C := h3.c h3_host.c h3_gguf.c h3_safetensors.c h3_weights.c h3_text_encoder.c \
-	h3_dit_schedule.c h3_dit.c
+	h3_te_gguf.c h3_dit_schedule.c h3_dit.c
 
 LIB_C += h3_video_vae.c h3_video_encoder.c h3_audio_vae.c h3_ffmpeg.c \
 		h3_terminal.c h3_vision_encoder.c h3_multimodal.c h3_cond_io.c
@@ -331,3 +331,14 @@ probe_sidecar: probe_sidecar.o h3_weights.o h3_safetensors.o h3_gpu.o
 # SDKSettings.json .d pitfall as probe_sidecar above).
 cond_synth: tools/cond_synth.o h3_cond_io.o
 	$(CC) -o $@ $^ $(LDLIBS)
+
+# R06-loader: TE-GGUF golden + chunked-loader contract UT (CPU-only,
+# ~200 MB transient per MI_01; links libggml-base ONLY as the bit-exact
+# NEON reference dequantizer — same golden library as MI_01's run:
+# Strata's build-metal ggml-base, read-only link, no engine interaction).
+GGML_GOLDEN := /Users/cyliu99/AI/Strata-v0.2.13.1/build-metal/ggml/src
+tools/te_gguf_ut.o: tools/te_gguf_ut.c h3_gguf.h h3_dit_gguf.h h3_te_gguf.h
+	$(CC) $(CFLAGS) -I. -c $< -o $@
+te_gguf_ut: tools/te_gguf_ut.o h3_te_gguf.o h3_dit_gguf.o h3_gguf.o \
+	h3_safetensors.o h3_gguf_metal.o h3_weights.o scripts/iq1s_cpu_ref_lib.o
+	$(CXX) -o $@ $^ -L$(GGML_GOLDEN) -lggml-base $(LDLIBS)
