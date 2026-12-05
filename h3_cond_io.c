@@ -219,9 +219,24 @@ static int h3_cond_te_manifest(const char *te_dir, char **manifest_out,
         char hex[65];
         uint64_t bytes = 0;
         struct stat st;
-        if (stat(full, &st) != 0 ||
-            !h3_cond_sha_file(full, hex, &bytes, error, error_size))
+        /* H3_COND_MANIFEST_HASH=off: name+size manifest without the
+         * per-file content hash. A 66.7 GB native TE dir otherwise costs
+         * half an hour of pure IO on every --dump-cond / replay pair,
+         * defeating the whole point of the cond-file path (TE is never
+         * loaded there). Symmetric: dump and load must BOTH run with the
+         * same setting or the strict manifest compare fails closed. */
+        static int manifest_hash_off = -1;
+        if (manifest_hash_off < 0) {
+            const char *flag = getenv("H3_COND_MANIFEST_HASH");
+            manifest_hash_off = flag && !strcmp(flag, "off");
+        }
+        if (stat(full, &st) != 0)
             goto manifest_cleanup;
+        if (manifest_hash_off) {
+            strcpy(hex, "na");
+        } else if (!h3_cond_sha_file(full, hex, &bytes, error, error_size)) {
+            goto manifest_cleanup;
+        }
         char line[4400];
         int n = snprintf(line, sizeof(line), "%s\t%llu\t%s\n", names[i],
                          (unsigned long long)(st.st_size >= 0

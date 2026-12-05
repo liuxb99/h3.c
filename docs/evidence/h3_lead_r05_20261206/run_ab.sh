@@ -4,6 +4,11 @@
 set -uo pipefail
 cd /Users/cyliu99/AI/wt-h3c-lead
 TAG="$1"; shift
+# VAR=VAL pairs become exported shell vars (visible to the parameter
+# expansions below AND the engine env). The earlier env-only form never
+# reached the script shell — the ab_cellA_geom_* runs silently fell back to
+# defaults (caught by byte-identical outputs vs ab_nocsv).
+for kv in "$@"; do export "$kv"; done
 EV=docs/evidence/h3_lead_r05_20261206/ab_$TAG
 mkdir -p "$EV"
 date +%s > "$EV/t_start.txt"
