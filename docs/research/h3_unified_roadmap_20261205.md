@@ -3,7 +3,11 @@
 **最終交付**：單一 Mac 原生 C/Metal GGUF **Pika H3 Flex 6-step** 低記憶體影片推理引擎（暫名 h3-unified）。
 不是三套工具外部串接、不是 Python wrapper、不是 ComfyUI workflow。核心原則：**相同模型、相同 LoRA、相同推理配方，只換推理引擎與量化儲存格式**。
 
-## 研發方法切換（2026-12-05 21:35 用戶指令，最高優先，凌駕本檔舊節奏）
+## 研發方法切換（2026-12-05 21:35/21:47 用戶指令，最高優先，凌駕本檔舊節奏）
+
+**驗收回合 R01–R10（用戶 21:47 定義，未通過不得標 PASS；不得小步停下等指示）**：
+R01 IQ1_S 真實模型載入+單層 Metal 運算 ▸ R02 既有 conditioning 跑通全部 DiT blocks 單步 ▸ R03 修 IQ1_S 算子/RoPE/sigma/velocity 數值差異（與同權重 CPU 參考對拍） ▸ R04 Pika H3 Flex 6-step 整合+LoRA×pruned 相容性 ▸ R05 VAE 分塊解碼，輸出第一支真實 MP4 ▸ R06 tela 低記憶體移植（clean-room），逐步降峰值 ▸ R07 逐級升解析度/幀數至 1344×768×124f×6-step ▸ R08 單一 Mac 原生 CLI（無 ComfyUI/常駐 Python 推理服務） ▸ R09 Strata×影片引擎併發穩定性 ▸ R10 技術文件+GitHub+AI-Skills。
+**記憶體預算目標 8GB**（必要時以分層串流/分塊/buffer 重壓低；可行預算依實測調整）。TE 未完成前以既有 conditioning 驗 DiT，不得阻塞主線；不再下載任何 DiT；Q4_K 僅作數值/畫質對照。排隊/巡檢/磁碟歸因不再是研發成果——成果 = 源碼修改 + 模型執行 + 影片輸出。
 
 - **唯一主線模型** = 現有最小 pruned IQ1_S GGUF（`MiniMax-H3-gguf/minimax_h3_fl2va_pruned-IQ1_S.gguf`，4.06GB，sha 已錄）。直接在現有 h3.c 源碼上修改，每回合閉環：真實模型執行 → 定位瓶頸（逐階段記錄記憶體配置/峰值/失敗位置）→ 修改 C/Metal 源碼 → 重新編譯 → 同模型重跑 → 數值+記憶體驗證 → **Git commit+push 後才進下一個瓶頸**。
 - 研究報告/設計文件/獨立 Python 原型**不構成回合產出**；小張量測試僅為源碼修復的輔助驗證，不得代替真實模型測試。
