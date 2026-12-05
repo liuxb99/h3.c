@@ -20,3 +20,10 @@ scratch/sol/engine_backup_prepatch/
 scratch/sol/_unused.py
 err*.log
 __pycache__/
+
+# lead evidence binaries stay local (docs+code only per user rule 2026-12-06)
+docs/evidence/h3_lead_r05_20261206/**/*.mp4
+docs/evidence/h3_lead_r05_20261206/**/*.gray
+docs/evidence/h3_lead_r05_20261206/**/*.png
+docs/evidence/h3_lead_r05_20261206/**/*.avi
+docs/evidence/h3_lead_r01_20261206/*.png
