@@ -17,7 +17,7 @@ JOB=h3_r11_e2e_pixel
 EV_DIR=docs/evidence/h3_r11_stream
 mkdir -p "$EV_DIR"
 LOG="$EV_DIR/e2e_pixel_$(date +%Y%m%d_%H%M%S).log"
-BASE=$(git rev-parse HEAD~1)
+BASE=c77fd90f9fc7a7b77d4b5a7a95b55c97b106656c  # frozen pre-streaming baseline (do NOT use HEAD~1: HEAD moves)
 DEADLINE=$(( $(date +%s) + 8 * 3600 ))
 
 say() { echo "$(date '+%F %T') $*" | tee -a "$LOG"; }
@@ -40,7 +40,7 @@ wait_admit() {
     PB=$(peer_busy); PEER=${PB%% *}; PBUSY=${PB#* }
     RESP=$(curl -s -m 10 -X POST -H "Authorization: Bearer $TOK" \
       -H 'content-type: application/json' \
-      -d "{\"job\":\"$JOB\",\"peak_ram_gb\":30,\"peak_metal_gb\":20,\"priority\":\"low\"}" \
+      -d "{\"job\":\"$JOB\",\"peak_ram_gb\":60,\"peak_metal_gb\":110,\"priority\":\"low\"}" \
       http://127.0.0.1:8095/admit)
     VERDICT=$(echo "$RESP" | python3 -c 'import json,sys;print(json.load(sys.stdin)["verdict"])' 2>/dev/null || echo ERROR)
     if [ "$PEER" = BUSY ]; then VERDICT="QUEUE($PBUSY)"; fi
@@ -106,6 +106,9 @@ if [ ! -x scratch/oldtree/h3 ]; then
   git worktree add --detach scratch/oldtree "$BASE" >>"$LOG" 2>&1 || { say "worktree fail"; exit 3; }
   ( cd scratch/oldtree && make h3 >>"$LOG" 2>&1 ) || { say "old build fail"; exit 3; }
 fi
+WT_BASE=$(git -C scratch/oldtree rev-parse HEAD)
+[ "$WT_BASE" = "$BASE" ] || { say "BASELINE_MISMATCH worktree=$WT_BASE want=$BASE"; exit 3; }
+say "baseline verified worktree=$WT_BASE sha=$(shasum -a 256 scratch/oldtree/h3 | cut -c1-16)"
 wait_admit || exit 2
 VARIANTS=""
 run_variant oldbuf  scratch/oldtree/h3 ""
