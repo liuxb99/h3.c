@@ -1,0 +1,34 @@
+b0 attn_adaln_out     cos=0.999987 rel_rmse=0.00517 ulp_med=0.00 OK
+b0 qkv_pre_norm       cos=1.000000 rel_rmse=0.00005 ulp_med=0.00 OK
+b0 q_post_rope        cos=0.792042 rel_rmse=0.64474 ulp_med=0.91 DIVERGE
+b0 k_post_rope        cos=0.815618 rel_rmse=0.60709 ulp_med=0.80 DIVERGE
+b0 v_after_qkv        cos=1.000000 rel_rmse=0.00000 ulp_med=0.00 OK
+b0 attention_out      cos=0.964762 rel_rmse=0.26375 ulp_med=21.33 DIVERGE[align slab0]
+b0 out_proj_out       cos=0.966715 rel_rmse=0.25651 ulp_med=2.55 DIVERGE
+b0 post_attn_hidden   cos=0.970330 rel_rmse=0.24303 ulp_med=11.98 DIVERGE
+b0 mlp_adaln_in       cos=0.981507 rel_rmse=0.19187 ulp_med=242.24 DIVERGE[align slab0]
+b0 fc1_out            cos=0.986324 rel_rmse=0.16504 ulp_med=34.42 DIVERGE
+b0 swiglu_out         cos=0.997054 rel_rmse=0.07851 ulp_med=233.66 DIVERGE
+b0 fc2_out            cos=0.998357 rel_rmse=0.06062 ulp_med=2.07 DIVERGE
+b0 block_out          cos=0.999580 rel_rmse=0.03987 ulp_med=12.54 DIVERGE
+b0 DONE diverge=['q_post_rope', 'k_post_rope', 'attention_out', 'out_proj_out', 'post_attn_hidden', 'mlp_adaln_in', 'fc1_out', 'swiglu_out', 'fc2_out', 'block_out']
+CHAIN_B0 done 06:31:47
+R08B_CHAIN_DONE blocks=0..0 csv=/Volumes/SSD2T/tmp/h3_r09_wcheck/r09_refrope_chain.csv
+       15.01 real         7.78 user         1.66 sys
+          5713018880  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+              553858  page reclaims
+                 663  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   1  signals received
+                5460  voluntary context switches
+                5128  involuntary context switches
+            35408561  instructions retired
+            18856988  cycles elapsed
+             1737088  peak memory footprint

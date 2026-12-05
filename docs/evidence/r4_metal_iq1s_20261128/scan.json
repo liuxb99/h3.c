@@ -1,0 +1,20 @@
+{
+  "case": "scan",
+  "tensors_in_file": 532,
+  "bound_ok": 532,
+  "bound_fail": 0,
+  "iq1s_tensors": 208,
+  "bf16_tensors": 1,
+  "weight_bytes_bound": 4062821472.0,
+      "note": "sum of packed quant payloads across all bound tensors",
+  "weight_bytes_iq1s": 3913728000.0,
+  "min_tensor_bytes": 64,
+  "max_tensor_bytes": 55050240,
+  "iq1s_min_n": 5376, "iq1s_max_n": 28672,
+  "iq1s_min_k": 5376, "iq1s_max_k": 14336,
+  "geometry_violations": 0,
+  "phys_footprint_before": 7144048,
+  "phys_footprint_after": 7832176,
+  "phys_footprint_delta": 688128,
+  "pass": true
+}

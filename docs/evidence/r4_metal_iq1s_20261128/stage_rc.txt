@@ -1,0 +1,6 @@
+select rc=0
+oracle_metal rc=0
+oracle_cpu rc=0
+test rc=0
+bf16 rc=2
+sha rc=0

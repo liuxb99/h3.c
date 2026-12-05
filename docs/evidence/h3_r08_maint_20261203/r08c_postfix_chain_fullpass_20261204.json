@@ -1,0 +1,64 @@
+{
+  "id": "r08c_postfix_chain_fullpass_20261204",
+  "ts": "2026-12-04T16:55:00+08:00",
+  "round": "R08c-watchdog (post-fix chain verification)",
+  "verdict": "FULL_PASS: R08c rope-table fix validated end-to-end. Post-fix ref-rope emu chain 50/50 blocks x 13 stages = 650/650 OK vs engine AC taps (chain-wide worst rel_rmse 0.00872). All prior R08b/R09 chain divergence is fully explained by the emu build_positions column-mapping bug; nothing else open at tap level.",
+  "facts": {
+    "chain_run": {
+      "cmd": "r08b_refrope_chain.sh 0 49 (nice, CPU-only, serial, pid 74302/74292 time-l)",
+      "window": "16:23:34 -> 16:40:00",
+      "real_s": 950.84,
+      "peak_rss_bytes": 6739296256,
+      "swap_delta": "0 (vm.swapusage used 16152.94M identical at 16:24 before and 16:40 after)"
+    },
+    "csv": {
+      "path": "/Volumes/SSD2T/tmp/h3_r09_wcheck/r09_refrope_chain.csv",
+      "rows_data": 650,
+      "ok_rows": 650,
+      "diverge_rows": 0,
+      "worst_row": "b11 attn_adaln_out rel_rmse 0.00872 OK",
+      "q_post_rope": "mean rel 0.000314 max 0.00609 (pre-fix b0: rel 0.645 cos 0.792 DIVERGE)",
+      "k_post_rope": "pre-fix b0 rel 0.607 -> post-fix max 0.0061 (b49)",
+      "block_out_envelope": {
+        "b0": 0.00431,
+        "b10": 0.0001,
+        "b40": 0.00095,
+        "b49": 0.00262,
+        "mean": 0.00008,
+        "prefix_ref": "cos 0.99958 -> 0.98047 (rel ~0.040 -> 0.20), 547/650 DIVERGE",
+        "shrink": "drift envelope collapsed ~75x; no monotone accumulation left"
+      },
+      "ulp_note": "ulp_median 0 on almost all rows; [align slab0] rows (attention_out/mlp_adaln_in) carry ulp_median up to 2.36 = bf16 rounding-order artifact of align-slab ops, rel_rmse still OK-class",
+      "b0_v_after_qkv": "bitwise exact (rel 0.00000) again confirms weights/GEMM/IQ1_S dequant identical"
+    },
+    "open_item_closures": {
+      "r08c_json_b49_qnorm_gguf_maxabs_0_25": "CLOSED by evidence: post-fix b49 q_post_rope rel 0.00609 / k 0.00610 OK -> GGUF main-named b49 qk-norm is engine-consistent for the chain; the 0.25 maxabs observation was against a different reference and has zero chain effect",
+      "0_5_vs_1_0_rope_semantics": "SUPERSEDED: engine table is row-exact oracle (R08c), fixed emu loads table files; 50/50 OK means emu now IS the engine semantics, no adjudication needed",
+      "token_refiner_norms_differ_0_574_0_617": "remains upstream documentation note only; chain uses GGUF main-named norms (proven chain-wide)"
+    },
+    "crash_forensics": {
+      "earlier_attempt_traceback": "np.load(dtype=) TypeError at emu b1 (log head segment of /Volumes/SSD2T/tmp/h3_r08b_chain_full_pilot.log, maxRSS 1.58GB, 33.31s)",
+      "root_cause": "venv numpy 2.5.5 np.load() has no dtype kwarg (verified live: inspect.signature -> False); resume-path only (b>=1) hits it, which is why b0 passed before the crash",
+      "fix_commit": "fb8abe9 wrap np.asarray(np.load(...), dtype=...)",
+      "instance_separation": "log contains historical segments (crash, old 'R08B_CHAIN_DONE blocks=1..49' @line786) plus current instance (single 'CHAIN_B0 done 16:24:32' @line819, 'R08B_CHAIN_DONE blocks=0..49' @line1577); parsed by grep -n to avoid mixing runs"
+    },
+    "monitor_attribution": {
+      "diff": "FREE5GB 232940 -> 228440 = -4500 pages x 16384 B = 70.3 MB drop",
+      "context": "vm_stat free 357843 pages (5.46GB) at 16:28; drop coincides with R08c relaunch window (archive move + new chain ramp-up), P4F/P4G/P4H job counts unchanged vs prior rounds",
+      "verdict": "NORMAL jitter from own CPU-only chain activity, not an incident; no Strata-side memory event"
+    },
+    "memory_window_note": "swap used rose 12.47GB -> 16.15GB between 14:23 and 16:24 rounds, i.e. BEFORE this chain instance existed (chain swap delta 0). Attribution of that rise to specific processes UNKNOWN (not emu chain; Strata process count/health/model unchanged, wired stable ~60.8GB). Flagged for next-round observation only, no action per policy.",
+    "gate_and_health": {
+      "admit_probes": [
+        {"job": "r08b_head_emu_postfix light 3GB @16:36", "verdict": "QUEUE (swap_used 16.15GB > warn 10GB)"},
+        {"note": "post-fix head emu + Euler velocity closure NOT run this round -> HEAD_EMU_BLOCKED honest, no queue-forever; chain itself ran under established CPU-only/nice/serial precedent (measured peak 6.74GB, swap delta 0)"}
+      ],
+      "strata": {"health": "ok", "model": "qwen3.8-flash-next-gsq-rco-iq3_xxs (dynamic /v1/models check = main model, unchanged)", "ops": "zero (no stop/restart/config touch)", "swap_used_M": 16152.94}
+    }
+  },
+  "next": [
+    "light-gate window: rerun scripts/r08b_head_emu.py on post-fix refchain/b49.npy -> head_emu_refrope.json, then velocity/Euler closure vs release oracle (expect cos >> 0.955 pre-fix 0.955 / -0.995 vs model_raw)",
+    "R12 engine-side GGUF consumption unaffected and unblocked on paper; Metal engine second-chain stays gate-queued",
+    "watch swap 16.15GB plateau; if swap falls below 10GB warn, light head-closure queue should clear"
+  ]
+}

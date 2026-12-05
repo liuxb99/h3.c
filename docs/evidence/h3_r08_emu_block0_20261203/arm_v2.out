@@ -1,0 +1,205 @@
+scratch/sol/chain_timeshare_r08b_v2.sh: line 37: TOKEN: unbound variable
+scratch/sol/chain_timeshare_r08b_v2.sh: line 37: TOKEN: unbound variable
+scratch/sol/chain_timeshare_r08b_v2.sh: line 37: TOKEN: unbound variable
+PRECOMPLETED b0 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_INCOMPLETE b0 rows=13 diverge=10 (no marker written)
+PRECOMPLETED b1 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_INCOMPLETE b1 rows=13 diverge=13 (no marker written)
+PRECOMPLETED b2 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_INCOMPLETE b2 rows=13 diverge=13 (no marker written)
+PRECOMPLETED b3 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_INCOMPLETE b3 rows=13 diverge=13 (no marker written)
+PRECOMPLETED b4 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_INCOMPLETE b4 rows=13 diverge=13 (no marker written)
+PRECOMPLETED b5 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_INCOMPLETE b5 rows=13 diverge=13 (no marker written)
+PRECOMPLETED b6 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_INCOMPLETE b6 rows=13 diverge=13 (no marker written)
+PRECOMPLETED b7 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_INCOMPLETE b7 rows=13 diverge=13 (no marker written)
+PRECOMPLETED b8 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_INCOMPLETE b8 rows=13 diverge=13 (no marker written)
+PRECOMPLETED b9 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_INCOMPLETE b9 rows=13 diverge=13 (no marker written)
+PRECOMPLETED b10 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_INCOMPLETE b10 rows=13 diverge=13 (no marker written)
+PRECOMPLETED b11 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_INCOMPLETE b11 rows=13 diverge=13 (no marker written)
+PRECOMPLETED b12 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_INCOMPLETE b12 rows=13 diverge=13 (no marker written)
+PRECOMPLETED b13 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_INCOMPLETE b13 rows=13 diverge=13 (no marker written)
+PRECOMPLETED b14 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_INCOMPLETE b14 rows=13 diverge=13 (no marker written)
+PRECOMPLETED b15 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_INCOMPLETE b15 rows=13 diverge=13 (no marker written)
+PRECOMPLETED b16 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_INCOMPLETE b16 rows=13 diverge=13 (no marker written)
+PRECOMPLETED b17 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_INCOMPLETE b17 rows=13 diverge=13 (no marker written)
+PRECOMPLETED b18 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_INCOMPLETE b18 rows=13 diverge=13 (no marker written)
+PRECOMPLETED b19 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_INCOMPLETE b19 rows=13 diverge=13 (no marker written)
+PRECOMPLETED b20 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_INCOMPLETE b20 rows=13 diverge=13 (no marker written)
+PRECOMPLETED b21 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_INCOMPLETE b21 rows=13 diverge=13 (no marker written)
+PRECOMPLETED b22 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_INCOMPLETE b22 rows=13 diverge=13 (no marker written)
+PRECOMPLETED b23 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_INCOMPLETE b23 rows=13 diverge=13 (no marker written)
+PRECOMPLETED b24 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_INCOMPLETE b24 rows=13 diverge=13 (no marker written)
+PRECOMPLETED b25 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_INCOMPLETE b25 rows=13 diverge=13 (no marker written)
+PRECOMPLETED b26 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_INCOMPLETE b26 rows=13 diverge=13 (no marker written)
+PRECOMPLETED b27 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_INCOMPLETE b27 rows=13 diverge=13 (no marker written)
+PRECOMPLETED b28 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_INCOMPLETE b28 rows=13 diverge=13 (no marker written)
+PRECOMPLETED b29 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_INCOMPLETE b29 rows=13 diverge=13 (no marker written)
+PRECOMPLETED b30 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_INCOMPLETE b30 rows=13 diverge=13 (no marker written)
+PRECOMPLETED b31 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_INCOMPLETE b31 rows=13 diverge=13 (no marker written)
+PRECOMPLETED b32 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_INCOMPLETE b32 rows=13 diverge=13 (no marker written)
+PRECOMPLETED b33 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_INCOMPLETE b33 rows=13 diverge=13 (no marker written)
+PRECOMPLETED b34 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_INCOMPLETE b34 rows=13 diverge=13 (no marker written)
+PRECOMPLETED b35 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_INCOMPLETE b35 rows=13 diverge=13 (no marker written)
+PRECOMPLETED b36 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_INCOMPLETE b36 rows=13 diverge=13 (no marker written)
+PRECOMPLETED b37 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_INCOMPLETE b37 rows=13 diverge=13 (no marker written)
+PRECOMPLETED b38 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_INCOMPLETE b38 rows=13 diverge=13 (no marker written)
+PRECOMPLETED b39 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_INCOMPLETE b39 rows=13 diverge=13 (no marker written)
+PRECOMPLETED b40 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_INCOMPLETE b40 rows=13 diverge=13 (no marker written)
+PRECOMPLETED b41 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_INCOMPLETE b41 rows=13 diverge=13 (no marker written)
+PRECOMPLETED b42 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_INCOMPLETE b42 rows=13 diverge=13 (no marker written)
+PRECOMPLETED b43 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_INCOMPLETE b43 rows=13 diverge=13 (no marker written)
+PRECOMPLETED b44 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_INCOMPLETE b44 rows=13 diverge=13 (no marker written)
+PRECOMPLETED b45 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_INCOMPLETE b45 rows=13 diverge=13 (no marker written)
+PRECOMPLETED b46 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_INCOMPLETE b46 rows=13 diverge=13 (no marker written)
+PRECOMPLETED b47 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_INCOMPLETE b47 rows=13 diverge=13 (no marker written)
+PRECOMPLETED b48 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_INCOMPLETE b48 rows=13 diverge=13 (no marker written)
+PRECOMPLETED b49 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_INCOMPLETE b49 rows=13 diverge=13 (no marker written)
+PRECOMPLETED b0 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_OK b0 rows=13 diverge=10 2026-12-04 07:23:50
+PRECOMPLETED b1 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_OK b1 rows=13 diverge=13 2026-12-04 07:23:50
+PRECOMPLETED b2 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_OK b2 rows=13 diverge=13 2026-12-04 07:23:51
+PRECOMPLETED b3 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_OK b3 rows=13 diverge=13 2026-12-04 07:23:51
+PRECOMPLETED b4 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_OK b4 rows=13 diverge=13 2026-12-04 07:23:51
+PRECOMPLETED b5 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_OK b5 rows=13 diverge=13 2026-12-04 07:23:51
+PRECOMPLETED b6 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_OK b6 rows=13 diverge=13 2026-12-04 07:23:52
+PRECOMPLETED b7 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_OK b7 rows=13 diverge=13 2026-12-04 07:23:52
+PRECOMPLETED b8 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_OK b8 rows=13 diverge=13 2026-12-04 07:23:52
+PRECOMPLETED b9 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_OK b9 rows=13 diverge=13 2026-12-04 07:23:52
+PRECOMPLETED b10 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_OK b10 rows=13 diverge=13 2026-12-04 07:23:52
+PRECOMPLETED b11 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_OK b11 rows=13 diverge=13 2026-12-04 07:23:53
+PRECOMPLETED b12 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_OK b12 rows=13 diverge=13 2026-12-04 07:23:53
+PRECOMPLETED b13 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_OK b13 rows=13 diverge=13 2026-12-04 07:23:53
+PRECOMPLETED b14 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_OK b14 rows=13 diverge=13 2026-12-04 07:23:53
+PRECOMPLETED b15 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_OK b15 rows=13 diverge=13 2026-12-04 07:23:53
+PRECOMPLETED b16 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_OK b16 rows=13 diverge=13 2026-12-04 07:23:54
+PRECOMPLETED b17 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_OK b17 rows=13 diverge=13 2026-12-04 07:23:54
+PRECOMPLETED b18 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_OK b18 rows=13 diverge=13 2026-12-04 07:23:54
+PRECOMPLETED b19 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_OK b19 rows=13 diverge=13 2026-12-04 07:23:54
+PRECOMPLETED b20 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_OK b20 rows=13 diverge=13 2026-12-04 07:23:54
+PRECOMPLETED b21 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_OK b21 rows=13 diverge=13 2026-12-04 07:23:55
+PRECOMPLETED b22 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_OK b22 rows=13 diverge=13 2026-12-04 07:23:55
+PRECOMPLETED b23 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_OK b23 rows=13 diverge=13 2026-12-04 07:23:55
+PRECOMPLETED b24 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_OK b24 rows=13 diverge=13 2026-12-04 07:23:55
+PRECOMPLETED b25 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_OK b25 rows=13 diverge=13 2026-12-04 07:23:55
+PRECOMPLETED b26 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_OK b26 rows=13 diverge=13 2026-12-04 07:23:56
+PRECOMPLETED b27 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_OK b27 rows=13 diverge=13 2026-12-04 07:23:56
+PRECOMPLETED b28 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_OK b28 rows=13 diverge=13 2026-12-04 07:23:56
+PRECOMPLETED b29 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_OK b29 rows=13 diverge=13 2026-12-04 07:23:56
+PRECOMPLETED b30 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_OK b30 rows=13 diverge=13 2026-12-04 07:23:56
+PRECOMPLETED b31 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_OK b31 rows=13 diverge=13 2026-12-04 07:23:57
+PRECOMPLETED b32 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_OK b32 rows=13 diverge=13 2026-12-04 07:23:57
+PRECOMPLETED b33 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_OK b33 rows=13 diverge=13 2026-12-04 07:23:57
+PRECOMPLETED b34 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_OK b34 rows=13 diverge=13 2026-12-04 07:23:57
+PRECOMPLETED b35 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_OK b35 rows=13 diverge=13 2026-12-04 07:23:57
+PRECOMPLETED b36 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_OK b36 rows=13 diverge=13 2026-12-04 07:23:58
+PRECOMPLETED b37 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_OK b37 rows=13 diverge=13 2026-12-04 07:23:58
+PRECOMPLETED b38 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_OK b38 rows=13 diverge=13 2026-12-04 07:23:58
+PRECOMPLETED b39 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_OK b39 rows=13 diverge=13 2026-12-04 07:23:58
+PRECOMPLETED b40 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_OK b40 rows=13 diverge=13 2026-12-04 07:23:58
+PRECOMPLETED b41 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_OK b41 rows=13 diverge=13 2026-12-04 07:23:59
+PRECOMPLETED b42 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_OK b42 rows=13 diverge=13 2026-12-04 07:23:59
+PRECOMPLETED b43 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_OK b43 rows=13 diverge=13 2026-12-04 07:23:59
+PRECOMPLETED b44 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_OK b44 rows=13 diverge=13 2026-12-04 07:23:59
+PRECOMPLETED b45 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_OK b45 rows=13 diverge=13 2026-12-04 07:23:59
+PRECOMPLETED b46 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_OK b46 rows=13 diverge=13 2026-12-04 07:23:59
+PRECOMPLETED b47 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_OK b47 rows=13 diverge=13 2026-12-04 07:24:00
+PRECOMPLETED b48 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_OK b48 rows=13 diverge=13 2026-12-04 07:24:00
+PRECOMPLETED b49 (artifacts on disk, zero-compute verify, no admit needed)
+CHAIN_OK b49 rows=13 diverge=13 2026-12-04 07:24:00
+HEAD_EMU_BLOCKED (light admit not GO within 20min; honest, no queue-forever)
+ALL_BLOCKS_DONE timeshare-v3 2026-12-04 07:44:01

@@ -1,0 +1,23 @@
+# R5b regression run — 2026-11-29 05:19 +0800 (h3c @ feat/mac-pika-flex, binaries rebuilt at 05:1x from this round's sources)
+
+RUN (all rc=0):
+  h3_tests                     ok: 1768 checks
+  h3_dit_gguf_tests            wiring pass: 532 tensors (census rerun this session)
+  h3_gguf_tests                checks=9 fails=0 (13 unknown/ill-formed type requests rejected)
+  h3_native_loader_tests       checks=253 fails=0 (comfy-int8 store)
+  h3_native_rotquant_tests     native rot-quant oracle + pairing identity PASS (rel_a 2.36e-3/1.5e-2, rel_b 7.10e-3/5e-2)
+  h3_audio_gpu_tests           native AudioVAE Metal primitives match host references
+  h3_av_mux_test               FFmpeg video/PCM mux OK (/tmp/h3-av-mux-test.mp4)
+NOT_TESTED_fixture_missing:
+  h3_metal_tests               misc/fixtures/h3_dit.safetensors absent
+  h3_bf16_tests                misc/fixtures/h3_dit_bf16.safetensors absent
+  h3_tokenizer_tests           MiniMax-H3/tokenizer/tokenizer.json absent
+  h3_text_tests                misc/fixtures/h3_text_bf16.safetensors absent
+  h3_real_audio_vae_test       released AudioVAE weights/fixture absent
+  h3_real_audio_encoder_test   released AudioVAE weights/fixture absent
+  h3_real_video_encoder_test   released visual encoder weights/fixture absent
+  h3_real_ref_video_text_test  released ref-video encoder fixture absent
+NOTE: h3_gguf_metal_tests (resident IQ1_S smoke, 208-tensor ~3.9GB Metal bind) is a GPU-big-load:
+      deferred to the gpu_token window (df2-r43/r44 Strata bench holds the token in this window),
+      not counted here; R4 evidence already certifies it (r4_metal_iq1s_20261128/test_run.log).
+Raw per-test log: regression_raw.log (same dir).

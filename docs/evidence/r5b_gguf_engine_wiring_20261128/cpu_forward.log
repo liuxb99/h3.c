@@ -1,0 +1,1 @@
+{"event":"stage","name":"blocks.0.attn.qkv_proj.weight","type":"iq1_s","rel_rms":4.233e-03,"threshold":5.0e-03,"rel_rms_blocked_accum":4.233e-03,"rel_rms_f32_oracle":1.359e-06,"wiring_exact_semantics_attributed":true,"max_abs":4.352e-01,"max_abs_oracle":1.089e+02,"rel_rms_bf16_out":4.813e-03,"pass":true}

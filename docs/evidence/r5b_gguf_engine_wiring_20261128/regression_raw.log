@@ -1,0 +1,18 @@
+# regression batch A1 @ 2026-11-29T05:19:22+0800
+h3_tests: rc=0 (0s) :: ok: 1768 checks
+h3_dit_gguf_tests(gguf): rc=0 (0s) :: {"event":"wiring_probe","tensor":"blocks.0.attn.qkv_proj.weight","first_1M_mean":-0.000171,"first_1M_rms":0.128143,"first_1M_max_abs":2.461624} | {"event":"wiring","status":"pass","tensors":532}
+h3_gguf_tests(default gguf): rc=0 (0s) :: type gating: 13 unknown/ill-formed requests properly rejected | RESULT checks=9 fails=0
+h3_av_mux_test: rc=0 (0s) :: ok: concurrent FFmpeg video/PCM pipes created /tmp/h3-av-mux-test.mp4 (51750 bytes)
+h3_audio_gpu_tests: rc=0 (0s) :: audio primitive clip             max abs 0 | ok: native AudioVAE Metal primitives match host references
+
+# batch A2 @ 2026-11-29T05:19:40+0800
+h3_native_loader_tests(comfy-int8): rc=0 (1s) :: adaln_single adaln_single.linear.weight: payload=absent quant_info=no | RESULT checks=253 fails=0
+h3_native_rotquant_tests: rc=0 (1s) :: pairing: rel_a=0.002361 rel_b=0.007099 (budget a<=0.015 b<=0.05) | native rot-quant oracle + pairing identity: PASS
+h3_metal_tests: NOT_TESTED_fixture_missing (misc/fixtures/h3_dit.safetensors)
+h3_bf16_tests: NOT_TESTED_fixture_missing (misc/fixtures/h3_dit_bf16.safetensors)
+h3_tokenizer_tests: NOT_TESTED_fixture_missing (MiniMax-H3/tokenizer/tokenizer.json)
+h3_text_tests: NOT_TESTED_fixture_missing (misc/fixtures/h3_text_bf16.safetensors)
+h3_real_audio_vae_test: NOT_TESTED_fixture_missing (MiniMax-H3/FL2VA/audio_vae/model.safetensors + misc/fixtures/h3_real_audio_vae_37.safetensors)
+h3_real_audio_encoder_test: NOT_TESTED_fixture_missing (MiniMax-H3/FL2VA/audio_vae/model.safetensors + misc/fixtures/h3_real_audio_encoder_64000.safetensors)
+h3_real_video_encoder_test: NOT_TESTED_fixture_missing (MiniMax-H3/FL2VA/video_vae/source/model.safetensors + misc/fixtures/...)
+h3_real_ref_video_text_test: NOT_TESTED_fixture_missing (MiniMax-H3/Ref2VA/... fixture)

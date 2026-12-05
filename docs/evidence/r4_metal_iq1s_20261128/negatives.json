@@ -1,0 +1,16 @@
+{
+  "case": "negatives",
+  "checks": [
+    {"check": "bf16_real_rejected_by_dispatcher", "tensor": "model.diffusion_model.blocks.0.attn.k_norm.weight", "pass": true,
+      "message": "no GGUF Metal kernel for ggml type 30 (bf16) on tensor 'model.diffusion_model.blocks.0.attn.k_norm.weight' (registered: 19 iq1_s fused; 0/1/8 fp32-expansion oracle)"},
+    {"check": "synthetic_type_29_rejected", "tensor": "model.diffusion_model.blocks.0.attn.out_proj.weight", "pass": true,
+      "message": "tensor 'model.diffusion_model.blocks.0.attn.out_proj.weight' (ggml type 29 iq1_m): payload 7526400 B != row-size 8429568 B"},
+    {"check": "synthetic_type_9999_rejected", "tensor": "model.diffusion_model.blocks.0.attn.out_proj.weight", "pass": true,
+      "message": "tensor 'model.diffusion_model.blocks.0.attn.out_proj.weight' (ggml type 9999): ggml type 9999 is unknown (sd.cpp fork enum supports 0..44 with retired values excluded)"},
+    {"check": "oracle_expansion_nonresident", "pass": true,
+      "note": "weight_bytes 4214930816.0 -> 4216479104.0 (only packed payload 1548288.0 counted; fp32 expansion temp freed per call)"}
+  ],
+  "checks_total": 4,
+  "checks_pass": 4,
+  "pass": true
+}

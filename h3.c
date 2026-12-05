@@ -10,8 +10,10 @@
 #include "h3_tokenizer.h"
 #include "h3_video_encoder.h"
 #include "h3_video_vae.h"
+#include "h3_weights.h"
 #include "h3_vision_encoder.h"
 
+#include <dirent.h>
 #include <errno.h>
 #include <math.h>
 #include <stdarg.h>
@@ -404,6 +406,56 @@ static int h3_inventory(h3_ctx *ctx, const char *relative,
     return ok;
 }
 
+/* Two checkpoint layouts are supported:
+   (a) the original Hugging Face split layout under FL2VA/ and Ref2VA/, and
+   (b) the Comfy-Org single-file layout, where the model directory root holds
+       quantized checkpoint files named minimax_h3_*convrot*.safetensors and
+       *_nvfp4*.safetensors.  Auxiliary components (tokenizer, VAEs) live in
+       the FL2VA/ subtree in either layout. */
+static int h3_detect_single_file_layout(
+        const char *model_dir, char *dit_name, size_t dit_capacity,
+        int *has_te, int *ok_out, char *error, size_t error_size) {
+    DIR *dir = opendir(model_dir);
+    *has_te = 0;
+    dit_name[0] = '\0';
+    if (!dir) {
+        *ok_out = 1;
+        return -1;
+    }
+    int has_dit = 0;
+    struct dirent *entry;
+    while ((entry = readdir(dir))) {
+        size_t name_length = strlen(entry->d_name);
+        /* ".safetensors" is 12 characters; the old -13 offset compared one
+           extra leading character and therefore never matched anything,
+           silently pinning every directory to layout_mode 0. */
+        if (name_length < 13 ||
+            strcmp(entry->d_name + name_length - 12, ".safetensors"))
+            continue;
+        if (strstr(entry->d_name, "int8_convrot") ||
+            strstr(entry->d_name, "convrot")) {
+            snprintf(dit_name, dit_capacity, "%s", entry->d_name);
+            has_dit = 1;
+        } else if (strstr(entry->d_name, "nvfp4")) {
+            *has_te = 1;
+        }
+    }
+    closedir(dir);
+    if (!has_dit) {
+        *ok_out = 1;
+        return 0;
+    }
+    if (!*has_te) {
+        *ok_out = 0;
+        snprintf(error, error_size,
+                 "single-file layout detected (%s) but no nvfp4 text-encoder "
+                 "file is present", dit_name);
+        return 1;
+    }
+    *ok_out = 1;
+    return 1;
+}
+
 h3_ctx *h3_load_dir(const char *model_dir) {
     h3_global_error[0] = '\0';
     if (!model_dir || !*model_dir) {
@@ -421,11 +473,59 @@ h3_ctx *h3_load_dir(const char *model_dir) {
         free(ctx);
         return NULL;
     }
-    if (!h3_require_file(ctx, "FL2VA/transformer/config.json") ||
-        !h3_require_file(ctx, "FL2VA/tokenizer/tokenizer.json") ||
-        !h3_inventory(ctx, "FL2VA/text_encoder", &ctx->model.text_encoder) ||
-        !h3_inventory(ctx, "FL2VA/transformer", &ctx->model.fl2va_transformer) ||
-        !h3_inventory(ctx, "FL2VA/video_vae/source", &ctx->model.video_vae) ||
+    char dit_file[256];
+    int has_te = 0, layout_ok = 0, layout_mode;
+    ctx->dit_weights_relative = "FL2VA/transformer";
+    layout_mode = h3_detect_single_file_layout(
+        ctx->model_dir, dit_file, sizeof(dit_file), &has_te,
+        &layout_ok, ctx->error, sizeof(ctx->error));
+    if (!layout_ok) {
+        snprintf(h3_global_error, sizeof(h3_global_error), "%s", ctx->error);
+        h3_free(ctx);
+        return NULL;
+    }
+    if (layout_mode == 1) {
+        ctx->single_file_layout = 1;
+        ctx->dit_weights_relative = ".";
+        char aux[256];
+        int aux_ok = snprintf(aux, sizeof(aux),
+                              "%s/FL2VA/tokenizer/tokenizer.json",
+                              ctx->model_dir) < (int)sizeof(aux) &&
+                   h3_is_file(aux);
+        if (!aux_ok) {
+            h3_set_error(ctx,
+                         "single-file layout requires FL2VA/tokenizer/"
+                         "tokenizer.json (auxiliary components)");
+            snprintf(h3_global_error, sizeof(h3_global_error), "%s", ctx->error);
+            h3_free(ctx);
+            return NULL;
+        }
+        /* The quantized files cover transformer and text encoder.  The
+           auxiliary pack still supplies the BF16 original text encoder
+           under the exact names the consumer resolves by. */
+        if (!h3_inventory(ctx, ".", &ctx->model.fl2va_transformer) ||
+            !h3_inventory(ctx, "FL2VA/text_encoder",
+                          &ctx->model.text_encoder)) {
+            snprintf(h3_global_error, sizeof(h3_global_error), "%s", ctx->error);
+            h3_free(ctx);
+            return NULL;
+        }
+    } else {
+        if (!h3_require_file(ctx, "FL2VA/transformer/config.json") ||
+            !h3_require_file(ctx, "FL2VA/tokenizer/tokenizer.json") ||
+            !h3_inventory(ctx, "FL2VA/text_encoder", &ctx->model.text_encoder) ||
+            !h3_inventory(ctx, "FL2VA/transformer", &ctx->model.fl2va_transformer)) {
+            snprintf(h3_global_error, sizeof(h3_global_error), "%s", ctx->error);
+            h3_free(ctx);
+            return NULL;
+        }
+    }
+    fprintf(stderr, "\n[h3-layout mode=%d te_files=%zu te_bytes=%llu "
+                    "dit_files=%zu]\n",
+            layout_mode, ctx->model.text_encoder.files,
+            (unsigned long long)ctx->model.text_encoder.bytes,
+            ctx->model.fl2va_transformer.files);
+    if (!h3_inventory(ctx, "FL2VA/video_vae/source", &ctx->model.video_vae) ||
         !h3_inventory(ctx, "FL2VA/audio_vae", &ctx->model.audio_vae)) {
         snprintf(h3_global_error, sizeof(h3_global_error), "%s", ctx->error);
         h3_free(ctx);
@@ -722,6 +822,84 @@ static void h3_vision_progress_bridge(int completed, int total, void *opaque) {
     h3_progress_emit(opaque, "Qwen vision", completed, total);
 }
 
+static void h3_rgb_f32_to_u8_into(const float *rgb, size_t count,
+                                  uint8_t *out) {
+    for (size_t index = 0; index < count; index++) {
+        float scaled = rgb[index] * 255.0f;
+        if (scaled < 0.0f) scaled = 0.0f;
+        if (scaled > 255.0f) scaled = 255.0f;
+        out[index] = (uint8_t)lrintf(scaled);
+    }
+}
+
+/* Low-memory streaming mux sink: each decoded frame window is quantized and
+ * pushed straight into the running FFmpeg child, so neither the whole-clip
+ * F32 RGB nor the whole-clip RGB24 buffer is ever resident. Enabled per call
+ * with H3_STREAM_RGB when a resident decoder and an output path exist and no
+ * per-frame callback needs the full clip. */
+struct h3_av_sink {
+    h3_ffmpeg_av_pipe *pipe;
+    h3_generation_progress *progress;
+    uint8_t *window;
+    size_t window_capacity;
+    int scale, out_w, out_h, source_w, source_h;
+    int frames_done, frames_total;
+    int error;
+    char detail[256];
+};
+
+static int h3_av_sink_call(void *opaque, const float *rgb, int frames,
+                           int height, int width) {
+    struct h3_av_sink *sink = opaque;
+    if (sink->error) return 1;
+    if (height != sink->source_h || width != sink->source_w) {
+        snprintf(sink->detail, sizeof(sink->detail),
+                 "unexpected frame window %dx%d", width, height);
+        sink->error = EINVAL;
+        return 1;
+    }
+    size_t window_bytes = (size_t)frames * (size_t)height * (size_t)width * 3;
+    if (sink->window_capacity < window_bytes) {
+        uint8_t *grown = realloc(sink->window, window_bytes);
+        if (!grown) {
+            sink->error = ENOMEM;
+            snprintf(sink->detail, sizeof(sink->detail),
+                     "out of memory for streamed RGB window");
+            return 1;
+        }
+        sink->window = grown;
+        sink->window_capacity = window_bytes;
+    }
+    h3_rgb_f32_to_u8_into(rgb, window_bytes, sink->window);
+    const uint8_t *pixels = sink->window;
+    uint8_t *resized = NULL;
+    if (sink->scale) {
+        if (!h3_resize_rgb24_high_quality(sink->window, frames, width, height,
+                                          sink->out_w, sink->out_h,
+                                          &resized)) {
+            snprintf(sink->detail, sizeof(sink->detail),
+                     "cannot resize streamed RGB window");
+            sink->error = EINVAL;
+            return 1;
+        }
+        pixels = resized;
+    }
+    char pipe_error[256];
+    int ok = h3_ffmpeg_av_pipe_write_video(sink->pipe, pixels, frames,
+                                           pipe_error, sizeof(pipe_error));
+    free(resized);
+    if (!ok) {
+        sink->error = EIO;
+        snprintf(sink->detail, sizeof(sink->detail), "%s", pipe_error);
+        return 1;
+    }
+    sink->frames_done += frames;
+    if (sink->progress)
+        h3_progress_emit(sink->progress, "FFmpeg", sink->frames_done,
+                         sink->frames_total);
+    return sink->progress && sink->progress->cancelled ? 1 : 0;
+}
+
 static uint8_t *h3_rgb_f32_to_u8(const float *rgb, size_t count) {
     uint8_t *output = malloc(count);
     if (!output) return NULL;
@@ -907,6 +1085,8 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
     float *video = NULL, *audio = NULL;
     h3_video_frames frames;
     memset(&frames, 0, sizeof(frames));
+    struct h3_av_sink av_sink;
+    memset(&av_sink, 0, sizeof(av_sink));
     h3_audio_waveform waveform;
     memset(&waveform, 0, sizeof(waveform));
     uint8_t *rgb8 = NULL;
@@ -923,7 +1103,7 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
     char *text_path = h3_path(ctx->model_dir, ref2va ?
         "Ref2VA/text_encoder" : "FL2VA/text_encoder");
     char *dit_path = h3_path(ctx->model_dir, ref2va ?
-        "Ref2VA/transformer" : "FL2VA/transformer");
+        "Ref2VA/transformer" : ctx->dit_weights_relative);
     char *vae_path = h3_path(ctx->model_dir, ref2va ?
         "Ref2VA/video_vae/source" : "FL2VA/video_vae/source");
     char *audio_vae_path = h3_path(ctx->model_dir, ref2va ?
@@ -1571,8 +1751,28 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
     h3_rng video_rng, audio_rng;
     h3_rng_seed(&video_rng, params->seed);
     h3_rng_seed(&audio_rng, params->seed);
-    h3_rng_fill_normal(&video_rng, video, video_count);
-    h3_rng_fill_normal(&audio_rng, audio, audio_count);
+    /* R02 input-alignment hooks (env-guarded, default off):
+     * H3_INIT_VIDEO_BIN = raw f32 [C*T*H*W] replacing video noise init;
+     * H3_ZERO_AUDIO = audio latent starts zero (match sd-cli silent run). */
+    const char *init_video_bin = getenv("H3_INIT_VIDEO_BIN");
+    if (init_video_bin && *init_video_bin) {
+        FILE *init_file = fopen(init_video_bin, "rb");
+        if (!init_file ||
+            fread(video, sizeof(*video), video_count, init_file) != video_count) {
+            if (init_file) fclose(init_file);
+            h3_set_error(ctx, "cannot load H3_INIT_VIDEO_BIN %s "
+                              "(want %zu f32 elements)", init_video_bin,
+                              video_count);
+            goto cleanup;
+        }
+        fclose(init_file);
+    } else {
+        h3_rng_fill_normal(&video_rng, video, video_count);
+    }
+    if (getenv("H3_ZERO_AUDIO") && *getenv("H3_ZERO_AUDIO"))
+        memset(audio, 0, audio_count * sizeof(*audio));
+    else
+        h3_rng_fill_normal(&audio_rng, audio, audio_count);
     if (!h3_dit_denoise_euler_preview(
             dit, video, audio, params->denoise_reuse,
             h3_dit_progress_bridge, &progress,
@@ -1614,7 +1814,34 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
             goto cleanup;
         }
     }
-    int video_ok = preview_decoder ?
+    int output_width = 0, output_height = 0;
+    int streamed = 0;
+    if (preview_decoder && params->output_path && *params->output_path &&
+        !params->on_frame && getenv("H3_STREAM_RGB")) {
+        av_sink.source_w = latent_w * H3_VAE_SPATIAL_RATIO;
+        av_sink.source_h = latent_h * H3_VAE_SPATIAL_RATIO;
+        av_sink.scale = av_sink.source_w != params->width ||
+                        av_sink.source_h != params->height;
+        av_sink.out_w = av_sink.scale ? params->width : av_sink.source_w;
+        av_sink.out_h = av_sink.scale ? params->height : av_sink.source_h;
+        av_sink.frames_total = ((temporal.video_t - 2) / 5) * 17 + 5;
+        av_sink.progress = &progress;
+        av_sink.pipe = h3_ffmpeg_av_pipe_open(
+            params->output_path, av_sink.out_w, av_sink.out_h, H3_FPS,
+            (unsigned long long)av_sink.frames_total, waveform.pcm,
+            waveform.samples, waveform.channels, waveform.sample_rate,
+            detail, sizeof(detail));
+        if (!av_sink.pipe) {
+            h3_set_error(ctx, "%s", detail);
+            goto cleanup;
+        }
+        streamed = 1;
+    }
+    int video_ok = streamed ?
+        h3_video_vae_decoder_decode_stream(
+            preview_decoder, video, temporal.video_t, h3_av_sink_call,
+            &av_sink, detail, sizeof(detail)) :
+        preview_decoder ?
         h3_video_vae_decoder_decode(
             preview_decoder, video, temporal.video_t, &frames,
             detail, sizeof(detail)) :
@@ -1624,58 +1851,85 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
             h3_vae_progress_bridge, &progress, &frames,
             detail, sizeof(detail));
     if (!video_ok) {
-        h3_set_error(ctx, "%s", detail);
+        if (streamed && av_sink.detail[0])
+            h3_set_error(ctx, "%s: %s", detail, av_sink.detail);
+        else if (streamed && av_sink.error)
+            h3_set_error(ctx, "%s (errno %d)", detail, av_sink.error);
+        else
+            h3_set_error(ctx, "%s", detail);
         goto cleanup;
     }
     free(video);
     video = NULL;
     if (progress.cancelled) goto cleanup;
-    size_t rgb_count = (size_t)frames.frames * (size_t)frames.height *
-                       (size_t)frames.width * 3;
-    rgb8 = h3_rgb_f32_to_u8(frames.rgb, rgb_count);
-    if (!rgb8) {
-        h3_set_error(ctx, "out of memory converting generated RGB frames");
-        goto cleanup;
-    }
-    int output_width = frames.width;
-    int output_height = frames.height;
-    if (output_width != params->width || output_height != params->height) {
-        uint8_t *resized = NULL;
-        if (!h3_resize_rgb24_high_quality(
-                rgb8, frames.frames, output_width, output_height,
-                params->width, params->height, &resized)) {
-            h3_set_error(ctx, "cannot resize generated RGB frames");
+    if (streamed) {
+        h3_progress_emit(&progress, "FFmpeg", av_sink.frames_done,
+                         av_sink.frames_total);
+        int close_ok = h3_ffmpeg_av_pipe_close(av_sink.pipe, detail,
+                                               sizeof(detail));
+        av_sink.pipe = NULL;
+        if (av_sink.error || !close_ok) {
+            h3_set_error(ctx, "%s",
+                         av_sink.detail[0] ? av_sink.detail :
+                         (detail[0] ? detail :
+                          "cannot finalize streamed video"));
             goto cleanup;
         }
-        free(rgb8);
-        rgb8 = resized;
-        output_width = params->width;
-        output_height = params->height;
-    }
-    if (params->on_frame) {
-        size_t frame_bytes = (size_t)output_width * (size_t)output_height * 3;
-        for (int index = 0; index < frames.frames; index++) {
-            h3_frame frame = {output_width, output_height, output_width * 3,
-                              rgb8 + (size_t)index * frame_bytes,
-                              index, frames.frames, -1, 0};
-            if (params->on_frame(&frame, params->callback_opaque)) {
-                h3_set_error(ctx, "generation cancelled while delivering frame %d",
-                             index);
+        frames.frames = av_sink.frames_done;
+        output_width = av_sink.out_w;
+        output_height = av_sink.out_h;
+    } else {
+        size_t rgb_count = (size_t)frames.frames * (size_t)frames.height *
+                           (size_t)frames.width * 3;
+        rgb8 = h3_rgb_f32_to_u8(frames.rgb, rgb_count);
+        if (!rgb8) {
+            h3_set_error(ctx, "out of memory converting generated RGB frames");
+            goto cleanup;
+        }
+        output_width = frames.width;
+        output_height = frames.height;
+        if (output_width != params->width || output_height != params->height) {
+            uint8_t *resized = NULL;
+            if (!h3_resize_rgb24_high_quality(
+                    rgb8, frames.frames, output_width, output_height,
+                    params->width, params->height, &resized)) {
+                h3_set_error(ctx, "cannot resize generated RGB frames");
                 goto cleanup;
             }
+            free(rgb8);
+            rgb8 = resized;
+            output_width = params->width;
+            output_height = params->height;
         }
-    }
-    if (params->output_path && *params->output_path) {
-        h3_progress_emit(&progress, "FFmpeg", 0, frames.frames);
-        if (!h3_ffmpeg_write_av_rgb24_f32(
-                params->output_path, rgb8, frames.frames, output_width,
-                output_height, H3_FPS, waveform.pcm, waveform.samples,
-                waveform.channels, waveform.sample_rate,
-                detail, sizeof(detail))) {
-            h3_set_error(ctx, "%s", detail);
-            goto cleanup;
+        if (params->on_frame) {
+            size_t frame_bytes =
+                (size_t)output_width * (size_t)output_height * 3;
+            for (int index = 0; index < frames.frames; index++) {
+                h3_frame frame = {output_width, output_height,
+                                  output_width * 3,
+                                  rgb8 + (size_t)index * frame_bytes,
+                                  index, frames.frames, -1, 0};
+                if (params->on_frame(&frame, params->callback_opaque)) {
+                    h3_set_error(ctx,
+                                 "generation cancelled while delivering frame %d",
+                                 index);
+                    goto cleanup;
+                }
+            }
         }
-        h3_progress_emit(&progress, "FFmpeg", frames.frames, frames.frames);
+        if (params->output_path && *params->output_path) {
+            h3_progress_emit(&progress, "FFmpeg", 0, frames.frames);
+            if (!h3_ffmpeg_write_av_rgb24_f32(
+                    params->output_path, rgb8, frames.frames, output_width,
+                    output_height, H3_FPS, waveform.pcm, waveform.samples,
+                    waveform.channels, waveform.sample_rate,
+                    detail, sizeof(detail))) {
+                h3_set_error(ctx, "%s", detail);
+                goto cleanup;
+            }
+            h3_progress_emit(&progress, "FFmpeg", frames.frames,
+                             frames.frames);
+        }
     }
     result = calloc(1, sizeof(*result));
     if (!result) {
@@ -1690,6 +1944,11 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
     result->seed = params->seed;
 
 cleanup:
+    if (av_sink.pipe) {
+        h3_ffmpeg_av_pipe_abort(av_sink.pipe);
+        av_sink.pipe = NULL;
+    }
+    free(av_sink.window);
     free(conditioning_key);
     free(prepared_key);
     free(decoder_key);

@@ -36,6 +36,18 @@ int h3_video_vae_decoder_decode(h3_video_vae_decoder *decoder,
                         const float *normalized_latent, int latent_time,
                         h3_video_frames *output,
                         char *error, size_t error_size);
+
+/* Frame sink: interleaved RGB F32 window in [0,1], frame-major. The stream
+ * decode calls it for every finished 17-frame chunk (overlap already blended)
+ * and once more for the trailing 5-frame tail, then releases the window, so
+ * the whole clip never has to be resident in host RAM. Returning non-zero
+ * aborts the decode. */
+typedef int (*h3_video_frame_sink)(void *opaque, const float *rgb,
+                                   int frames, int height, int width);
+int h3_video_vae_decoder_decode_stream(h3_video_vae_decoder *decoder,
+                        const float *normalized_latent, int latent_time,
+                        h3_video_frame_sink sink, void *sink_opaque,
+                        char *error, size_t error_size);
 void h3_video_vae_decoder_free(h3_video_vae_decoder *decoder);
 
 /* Decode aligned H3 temporal chunks, using the released overlap/blend rules in

@@ -1,0 +1,9 @@
+{
+  "case": "smoke",
+  "iq1s_dispatched": 208,
+  "dispatch_failures": 0,
+  "nan_outputs": 0,
+  "total_ms": 100.1,
+  "mean_ms_per_tensor": 0.4813,
+  "pass": true
+}

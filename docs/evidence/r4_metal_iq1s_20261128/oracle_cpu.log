@@ -1,0 +1,10 @@
+{"event":"oracle","mode":"cpu","tensor":"model.diffusion_model.blocks.0.attn.out_proj.weight","median_ms":546.9620,"ok":true}
+{"event":"oracle","mode":"cpu","tensor":"model.diffusion_model.blocks.0.attn.qkv_proj.weight","median_ms":1272.9980,"ok":true}
+{"event":"oracle","mode":"cpu","tensor":"model.diffusion_model.blocks.0.mlp.fc1.weight","median_ms":2107.6450,"ok":true}
+{"event":"oracle","mode":"cpu","tensor":"model.diffusion_model.blocks.0.mlp.fc2.weight","median_ms":863.0650,"ok":true}
+{"event":"oracle","mode":"cpu","tensor":"model.diffusion_model.blocks.1.attn.out_proj.weight","median_ms":503.1330,"ok":true}
+{"event":"oracle","mode":"cpu","tensor":"model.diffusion_model.blocks.1.attn.qkv_proj.weight","median_ms":1511.3170,"ok":true}
+{"event":"oracle","mode":"cpu","tensor":"model.diffusion_model.blocks.1.mlp.fc1.weight","median_ms":2077.3900,"ok":true}
+{"event":"oracle","mode":"cpu","tensor":"model.diffusion_model.blocks.1.mlp.fc2.weight","median_ms":852.5320,"ok":true}
+{"event":"oracle","mode":"cpu","tensor":"model.diffusion_model.adaln_t_table","median_ms":8.1740,"ok":true}
+{"event":"oracle","mode":"cpu","tensor":"model.diffusion_model.blocks.0.adaln_proj.linear.weight","median_ms":66.8010,"ok":true}

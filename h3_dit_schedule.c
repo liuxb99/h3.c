@@ -6,6 +6,18 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* R02 experiment knob: when set, timestep fed to the model = sigma
+ * (sd.cpp reference convention) instead of 1 - sigma, the Euler step
+ * consumes -model output, and velocity extrapolation is disabled. */
+static int h3_t_sigma_mode(void) {
+    static int cached = -1;
+    if (cached < 0) {
+        const char *env = getenv("H3_T_SIGMA_MODE");
+        cached = env && *env && strcmp(env, "0") != 0;
+    }
+    return cached;
+}
+
 enum {
     TIME_INPUT = 256,
     TIME_HIDDEN = 5376,
@@ -66,8 +78,12 @@ static h3_gpu_tensor *weight_bf16_2d(const h3_weight_store *store, h3_gpu *gpu,
                                      const char *name, uint64_t rows,
                                      uint64_t columns, char *error,
                                      size_t error_size) {
-    uint64_t shape[] = {rows, columns};
-    return h3_weight_load_bf16(store, gpu, name, 2, shape, error, error_size);
+    /* AdaLN projections are strict BF16 in the original checkpoint but
+       arrive convrot-int8 quantized in the comfy int8 pack; the auto
+       loader dequantizes on the GPU under the verified sidecar
+       contract, and behaves as plain h3_weight_load_bf16 otherwise. */
+    return h3_weight_load_bf16_auto(store, gpu, name, rows, columns,
+                                    error, error_size);
 }
 
 static void free_tensor(h3_gpu_tensor **tensor) {
@@ -117,6 +133,17 @@ static int prepare_rows(h3_dit_schedule *schedule,
     if (visual_condition) visual_condition_row = count++;
     if (audio_condition) audio_condition_row = count++;
     for (int step = 0; step < sigmas->steps; step++) {
+        if (h3_t_sigma_mode()) {
+            /* sd.cpp reference semantics: conditioning tokens share the
+             * step's own timestep row (one timestep value per step). */
+            if (visual_condition)
+                schedule->visual_condition_rows[step] =
+                    schedule->video_rows[step];
+            if (audio_condition)
+                schedule->audio_condition_rows[step] =
+                    schedule->audio_rows[step];
+            continue;
+        }
         float video = 1.0f - sigmas->video[step];
         float audio = 1.0f - sigmas->audio[step];
         if (visual_condition)
@@ -140,8 +167,13 @@ static int prepare_rows(h3_dit_schedule *schedule,
         return 0;
     }
     for (int step = 0; step < sigmas->steps; step++) {
-        times[schedule->video_rows[step]] = 1.0f - sigmas->video[step];
-        times[schedule->audio_rows[step]] = 1.0f - sigmas->audio[step];
+        if (h3_t_sigma_mode()) {
+            times[schedule->video_rows[step]] = sigmas->video[step];
+            times[schedule->audio_rows[step]] = sigmas->audio[step];
+        } else {
+            times[schedule->video_rows[step]] = 1.0f - sigmas->video[step];
+            times[schedule->audio_rows[step]] = 1.0f - sigmas->audio[step];
+        }
     }
     if (visual_condition) times[visual_condition_row] = 0.999f;
     if (audio_condition) times[audio_condition_row] = 1.0f;
@@ -234,6 +266,27 @@ cleanup:
     return result;
 }
 
+static void schedule_debug_dump(const h3_gpu_tensor *t, const char *what,
+                                uint64_t elements) {
+    const char *dir = getenv("H3_SCHEDULE_DUMP_DIR");
+    if (!dir || !*dir || !t) return;
+    size_t n = h3_gpu_tensor_elements(t);
+    if (elements > n) elements = n;
+    if (h3_gpu_tensor_dtype(t) != H3_GPU_BF16) return;
+    uint16_t *cpu = malloc((size_t)elements * 2);
+    if (!cpu) return;
+    if (h3_gpu_tensor_read_bf16(t, cpu, (size_t)elements)) {
+        char path[512];
+        snprintf(path, sizeof path, "%s/%s.raw", dir, what);
+        FILE *stream = fopen(path, "wb");
+        if (stream) {
+            fwrite(cpu, 2, (size_t)elements, stream);
+            fclose(stream);
+        }
+    }
+    free(cpu);
+}
+
 h3_dit_schedule *h3_dit_schedule_precompute(
     const h3_weight_store *weights, h3_gpu *gpu,
     const h3_sigma_schedule *sigmas, int visual_condition,
@@ -260,6 +313,8 @@ h3_dit_schedule *h3_dit_schedule_precompute(
     free(features);
     features = NULL;
     if (!time) goto failed;
+    schedule_debug_dump(time, "sched_te", (uint64_t)schedule->time_rows *
+                            H3_DIT_TIME_DIM);
 
     for (unsigned block = 0; block < H3_DIT_BLOCKS; block++) {
         char weight_name[128], bias_name[128], operation[128];
@@ -283,6 +338,10 @@ h3_dit_schedule *h3_dit_schedule_precompute(
             h3_gpu_tensor_free(time);
             goto failed;
         }
+        if (block == 0) {
+            schedule_debug_dump(weight, "sched_w0_head_bf16", 65536);
+            schedule_debug_dump(bias, "sched_b0_bf16", BLOCK_OUTPUT);
+        }
         snprintf(operation, sizeof(operation), "AdaLN block %u", block);
         int ok = gpu_op(gpu, h3_gpu_begin(gpu), error, error_size, operation) &&
             gpu_op(gpu, h3_gpu_linear_bf16(
@@ -296,6 +355,9 @@ h3_dit_schedule *h3_dit_schedule_precompute(
             h3_gpu_tensor_free(time);
             goto failed;
         }
+        if (block == 0)
+            schedule_debug_dump(schedule->blocks[0], "sched_b0_table_head",
+                                (uint64_t)4 * BLOCK_OUTPUT);
         if (progress) progress((int)block + 1, (int)H3_DIT_BLOCKS,
                                progress_opaque);
     }

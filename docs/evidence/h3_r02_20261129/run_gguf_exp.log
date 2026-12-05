@@ -1,0 +1,237 @@
+=== R02 arm=gguf (instrumented dump run; timings NOT a bench number) ===
+start 2026-11-29 16:53:04 CST
+git HEAD: b21d12d11d188453cb7fee09d0652fac5c4ec177
+h3 binary sha256: 1b77610bb2b03e96619357e5b5690a59955f510237698ff104c6f1497930d913
+shader (model-dir resolved path /Users/cyliu99/AI/h3c_mac_20261125/h3c/h3_shaders.metal) sha256: e3a7a4002dde84f764b808baf4ae308e785df9e8716bb6ea678bc6bec3cc398d
+gguf sha256: 76f1d0bcc9052978489814004b0aaefd1a60fc8b7b8223029749085915b2946f
+cli: ./h3 -d /Volumes/SSD2T/models/MiniMax-H3-h3c-built --prompt "A small wooden bridge over a clear stream, white houses beside it, watercolor painting style, soft morning light" --width 256 --height 256 --frames 25 --steps 2 --seed 42 -o docs/evidence/h3_r02_20261129/r02_gguf_seed42.mp4
+env: H3_GGUF_MODEL=/Volumes/SSD2T/models/MiniMax-H3-gguf/minimax_h3_fl2va_pruned-IQ1_S.gguf
+taps: H3_DUMP_DIR=/Volumes/SSD2T/tmp/h3_r02_dumps/taps_gguf H3_DUMP_ALL=1  (latents+velocity+all block taps, both steps)
+swap at start: total = 29696.00M  used = 28652.81M  free = 1043.19M  (encrypted)
+mem_free at start: percentage: 49
+
+[h3-layout mode=1 te_files=14 te_bytes=66714912872 dit_files=2]
+tokenizer                    0/1   tokenizer                    1/1   
+text encoder                 0/50  text encoder                 1/50  text encoder                 2/50  text encoder                 3/50  text encoder                 4/50  text encoder                 5/50  text encoder                 6/50  text encoder                 7/50  text encoder                 8/50  text encoder                 9/50  text encoder                10/50  text encoder                11/50  text encoder                12/50  text encoder                13/50  text encoder                14/50  text encoder                15/50  text encoder                16/50  text encoder                17/50  text encoder                18/50  text encoder                19/50  text encoder                20/50  text encoder                21/50  text encoder                22/50  text encoder                23/50  text encoder                24/50  text encoder                25/50  text encoder                26/50  text encoder                27/50  text encoder                28/50  text encoder                29/50  text encoder                30/50  text encoder                31/50  text encoder                32/50  text encoder                33/50  text encoder                34/50  text encoder                35/50  text encoder                36/50  text encoder                37/50  text encoder                38/50  text encoder                39/50  text encoder                40/50  text encoder                41/50  text encoder                42/50  text encoder                43/50  text encoder                44/50  text encoder                45/50  text encoder                46/50  text encoder                47/50  text encoder                48/50  text encoder                49/50  text encoder                50/50  
+
+[H3_GGUF_MODEL] /Volumes/SSD2T/models/MiniMax-H3-gguf/minimax_h3_fl2va_pruned-IQ1_S.gguf: 532 tensors mapped, 208 IQ1_S weights resident (3.64 GiB packed), 102 adaln-table basis rows; DiT forward routed through GGUF Metal matmul (R01)
+refine text                  0/1   h3 dump: shape mismatch for e3_source_gpu (225280 bytes)
+h3 dump: shape mismatch for e3_condition_w_gpu (55050240 bytes)
+h3 dump: shape mismatch for e3_condition_b_gpu (10752 bytes)
+Failed to import MPS module
+refine text                  1/1   
+precompute AdaLN             1/50  precompute AdaLN             2/50  precompute AdaLN             3/50  precompute AdaLN             4/50  precompute AdaLN             5/50  precompute AdaLN             6/50  precompute AdaLN             7/50  precompute AdaLN             8/50  precompute AdaLN             9/50  precompute AdaLN            10/50  precompute AdaLN            11/50  precompute AdaLN            12/50  precompute AdaLN            13/50  precompute AdaLN            14/50  precompute AdaLN            15/50  precompute AdaLN            16/50  precompute AdaLN            17/50  precompute AdaLN            18/50  precompute AdaLN            19/50  precompute AdaLN            20/50  precompute AdaLN            21/50  precompute AdaLN            22/50  precompute AdaLN            23/50  precompute AdaLN            24/50  precompute AdaLN            25/50  precompute AdaLN            26/50  precompute AdaLN            27/50  precompute AdaLN            28/50  precompute AdaLN            29/50  precompute AdaLN            30/50  precompute AdaLN            31/50  precompute AdaLN            32/50  precompute AdaLN            33/50  precompute AdaLN            34/50  precompute AdaLN            35/50  precompute AdaLN            36/50  precompute AdaLN            37/50  precompute AdaLN            38/50  precompute AdaLN            39/50  precompute AdaLN            40/50  precompute AdaLN            41/50  precompute AdaLN            42/50  precompute AdaLN            43/50  precompute AdaLN            44/50  precompute AdaLN            45/50  precompute AdaLN            46/50  precompute AdaLN            47/50  precompute AdaLN            48/50  precompute AdaLN            49/50  precompute AdaLN            50/50  
+load transformer core        1/50  load transformer core        2/50  load transformer core        3/50  load transformer core        4/50  load transformer core        5/50  load transformer core        6/50  load transformer core        7/50  load transformer core        8/50  load transformer core        9/50  load transformer core       10/50  load transformer core       11/50  load transformer core       12/50  load transformer core       13/50  load transformer core       14/50  load transformer core       15/50  load transformer core       16/50  load transformer core       17/50  load transformer core       18/50  load transformer core       19/50  load transformer core       20/50  load transformer core       21/50  load transformer core       22/50  load transformer core       23/50  load transformer core       24/50  load transformer core       25/50  load transformer core       26/50  load transformer core       27/50  load transformer core       28/50  load transformer core       29/50  load transformer core       30/50  load transformer core       31/50  load transformer core       32/50  load transformer core       33/50  load transformer core       34/50  load transformer core       35/50  load transformer core       36/50  load transformer core       37/50  load transformer core       38/50  load transformer core       39/50  load transformer core       40/50  load transformer core       41/50  load transformer core       42/50  load transformer core       43/50  load transformer core       44/50  load transformer core       45/50  load transformer core       46/50  load transformer core       47/50  load transformer core       48/50  load transformer core       49/50  load transformer core       50/50  
+denoise enqueue              0/2   Failed to import MPS module
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3: sol dump complete rows=920
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+denoise enqueue              1/2   h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+h3 dump: shape mismatch for b0_attention_out (39567360 bytes)
+h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
+denoise enqueue              2/2   
+denoise                      2/2   
+audio VAE                    0/7   audio VAE                    1/7   audio VAE                    2/7   audio VAE                    3/7   audio VAE                    4/7   audio VAE                    5/7   audio VAE                    6/7   audio VAE                    7/7   
+video VAE load               1/36  video VAE load               2/36  video VAE load               3/36  video VAE load               4/36  video VAE load               5/36  video VAE load               6/36  video VAE load               7/36  video VAE load               8/36  video VAE load               9/36  video VAE load              10/36  video VAE load              11/36  video VAE load              12/36  video VAE load              13/36  video VAE load              14/36  video VAE load              15/36  video VAE load              16/36  video VAE load              17/36  video VAE load              18/36  video VAE load              19/36  video VAE load              20/36  video VAE load              21/36  video VAE load              22/36  video VAE load              23/36  video VAE load              24/36  video VAE load              25/36  video VAE load              26/36  video VAE load              27/36  video VAE load              28/36  video VAE load              29/36  video VAE load              30/36  video VAE load              31/36  video VAE load              32/36  video VAE load              33/36  video VAE load              34/36  video VAE load              35/36  video VAE load              36/36  
+Failed to import MPS module
+FFmpeg                       0/39  FFmpeg                      39/39  
+h3: wrote docs/evidence/h3_r02_20261129/r02_gguf_seed42.mp4
+exit=0
+end 2026-11-29 17:05:06
+swap at end: total = 29696.00M  used = 28636.81M  free = 1059.19M  (encrypted)
+/dev/disk6s3   1906657 1900471      6186   100%       1     0  100%   /Volumes/SSD2T

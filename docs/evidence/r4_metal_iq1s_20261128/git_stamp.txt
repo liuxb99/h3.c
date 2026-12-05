@@ -1,0 +1,39 @@
+079cc3781846e8a654beb92dd3a58144ffde71ed
+ M .gitignore
+ M Makefile
+ M admission/monitor.jsonl
+ M admission/registry.jsonl
+ D h3_bf16_tests
+ M h3_dit.c
+ M model_manifests/manifest_h3c_built.json
+ M scratch/sol/2026-11-28_h3c_convrot_builder_report.md
+ M scripts/iq1s_cpu_ref.c
+?? 3way.json
+?? bench_mine.json
+?? docs/evidence/r4_metal_iq1s_20261128/
+?? docs/evidence/sdcpp_iq1s_baseline_20261128/admit_poll.log
+?? docs/evidence/sdcpp_iq1s_baseline_20261128/gguf_inventory.txt
+?? docs/evidence/sdcpp_iq1s_baseline_20261128/sd_cli_help.txt
+?? h3_dit_gguf.c
+?? h3_dit_gguf.h
+?? h3_gguf_metal.h
+?? h3_gguf_metal.m
+?? h3_gguf_tests
+?? h3_shaders_iq1s.metal
+?? negatives.json
+?? registry.json
+?? scan.json
+?? scratch/sol/blackcheck.sh
+?? scratch/sol/gate_newbuilt2_assemble.py
+?? scratch/sol/iq1s_gguf_audit.py
+?? scratch/sol/oracle_pre_report.md
+?? scratch/sol/oracle_report.md
+?? scratch/sol/r5a_gguf_blocks.py
+?? scratch/sol/run_p4e_pair_newbuilt2.sh
+?? scratch/sol/run_r4_final.sh
+?? scratch/sol/run_r4_final2.sh
+?? scripts/gen_iq1s_grid_gpu.py
+?? scripts/iq1s_grid_gpu.h
+?? scripts/r4_merge_metrics.py
+?? scripts/sdcpp_ggml_oracle.cpp
+?? tests/test_gguf_metal.c

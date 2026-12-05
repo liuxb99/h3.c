@@ -1,0 +1,264 @@
+{
+ "ts": "2026-12-04T09:42:10",
+ "source_csv": "/Volumes/SSD2T/tmp/h3_r09_wcheck/r09_refrope_chain.csv",
+ "FACT_per_block_post_rope": {
+  "q_post_rope_rel_rmse": {
+   "min": 0.44916,
+   "mean": 0.5948858,
+   "max": 1.13533,
+   "std": 0.09982313886249018,
+   "slope": -0.0013657128451380494
+  },
+  "k_post_rope_rel_rmse": {
+   "mean": 0.5895636000000001,
+   "std": 0.10641406985469543
+  },
+  "reading": "q/k_post_rope tap-level 差異跨全部 50 block 平坦（rel_rmse~0.57-0.65、slope≈0、std 0.10）＝每個 block 恆定注入的 tap 級慣例差（rope 半角/表差），非遞增漂移；與 08:05 閉環『表交換僅移 velocity 0.5%、attention 面近似不變』互印（FACT：b0 block_out cos=0.99958 而 b0 q_post_rope cos=0.792——post_rope 大差異未傳導至 block_out）"
+ },
+ "FACT_drift_envelope": {
+  "blocks": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   20,
+   21,
+   22,
+   23,
+   24,
+   25,
+   26,
+   27,
+   28,
+   29,
+   30,
+   31,
+   32,
+   33,
+   34,
+   35,
+   36,
+   37,
+   38,
+   39,
+   40,
+   41,
+   42,
+   43,
+   44,
+   45,
+   46,
+   47,
+   48,
+   49
+  ],
+  "block_out_cos": [
+   0.99958,
+   0.999107,
+   0.999115,
+   0.999107,
+   0.999111,
+   0.998977,
+   0.998961,
+   0.998967,
+   0.998943,
+   0.998915,
+   0.998855,
+   0.998843,
+   0.998809,
+   0.998948,
+   0.998916,
+   0.998819,
+   0.998739,
+   0.996946,
+   0.912326,
+   0.920545,
+   0.920511,
+   0.920491,
+   0.920436,
+   0.920295,
+   0.920407,
+   0.921468,
+   0.922852,
+   0.926285,
+   0.926997,
+   0.928886,
+   0.958031,
+   0.954524,
+   0.9544,
+   0.953601,
+   0.952693,
+   0.951574,
+   0.938718,
+   0.946546,
+   0.95065,
+   0.95463,
+   0.948151,
+   0.939978,
+   0.951162,
+   0.973448,
+   0.976593,
+   0.963798,
+   0.90012,
+   0.950063,
+   0.953197,
+   0.980471
+  ],
+  "block_out_rel_rmse": [
+   0.03987,
+   0.04225,
+   0.04205,
+   0.04224,
+   0.04216,
+   0.04522,
+   0.04558,
+   0.04546,
+   0.04598,
+   0.04657,
+   0.04786,
+   0.04811,
+   0.04881,
+   0.04591,
+   0.04659,
+   0.04863,
+   0.05026,
+   0.0781,
+   0.70585,
+   0.68177,
+   0.68136,
+   0.68143,
+   0.68119,
+   0.68027,
+   0.67883,
+   0.67333,
+   0.6323,
+   0.59657,
+   0.59166,
+   0.56137,
+   0.3495,
+   0.36838,
+   0.36329,
+   0.35714,
+   0.35269,
+   0.35199,
+   0.38329,
+   0.3526,
+   0.33745,
+   0.32226,
+   0.33948,
+   0.36064,
+   0.32009,
+   0.23351,
+   0.21789,
+   0.27002,
+   0.45922,
+   0.31695,
+   0.30749,
+   0.20292
+  ],
+  "angle_dist_b0": 0.028982753492378048,
+  "angle_dist_b49": 0.19763096923306336,
+  "injection_mean": 0.003952619384661267,
+  "injection_cv": 16.01183435258547,
+  "top_abs_injection_blocks": [
+   {
+    "block": 18,
+    "inj": 0.3406
+   },
+   {
+    "block": 46,
+    "inj": 0.1779
+   },
+   {
+    "block": 47,
+    "inj": -0.1309
+   },
+   {
+    "block": 49,
+    "inj": -0.1083
+   },
+   {
+    "block": 30,
+    "inj": -0.0874
+   },
+   {
+    "block": 43,
+    "inj": -0.0821
+   },
+   {
+    "block": 45,
+    "inj": 0.0527
+   },
+   {
+    "block": 36,
+    "inj": 0.0389
+   }
+  ],
+  "b18_event": {
+   "block_out_rel_rmse": 0.70585,
+   "swiglu_out_rel_rmse": 1.08765,
+   "fc2_out_rel_rmse": 1.04015,
+   "note": "b18 MLP 尾 rel_rmse>1（局部放大事件）、b19 維持 elevated(0.68)、b46 再次下凹(0.900) 後 b49 回升 0.980——軌跡非單調"
+  },
+  "model_fits": {
+   "systematic_linear": {
+    "a": 0.006979540936374553,
+    "max_resid_frac": 0.6317622952276468
+   },
+   "random_walk_sqrt": {
+    "a": 0.06883682771042167,
+    "max_resid_frac": 0.6061724175178982
+   },
+   "exponential": {
+    "slope": 0.052125582430664036,
+    "max_resid_frac": 0.511403378661316,
+    "max_resid_frac_original_space": 0.8075287986888964
+   },
+   "reading": "三種平滑模型（系統性線性 0.63／隨機游走√i 0.61／指數 0.81，皆原始空間最大相對殘差）全部擬合失敗、injection cv=16、max inj 0.34@b18 → 漂移=資料相依非線性放大事件（b18/b46 類）主導，非均勻逐塊量化偏置累加（smooth-drift 假說 REJECT）",
+   "max_resid_frac_units": "original-space (linear/sqrt/exp original-space)"
+  }
+ },
+ "INFERENCE_swiglu_overflow": {
+  "evidence": "emu_blocks_r09.py:228 silu 於 fp32 計算 np.exp(-gate)，log 中 overflow warning 出現於多數 block DONE 前",
+  "mechanism_check": "gate<-88 時 exp(-gate)→+inf、val*gate/inf→0＝silu 飽和極限值，IEEE 下數值正確（NaN 僅當 0*inf）",
+  "status": "數值上良性（INFERENCE，待 b18 單 block fp64 重跑驗證是否為 b18 spike 成因——CPU-medium 單塊領閘即可）"
+ },
+ "next_probes": [
+  "b18 單 block 高精度 swiglu 敏感性重跑（CPU-medium 1 塊領閘，閘開即跑）",
+  "engine 表變因第二鏈 refchain_engine（本輪 /admit 實測 QUEUE：predicted swap 13GB>warn10、wired 46.5%、free 0.14GB——誠實不掛，非無限排隊）",
+  "P4H 修正階梯（GPU heavy，待閘）"
+ ],
+ "gate_probe_20261204": {
+  "job": "r08b_engine_chain_b0",
+  "verdict": "QUEUE",
+  "reasons": [
+   "predicted swap 13GB > warn 10GB",
+   "WARN wired 46% (Metal-pinned, incompressible)"
+  ],
+  "free_gb": 0.14,
+  "wired_frac": 0.465,
+  "committed_gb": 90.3
+ },
+ "strata_8080": {
+  "health": "ok",
+  "model": "qwen3.8-flash-next-gsq-rco-iq3_xxs",
+  "unchanged": true,
+  "ops": "none"
+ }
+}

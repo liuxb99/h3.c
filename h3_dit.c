@@ -1,7 +1,31 @@
 #include "h3_dit.h"
 
+#include "h3_internal.h"
+
 #include "h3_dit_schedule.h"
 #include "h3_weights.h"
+#include "h3_dit_gguf.h"   /* R5b opt-in GGUF binding; inert unless H3_GGUF_MODEL is set */
+
+#include <sys/statvfs.h>
+
+static const char *h3_dump_dir(void);
+static int h3_dump_selective_mode(void);
+static int h3_dump_quota_suppress(int suppress);
+static int h3_dump_gate_open(const h3_dit *dit);
+static int h3_dump_tap_allowed(const h3_dit *dit, const char *name);
+static void dit_dump_raw(h3_dit *dit, const void *values, size_t bytes,
+                         const char *tag, uint32_t rows, uint32_t cols,
+                         const char *dtype);
+static void dit_dump_gpu(h3_dit *dit, const h3_gpu_tensor *tensor,
+                         const char *tag, uint32_t rows, uint32_t cols);
+static int dit_dump_pause(h3_dit *dit);
+static int dit_dump_resume(h3_dit *dit);
+static void refine_dump(h3_dit *dit, const h3_gpu_tensor *tensor,
+                        const char *tag);
+static void cond_debug(h3_dit *dit, const h3_gpu_tensor *input,
+                       const h3_gpu_tensor *weight,
+                       const h3_gpu_tensor *bias,
+                       const h3_gpu_tensor *output, const char *phase);
 
 #include <math.h>
 #include <pthread.h>
@@ -11,6 +35,31 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+
+/* R02 experiment knob (mirrors h3_dit_schedule.c): conditioning timestep =
+ * sigma instead of 1 - sigma.  Toggles the TIME MAPPING only. */
+static int h3_t_sigma_mode(void) {
+    static int cached = -1;
+    if (cached < 0) {
+        const char *env = getenv("H3_T_SIGMA_MODE");
+        cached = env && *env && strcmp(env, "0") != 0;
+    }
+    return cached;
+}
+
+/* R02 prediction-consumption knob (independent of the time mapping):
+ * 0 = native velocity semantics (extrapolation enabled, Euler delta =
+ *     sigma - sigma_next);
+ * 1 = reference eps semantics (no extrapolation, Euler delta =
+ *     sigma_next - sigma, denoised = x - sigma * model output). */
+static int h3_pred_mode(void) {
+    static int cached = -1;
+    if (cached < 0) {
+        const char *env = getenv("H3_PRED_MODE");
+        cached = env && *env && strcmp(env, "0") != 0 ? 1 : 0;
+    }
+    return cached;
+}
 
 enum {
     TEXT_DIM = 5120,
@@ -71,6 +120,14 @@ struct h3_dit {
     h3_gpu *gpu;
     h3_weight_store *weights;
     h3_dit_schedule *schedule;
+    /* R5b GGUF weight binding (opt-in via H3_GGUF_MODEL; NULL on the
+       default h3c-built weight path — nothing here runs when unset). */
+    h3_dit_gguf *gguf;
+    h3_gguf_metal_ctx *gguf_metal;
+    /* Cached +-1 Hadamard matrices (transposed storage) for convrot
+       int8 weight dequantization, one slot per group size. */
+    h3_gpu_tensor *had_tensors[4];
+    uint32_t had_sizes[4];
     int fused_mlp;
     int nax_mlp;
     int int8_mlp;
@@ -82,6 +139,13 @@ struct h3_dit {
     int use_slower_unfused_int8_inputs;
     int use_slower_unfused_qkv_rope;
     int use_slower_scalar_qkv_rms;
+    /* Native convrot space (H3_NATIVE_INT8): attention out-proj and FC2
+     * consume the checkpoint's rotated int8 payloads plus per-row F32
+     * scales directly (no BF16 materialization for them), with activations
+     * rotated and quantized by h3_rotate_quantize_bf16_int8_rows.  QKV,
+     * FC1 and attention stay dequantized BF16 until fused rotated
+     * producers land. */
+    int native_int8;
     int use_slower_uncached_int8_scales;
     int use_slower_dynamic_fc1_k;
     int use_slower_grouped_quantizer;
@@ -91,6 +155,10 @@ struct h3_dit {
     int activation_aliases;
     int fused_patch_projection;
     int fused_patch_pack;
+    float sol_attn_tau;
+    uint32_t sol_scratch_nqb;
+    h3_gpu_tensor *sol_pooled, *sol_scores, *sol_thresholds,
+        *sol_sel_offsets, *sol_sel_indices;
     int token_reduction;
     int token_reduction_active;
     unsigned token_reduction_begin;
@@ -103,6 +171,11 @@ struct h3_dit {
     unsigned core_reuse_interval;
     unsigned core_forward_count;
     int core_residual_ready;
+    int dump_active;
+    int dump_done;
+    int dump_all;
+    int dump_step;
+    unsigned dump_block;
     unsigned active_block_count;
     uint8_t block_active[H3_DIT_BLOCKS];
     h3_layout layout;
@@ -242,8 +315,193 @@ static h3_gpu_tensor *bf1(h3_dit *dit, const char *name, uint64_t width,
                                error, error_size);
 }
 
+/* Fetch (or build and cache) the transposed +-1 Hadamard matrix of a
+   group size for convrot dequantization.  Entry [j*G + k] holds H[k][j]
+   so the Metal kernel reads coalesced rows; the kernel applies the 1/
+   sqrt(G) normalization itself, so only +-1 signs live on the GPU.
+   Verified numerically against Comfy checkpoints: file rows equal the
+   original weight rows rotated by this H (corr = 1.0000). */
+static h3_gpu_tensor *dit_had(h3_dit *dit, uint32_t groupsize,
+                              char *error, size_t error_size) {
+    size_t empty = 4;
+    for (size_t slot = 0; slot < 4; slot++) {
+        if (dit->had_sizes[slot] == groupsize && dit->had_tensors[slot])
+            return dit->had_tensors[slot];
+        if (!dit->had_tensors[slot] && empty == 4) empty = slot;
+    }
+    if (empty == 4) {
+        fail(error, error_size, "no Hadamard cache slot for group %u",
+             groupsize);
+        return NULL;
+    }
+    static const float h4[4][4] = {
+        {1.0f, 1.0f, 1.0f, -1.0f}, {1.0f, 1.0f, -1.0f, 1.0f},
+        {1.0f, -1.0f, 1.0f, 1.0f}, {-1.0f, 1.0f, 1.0f, 1.0f}};
+    size_t width = 1;
+    float *had = malloc((size_t)groupsize * groupsize * sizeof(*had));
+    if (!had) {
+        fail(error, error_size, "out of memory building Hadamard %u",
+             groupsize);
+        return NULL;
+    }
+    had[0] = 1.0f;
+    while (width < groupsize) {
+        float *grown = malloc(width * width * 16 * sizeof(*grown));
+        if (!grown) {
+            fail(error, error_size, "out of memory growing Hadamard %u",
+                 groupsize);
+            free(had);
+            return NULL;
+        }
+        for (size_t i = 0; i < width; i++)
+            for (size_t j = 0; j < width; j++)
+                for (int k = 0; k < 4; k++)
+                    for (int l = 0; l < 4; l++)
+                        grown[(i * 4 + k) * width * 4 + j * 4 + l] =
+                            had[i * width + j] * h4[k][l];
+        free(had);
+        had = grown;
+        width *= 4;
+    }
+    /* had currently holds H row-major; transpose in place by pair swap
+       so [j*G + k] = H[k][j]. */
+    for (size_t j = 0; j < groupsize; j++)
+        for (size_t k = j + 1; k < groupsize; k++) {
+            float hold = had[j * groupsize + k];
+            had[j * groupsize + k] = had[k * groupsize + j];
+            had[k * groupsize + j] = hold;
+        }
+    h3_gpu_tensor *tensor = h3_gpu_tensor_from_f32(dit->gpu, had,
+                                                   (size_t)groupsize *
+                                                   groupsize);
+    free(had);
+    if (!tensor) {
+        fail(error, error_size, "cannot upload Hadamard %u: %s", groupsize,
+             h3_gpu_error(dit->gpu));
+        return NULL;
+    }
+    dit->had_tensors[empty] = tensor;
+    dit->had_sizes[empty] = groupsize;
+    return tensor;
+}
+
 static h3_gpu_tensor *bf2(h3_dit *dit, const char *name, uint64_t rows,
                           uint64_t columns, char *error, size_t error_size) {
+    if (dit->gguf && h3_weights_gguf_packed_iq1s(name)) {
+        /* IQ1_S matmul weights stay packed for the resident Metal GGUF
+           kernel: leave the bf16 slot empty (empty error = deliberate
+           skip, tolerated by LOAD2) and run_block routes this site. */
+        if (error && error_size) error[0] = '\0';
+        return NULL;
+    }
+    if (h3_weight_is_quantized(dit->weights, name)) {
+        /* Comfy int8 checkpoint: file holds I8 payload plus per-row F32
+           scales plus a comfy_quant sidecar (semantics gate checked at
+           registration).  Materialize BF16 on the GPU here; every
+           downstream consumer, including runtime requantization, then
+           behaves exactly as in the BF16 baseline. */
+        char detail[512];
+        char scale_name[1024];
+        static int dequant_hits;
+        if (++dequant_hits % 50 == 1)
+            fprintf(stderr, "\n[comfy-int8 dequant #%d %s]\n",
+                    dequant_hits, name);
+        uint32_t groupsize = 0;
+        int convrot = 0;
+        if (!h3_weight_quant_info(dit->weights, name, &groupsize, &convrot,
+                                  detail, sizeof detail)) {
+            fail(error, error_size, "%s: %s", name, detail);
+            return 0;
+        }
+        uint64_t weight_shape[] = {rows, columns};
+        uint64_t scale_shape[] = {rows, 1};
+        h3_gpu_tensor *weight, *scale, *materialized = NULL;
+        if (strlen(name) > 7 && !strcmp(name + strlen(name) - 7, ".weight"))
+            snprintf(scale_name, sizeof scale_name, "%.*s.weight_scale",
+                     (int)(strlen(name) - 7), name);
+        else
+            snprintf(scale_name, sizeof scale_name, "%s.weight_scale", name);
+        weight = h3_weight_load_i8(dit->weights, dit->gpu, name, 2,
+                                   weight_shape, detail, sizeof detail);
+        if (!weight) {
+            fail(error, error_size, "%s: %s", name, detail);
+            return 0;
+        }
+        scale = h3_weight_load_f32(dit->weights, dit->gpu, scale_name, 2,
+                                   scale_shape, detail, sizeof detail);
+        if (!scale) {
+            free_tensor(&weight);
+            fail(error, error_size, "%s: %s", scale_name, detail);
+            return 0;
+        }
+        const h3_gpu_tensor *had = NULL;
+        h3_gpu_tensor *rowmap = NULL;
+        int ok = 0;
+        if (convrot) {
+            had = dit_had(dit, groupsize, detail, sizeof detail);
+            if (!had) goto dequant_failed;
+            if (strstr(name, "attn.qkv_proj.weight")) {
+                /* The checkpoint stores qkv rows grouped q|k|v; the
+                   engine (and the original checkpoint) use per-head
+                   interleaved rows.  Map destination row -> file row. */
+                if (rows % 384) {
+                    fail(error, error_size,
+                         "%s has %llu qkv rows, not a 384 multiple", name,
+                         (unsigned long long)rows);
+                    goto dequant_failed;
+                }
+                uint32_t heads_per_component = (uint32_t)(rows / 384);
+                uint32_t *map = malloc((size_t)rows * sizeof(*map));
+                if (!map) {
+                    fail(error, error_size,
+                         "out of memory building qkv row map");
+                    goto dequant_failed;
+                }
+                for (uint32_t row = 0; row < rows; row++) {
+                    uint32_t head = row / 128;
+                    map[row] = ((head % 3) * heads_per_component +
+                                head / 3) * 128 + row % 128;
+                }
+                rowmap = h3_gpu_tensor_from_u32(dit->gpu, map,
+                                                (size_t)rows);
+                free(map);
+                if (!rowmap) {
+                    fail(error, error_size, "qkv row map: %s",
+                         h3_gpu_error(dit->gpu));
+                    goto dequant_failed;
+                }
+            }
+        }
+        materialized = h3_gpu_tensor_new_bf16(dit->gpu,
+                                              (size_t)rows * columns);
+        if (!materialized) {
+            fail(error, error_size, "out of memory materializing %s", name);
+            goto dequant_failed;
+        }
+        ok = convrot
+            ? h3_gpu_dequant_convrot(dit->gpu, materialized, weight, scale,
+                                     had, rowmap, (uint32_t)rows,
+                                     (uint32_t)columns, groupsize)
+            : h3_gpu_dequant_int8_rows(dit->gpu, materialized, weight,
+                                       scale, (uint32_t)rows,
+                                       (uint32_t)columns);
+        if (!ok) {
+            fail(error, error_size, "%s dequant: %s", name,
+                 h3_gpu_error(dit->gpu));
+            goto dequant_failed;
+        }
+        if (rowmap) free_tensor(&rowmap);
+        free_tensor(&weight);
+        free_tensor(&scale);
+        return materialized;
+      dequant_failed:
+        if (rowmap) free_tensor(&rowmap);
+        if (materialized) free_tensor(&materialized);
+        free_tensor(&weight);
+        free_tensor(&scale);
+        if (!error[0]) fail(error, error_size, "%s dequant failed", name);
+        return 0;
+    }
     uint64_t shape[] = {rows, columns};
     return h3_weight_load_bf16(dit->weights, dit->gpu, name, 2, shape,
                                error, error_size);
@@ -499,6 +757,79 @@ static uint32_t token_reduced_parent(const h3_dit *dit, uint32_t full_row) {
            (local % spatial_width) / 2;
 }
 
+/* Native convrot space: load the checkpoint's rotated int8 payload and its
+ * per-row F32 scale straight into engine tensors — no dequantization step.
+ * Shapes are the same engine dimensions bf2() would request; the loaders
+ * validate them against the file.  Requires comfy_quant convrot semantics
+ * with group 256, matching h3_rotate_quantize_bf16_int8_rows. */
+static int load_native_int8_pair(h3_dit *dit, h3_gpu_tensor **weight_out,
+                                 h3_gpu_tensor **scale_out, const char *name,
+                                 uint64_t rows, uint64_t columns,
+                                 char *error, size_t error_size) {
+    char detail[512];
+    char scale_name[1024];
+    uint32_t groupsize = 0;
+    int convrot = 0;
+    uint64_t weight_shape[] = {rows, columns};
+    uint64_t scale_shape[] = {rows, 1};
+    if (!h3_weight_quant_info(dit->weights, name, &groupsize, &convrot,
+                              detail, sizeof detail) || !convrot ||
+        groupsize != 256) {
+        if (getenv("H3_DEBUG_NATIVE")) {
+            fprintf(stderr, "native-debug: store=%p dir=%s name=%s\n",
+                    (void *)dit->weights, getenv("H3_DEBUG_NATIVE_DIR") ?
+                    getenv("H3_DEBUG_NATIVE_DIR") : "?", name);
+            size_t shards = h3_weight_store_shards(dit->weights);
+            for (size_t i = 0; i < shards; i++)
+                fprintf(stderr, "native-debug: shard %zu\n", i);
+            const h3_st_header *hd = NULL;
+            char sc[1024];
+            snprintf(sc, sizeof sc, "%.*s.comfy_quant",
+                     (int)(strlen(name) - 7), name);
+            fprintf(stderr, "native-debug: sidecar=%s found=%d\n", sc,
+                    h3_weight_find(dit->weights, sc, &hd) != NULL);
+        }
+        fail(error, error_size,
+             "%s is not convrot group-256 int8 (native mode): %s", name,
+             detail);
+        return 0;
+    }
+    if (strlen(name) > 7 && !strcmp(name + strlen(name) - 7, ".weight"))
+        snprintf(scale_name, sizeof scale_name, "%.*s.weight_scale",
+                 (int)(strlen(name) - 7), name);
+    else
+        snprintf(scale_name, sizeof scale_name, "%s.weight_scale", name);
+    *weight_out = h3_weight_load_i8(dit->weights, dit->gpu, name, 2,
+                                    weight_shape, detail, sizeof detail);
+    if (!*weight_out) {
+        fail(error, error_size, "%s: %s", name, detail);
+        return 0;
+    }
+    *scale_out = h3_weight_load_f32(dit->weights, dit->gpu, scale_name, 2,
+                                    scale_shape, detail, sizeof detail);
+    if (!*scale_out) {
+        free_tensor(weight_out);
+        fail(error, error_size, "%s: %s", scale_name, detail);
+        return 0;
+    }
+    return 1;
+}
+
+static int load_native_int8(h3_dit *dit, h3_dit_block *block,
+                            const char *prefix, char *error,
+                            size_t error_size) {
+    char name[160];
+    snprintf(name, sizeof name, "%sattn.out_proj.weight", prefix);
+    if (!load_native_int8_pair(dit, &block->out_int8, &block->out_scales,
+                               name, HIDDEN, INNER, error, error_size))
+        return 0;
+    snprintf(name, sizeof name, "%smlp.fc2.weight", prefix);
+    if (!load_native_int8_pair(dit, &block->fc2_int8, &block->fc2_scales,
+                               name, HIDDEN, FFN, error, error_size))
+        return 0;
+    return 1;
+}
+
 static int load_block(h3_dit *dit, h3_dit_block *block, const char *prefix,
                       char *error, size_t error_size) {
     char name[160];
@@ -510,7 +841,7 @@ static int load_block(h3_dit *dit, h3_dit_block *block, const char *prefix,
 #define LOAD2(field, suffix, rows, columns) do {                               \
     snprintf(name, sizeof(name), "%s%s", prefix, suffix);                    \
     block->field = bf2(dit, name, rows, columns, error, error_size);            \
-    if (!block->field) return 0;                                                \
+    if (!block->field && error[0]) return 0;                                   \
 } while (0)
     LOAD1(norm1, "norm1.weight", HIDDEN);
     LOAD1(norm2, "norm2.weight", HIDDEN);
@@ -760,7 +1091,13 @@ static int quantize_block_attention_out(h3_dit *dit, h3_dit_block *block,
     return 1;
 }
 
+static int dit_gguf_stage(h3_dit *dit, const char *engine_name,
+                          const h3_gpu_tensor *act, h3_gpu_tensor *out,
+                          uint32_t tokens, char *error, size_t error_size,
+                          const char *label);
+
 static int run_refiner_block(h3_dit *dit, const h3_dit_block *weight,
+                             const char *tag,
                              h3_gpu_tensor *hidden, h3_gpu_tensor *norm,
                              h3_gpu_tensor *qkv, h3_gpu_tensor *query,
                              h3_gpu_tensor *key, h3_gpu_tensor *value,
@@ -768,32 +1105,64 @@ static int run_refiner_block(h3_dit *dit, const h3_dit_block *weight,
                              h3_gpu_tensor *fc1, h3_gpu_tensor *activated,
                              char *error, size_t error_size) {
     uint32_t rows = dit->text_rows;
+    char gname[96];
+    const char *npfx = (tag && tag[2] == '1') ? "token_refiner.blocks.1."
+                                              : "token_refiner.blocks.0.";
+    int subtap = dit->dump_active && getenv("H3_REFINE_SUBTAP") != NULL;
+#define SUBTAP(t, nm) do {                                                      \
+    if (subtap) { char dn[64];                                                  \
+        snprintf(dn, sizeof dn, "%s_%s", tag, nm);                              \
+        refine_dump(dit, (t), dn); }                                            \
+} while (0)
 #define OP(call, label) do {                                                    \
     if (!gpu_op(dit, (call), error, error_size, label)) return 0;               \
 } while (0)
     OP(h3_gpu_rms_norm_bf16(dit->gpu, norm, hidden, weight->norm1, rows,
                              HIDDEN, 1e-5f), "refiner attention norm");
-    OP(h3_gpu_linear_bf16(dit->gpu, qkv, norm, weight->qkv, NULL, rows,
+    SUBTAP(norm, "norm1");
+    if (dit->gguf) {
+        snprintf(gname, sizeof gname, "%sattn.qkv_proj.weight", npfx);
+        if (!dit_gguf_stage(dit, gname, norm, qkv, rows, error, error_size,
+                            "refiner GGUF QKV")) return 0;
+    } else OP(h3_gpu_linear_bf16(dit->gpu, qkv, norm, weight->qkv, NULL, rows,
                            HIDDEN, INNER * 3), "refiner QKV");
+    SUBTAP(qkv, "qkv");
     OP(h3_gpu_grouped_qkv_rope_bf16(
                              dit->gpu, query, key, value, qkv, weight->q_norm,
                              weight->k_norm, weight->q_norm, weight->q_norm,
                              rows, HEADS, HEAD_DIM, 0, 1e-5f),
        "refiner QK norm");
+    SUBTAP(query, "q"); SUBTAP(key, "k"); SUBTAP(value, "v");
     OP(h3_gpu_sdpa_bf16(dit->gpu, heads, query, key, value, rows, HEADS,
                          HEAD_DIM, 1.0f / sqrtf((float)HEAD_DIM)),
        "refiner attention");
-    OP(h3_gpu_linear_bf16(dit->gpu, branch, heads, weight->out, NULL, rows,
+    SUBTAP(heads, "sdpa");
+    if (dit->gguf) {
+        snprintf(gname, sizeof gname, "%sattn.out_proj.weight", npfx);
+        if (!dit_gguf_stage(dit, gname, heads, branch, rows, error,
+                            error_size, "refiner GGUF attention output"))
+            return 0;
+    } else OP(h3_gpu_linear_bf16(dit->gpu, branch, heads, weight->out, NULL, rows,
                            INNER, HIDDEN), "refiner attention output");
+    SUBTAP(branch, "outproj");
     OP(h3_gpu_add_bf16(dit->gpu, hidden, hidden, branch, rows * HIDDEN),
        "refiner attention residual");
+    SUBTAP(hidden, "resid");
     OP(h3_gpu_rms_norm_bf16(dit->gpu, norm, hidden, weight->norm2, rows,
                              HIDDEN, 1e-5f), "refiner MLP norm");
-    OP(h3_gpu_linear_bf16(dit->gpu, fc1, norm, weight->fc1, NULL, rows,
+    if (dit->gguf) {
+        snprintf(gname, sizeof gname, "%smlp.fc1.weight", npfx);
+        if (!dit_gguf_stage(dit, gname, norm, fc1, rows, error, error_size,
+                            "refiner GGUF MLP input")) return 0;
+    } else OP(h3_gpu_linear_bf16(dit->gpu, fc1, norm, weight->fc1, NULL, rows,
                            HIDDEN, FFN * 2), "refiner MLP input");
     OP(h3_gpu_swiglu_bf16(dit->gpu, activated, fc1, rows, FFN),
        "refiner SwiGLU");
-    OP(h3_gpu_linear_bf16(dit->gpu, branch, activated, weight->fc2, NULL,
+    if (dit->gguf) {
+        snprintf(gname, sizeof gname, "%smlp.fc2.weight", npfx);
+        if (!dit_gguf_stage(dit, gname, activated, branch, rows, error,
+                            error_size, "refiner GGUF MLP output")) return 0;
+    } else OP(h3_gpu_linear_bf16(dit->gpu, branch, activated, weight->fc2, NULL,
                            rows, FFN, HIDDEN), "refiner MLP output");
     OP(h3_gpu_add_bf16(dit->gpu, hidden, hidden, branch, rows * HIDDEN),
        "refiner MLP residual");
@@ -843,23 +1212,58 @@ static int refine_text(h3_dit *dit, const h3_text_embedding *text,
                  h3_gpu_error(dit->gpu));
         goto cleanup;
     }
+    if (ok && getenv("H3_COND_DEBUG")) {
+        /* Sentinel experiment: pre-fill the condition-GEMM output with
+         * bf16 0.5 (0x3F00). After the submit-forced completion, any
+         * surviving 0x3F00 element proves the dispatch never wrote. */
+        size_t n = (size_t)dit->text_rows * HIDDEN;
+        uint16_t *sentinel = malloc(n * 2u);
+        if (sentinel) {
+            for (size_t i = 0; i < n; i++) sentinel[i] = 0x3F00u;
+            if (h3_gpu_tensor_write_bf16(dit->refined_text, sentinel, n))
+                fprintf(stderr, "CONDDBG sentinel prefill n=%zu ok\n", n);
+            else
+                fprintf(stderr, "CONDDBG sentinel prefill FAILED: %s\n",
+                        h3_gpu_error(dit->gpu));
+            free(sentinel);
+        }
+    }
+    if (dit->dump_active && text->values) {
+        int dump_suppress = h3_dump_quota_suppress(1);
+        dit_dump_raw(dit, text->values,
+                     (size_t)text->tokens * TEXT_DIM * 2u, "e1_text_source",
+                     (uint32_t)text->tokens, TEXT_DIM, "bf16");
+        (void)h3_dump_quota_suppress(dump_suppress);
+    }
     ok = gpu_op(dit, h3_gpu_begin(dit->gpu), error, error_size,
                 "begin token refinement") &&
          gpu_op(dit, h3_gpu_linear_bf16(
              dit->gpu, dit->refined_text, source, condition_w, condition_b,
              dit->text_rows, TEXT_DIM, HIDDEN), error, error_size,
-             "condition projection") &&
-         run_refiner_block(dit, &refiner[0], dit->refined_text, norm, qkv,
+             "condition projection");
+    if (ok) refine_dump(dit, dit->refined_text, "e1_after_cond");
+    if (ok && dit->dump_active) {
+        refine_dump(dit, source, "e3_source_gpu");
+        refine_dump(dit, condition_w, "e3_condition_w_gpu");
+        refine_dump(dit, condition_b, "e3_condition_b_gpu");
+    }
+    if (ok && getenv("H3_COND_DEBUG"))
+        cond_debug(dit, source, condition_w, condition_b, dit->refined_text,
+                   "post_cond");
+    ok = ok && run_refiner_block(dit, &refiner[0], "rb0", dit->refined_text, norm, qkv,
              query, key, value, heads, branch, fc1, activated,
-             error, error_size) &&
-         run_refiner_block(dit, &refiner[1], dit->refined_text, norm, qkv,
+             error, error_size);
+    if (ok) refine_dump(dit, dit->refined_text, "e1_after_refiner0");
+    ok = ok && run_refiner_block(dit, &refiner[1], "rb1", dit->refined_text, norm, qkv,
              query, key, value, heads, branch, fc1, activated,
-             error, error_size) &&
-         gpu_op(dit, h3_gpu_rms_norm_bf16(
+             error, error_size);
+    if (ok) refine_dump(dit, dit->refined_text, "e1_after_refiner1");
+    ok = ok && gpu_op(dit, h3_gpu_rms_norm_bf16(
              dit->gpu, dit->refined_text, dit->refined_text, final_norm,
              dit->text_rows, HIDDEN, 1e-5f), error, error_size,
-             "refiner final norm") &&
-         gpu_op(dit, h3_gpu_submit(dit->gpu), error, error_size,
+             "refiner final norm");
+    if (ok) refine_dump(dit, dit->refined_text, "e1_after_finalnorm");
+    ok = ok && gpu_op(dit, h3_gpu_submit(dit->gpu), error, error_size,
                 "submit token refinement");
 cleanup:
     free_tensor(&source);
@@ -944,6 +1348,22 @@ static int prepare_rope(h3_dit *dit, char *error, size_t error_size) {
                 reduced_sines[index] = sinf(angle);
             }
         }
+    }
+    if (h3_dump_dir() && !dit->dump_done) {
+        int dump_suppress = h3_dump_quota_suppress(1);
+        dit->dump_active = 1;
+        dit_dump_raw(dit, cosines, count * sizeof(*cosines),
+                     "b0_rope_cos_table", (uint32_t)dit->sequence, ROPE_HALF,
+                     "f32");
+        dit_dump_raw(dit, sines, count * sizeof(*sines),
+                     "b0_rope_sin_table", (uint32_t)dit->sequence, ROPE_HALF,
+                     "f32");
+        dit_dump_raw(dit, dit->layout.positions,
+                     (size_t)dit->sequence * sizeof(*dit->layout.positions),
+                     "b0_layout_positions", (uint32_t)dit->sequence, 3,
+                     "f64");
+        (void)h3_dump_quota_suppress(dump_suppress);
+        dit->dump_active = 0;
     }
     h3_gpu_tensor *cos_f32 = h3_gpu_tensor_from_f32(dit->gpu, cosines, count);
     h3_gpu_tensor *sin_f32 = h3_gpu_tensor_from_f32(dit->gpu, sines, count);
@@ -1256,13 +1676,16 @@ static int load_core(h3_dit *dit, h3_dit_progress progress, void *opaque,
         } else {
             if (!load_block(dit, &dit->blocks[index], prefix,
                             error, error_size)) return 0;
-            if (dit->int8_mlp &&
+            if (dit->native_int8 &&
+                !load_native_int8(dit, &dit->blocks[index], prefix,
+                                  error, error_size)) return 0;
+            if (!dit->native_int8 && dit->int8_mlp &&
                 !quantize_block_mlp(dit, &dit->blocks[index],
                                     error, error_size)) return 0;
-            if (dit->int8_qkv &&
+            if (!dit->native_int8 && dit->int8_qkv &&
                 !quantize_block_qkv(dit, &dit->blocks[index],
                                     error, error_size)) return 0;
-            if (dit->int8_attention_out &&
+            if (!dit->native_int8 && dit->int8_attention_out &&
                 !quantize_block_attention_out(
                     dit, &dit->blocks[index], error, error_size)) return 0;
         }
@@ -1475,10 +1898,11 @@ static int allocate_activations(h3_dit *dit, char *error, size_t error_size) {
             return 0;
         }
     }
-    if (!dit->fused_mlp) {
+    if (!dit->fused_mlp || dit->native_int8) {
         dit->fc1 = h3_gpu_tensor_new_bf16(dit->gpu, sequence * FFN * 2);
     }
-    if (!dit->fused_mlp || dit->nax_mlp || dit->int8_mlp) {
+    if (!dit->fused_mlp || dit->nax_mlp || dit->int8_mlp ||
+        dit->native_int8) {
         dit->activated = h3_gpu_tensor_new_bf16(dit->gpu, sequence * FFN);
         if ((!dit->fused_mlp && !dit->fc1) || !dit->activated) {
             fail(error, error_size,
@@ -1487,7 +1911,8 @@ static int allocate_activations(h3_dit *dit, char *error, size_t error_size) {
             return 0;
         }
     }
-    if (dit->int8_mlp || dit->int8_qkv || dit->int8_attention_out) {
+    if (dit->int8_mlp || dit->int8_qkv || dit->int8_attention_out ||
+        dit->native_int8) {
         size_t padded_sequence = (sequence + 127) & ~(size_t)127;
         dit->int8_activation = h3_gpu_tensor_new_i8(
             dit->gpu, padded_sequence * FFN);
@@ -1629,11 +2054,50 @@ static h3_dit *load_dit(const char *weight_directory,
     if (!dit->weights) goto failed;
     dit->gpu = h3_gpu_create(shader_source_path, error, error_size);
     if (!dit->gpu) goto failed;
+    /* R5b opt-in GGUF binding: scan + dispatch the GGUF and bind its
+       IQ1_S weights resident on the Metal side.  Unset H3_GGUF_MODEL
+       keeps the default path byte-for-byte identical; set means the GGUF
+       must map cleanly or load fails hard.  Forward routing onto these
+       bindings is R5c work (see docs/evidence/r5b_gguf_engine_wiring). */
+    {
+        const char *gguf_model = getenv("H3_GGUF_MODEL");
+        if (gguf_model != NULL && gguf_model[0] != '\0') {
+            char gguf_shaders[1024];
+            const char *gguf_sh_env = getenv("H3_GGUF_IQ1S_SHADERS");
+            if (gguf_sh_env != NULL && gguf_sh_env[0] != '\0') {
+                snprintf(gguf_shaders, sizeof(gguf_shaders), "%s", gguf_sh_env);
+            } else {
+                const char *sl = strrchr(shader_source_path, '/');
+                if (sl != NULL)
+                    snprintf(gguf_shaders, sizeof(gguf_shaders), "%.*s/h3_shaders_iq1s.metal",
+                             (int)(sl - shader_source_path), shader_source_path);
+                else
+                    snprintf(gguf_shaders, sizeof(gguf_shaders), "h3_shaders_iq1s.metal");
+            }
+            dit->gguf = h3_dit_gguf_scan(gguf_model, error, error_size);
+            if (dit->gguf == NULL) goto failed;
+            dit->gguf_metal = h3_gguf_metal_ctx_create(gguf_shaders, error, error_size);
+            if (dit->gguf_metal == NULL) goto failed;
+            if (!h3_dit_gguf_bind_iq1s_metal(dit->gguf, dit->gguf_metal,
+                                             error, error_size)) goto failed;
+            h3_weights_set_gguf_fallback(dit->gguf);
+            fprintf(stderr,
+                    "\n[H3_GGUF_MODEL] %s: %zu tensors mapped, %zu IQ1_S weights resident (%.2f GiB packed), %zu adaln-table basis rows; DiT forward routed through GGUF Metal matmul (R01)\n",
+                    gguf_model,
+                    h3_dit_gguf_entry_count(dit->gguf),
+                    h3_dit_gguf_disposition_count(dit->gguf, H3_GGUF_DISP_IQ1S_METAL),
+                    (double)h3_dit_gguf_disposition_bytes(dit->gguf, H3_GGUF_DISP_IQ1S_METAL)
+                        / (1024.0 * 1024.0 * 1024.0),
+                    h3_dit_gguf_disposition_count(dit->gguf, H3_GGUF_DISP_ADALN_TABLE));
+        }
+    }
     dit->nax_mlp = dit->fused_mlp && h3_gpu_has_nax_mlp(dit->gpu);
-    dit->int8_mlp = !dit->ssd_streaming && dit->fused_mlp &&
+    dit->native_int8 = !dit->ssd_streaming && getenv("H3_NATIVE_INT8") != NULL;
+    dit->int8_mlp = !dit->ssd_streaming && !dit->native_int8 && dit->fused_mlp &&
                     !use_slower_bf16_mlp &&
                     h3_gpu_has_int8_mlp(dit->gpu);
-    dit->int8_qkv = !dit->ssd_streaming && !use_slower_bf16_qkv &&
+    dit->int8_qkv = !dit->ssd_streaming && !dit->native_int8 &&
+                    !use_slower_bf16_qkv &&
                     dit->sequence >= 128 &&
                     h3_gpu_has_int8_mlp(dit->gpu);
     dit->int8_attention_out = !dit->ssd_streaming &&
@@ -1658,11 +2122,61 @@ static h3_dit *load_dit(const char *weight_directory,
          getenv("H3_BENCH_INT8_QKV_AB"));
     dit->use_slower_grouped_quantizer = use_slower_grouped_quantizer;
     dit->use_int8_row_fc2 = dit->int8_mlp && use_int8_row_fc2;
+    if (dit->gguf) {
+        /* R01 GGUF forward: IQ1_S matmul weights stay packed in resident
+           Metal buffers and every linear site (qkv/out/fc1/fc2, refiners
+           included) routes through the GGUF matmul stages in run_block /
+           run_refiner_block.  The safetensors-only int8/convrot paths have
+           no GGUF payloads, so they are forced off here. */
+        dit->fused_mlp = 0;
+        dit->native_int8 = 0;
+        dit->int8_mlp = 0;
+        dit->int8_qkv = 0;
+        dit->int8_attention_out = 0;
+        dit->use_int8_row_fc2 = 0;
+        dit->nax_mlp = 0;
+    }
     dit->keep_bf16_mlp = dit->int8_mlp &&
         (getenv("H3_INT8_KEEP_BF16_MLP") ||
          getenv("H3_BENCH_INT8_MLP_AB") ||
          getenv("H3_INT8_MLP_STAGE"));
+    {
+        const char *sol = getenv("H3_SOL_ATTN");
+        dit->sol_attn_tau = sol ? (float)atof(sol) : 0.0f;
+        if (sol && dit->sol_attn_tau == 0.0f) dit->sol_attn_tau = 1.3f;
+        if (dit->sol_attn_tau != 0.0f && !dit->ssd_streaming &&
+            dit->sequence >= 512u) {
+            uint32_t nqb = (dit->sequence + 127u) / 128u;
+            dit->sol_scratch_nqb = nqb;
+            dit->sol_pooled = h3_gpu_tensor_new_bf16(
+                dit->gpu, (size_t)3u * HEADS * nqb * HEAD_DIM);
+            dit->sol_scores = h3_gpu_tensor_new_f32(
+                dit->gpu, (size_t)HEADS * nqb * nqb);
+            dit->sol_thresholds = h3_gpu_tensor_new_f32(
+                dit->gpu, (size_t)HEADS * nqb);
+            dit->sol_sel_offsets = h3_gpu_tensor_new_i8(
+                dit->gpu, 4u * (size_t)HEADS * (nqb + 1u));
+            dit->sol_sel_indices = h3_gpu_tensor_new_i8(
+                dit->gpu, 4u * (size_t)HEADS * nqb * nqb);
+            if (!dit->sol_pooled || !dit->sol_scores ||
+                !dit->sol_thresholds || !dit->sol_sel_offsets ||
+                !dit->sol_sel_indices) {
+                fail(error, error_size,
+                     "cannot allocate Sol-Attn scratch: %s",
+                     h3_gpu_error(dit->gpu));
+                return 0;
+            }
+        } else {
+            dit->sol_attn_tau = 0.0f;
+        }
+    }
     h3_gpu_profile_set_label(dit->gpu, "H3 DiT");
+    if (h3_dump_dir() && !dit->dump_done) {
+        dit->dump_active = 1;
+        dit->dump_all = getenv("H3_DUMP_ALL") != NULL && strcmp(getenv("H3_DUMP_ALL"), "0") != 0;
+        dit->dump_step = -1;
+        dit->dump_block = 0;
+    }
     report(progress, progress_opaque, "refine text", 0, 1);
     if (!refine_text(dit, text, error, error_size)) goto failed;
     report(progress, progress_opaque, "refine text", 1, 1);
@@ -1873,6 +2387,517 @@ static int leave_token_reduction_adaln(h3_dit *dit, unsigned block,
     return 1;
 }
 
+/* Env-gated intermediate dumps for forward-level numerics bisection.
+ * Everything below is dead unless H3_DUMP_DIR is set: the tap helper checks
+ * dit->dump_active first and returns with no GPU work when unset. Dumps only
+ * fire on step 0, block 0, and only once (dit->dump_done latch). */
+static const char *h3_dump_dir(void) {
+    static const char *cached;
+    static int probed;
+    if (!probed) {
+        probed = 1;
+        const char *value = getenv("H3_DUMP_DIR");
+        if (value && *value) cached = value;
+    }
+    return cached;
+}
+
+/* Selective dump plumbing (P3-F): with H3_DUMP_TAPS set, taps outside the
+ * comma-separated glob list emit only a manifest statistics row (dtype, shape,
+ * min/max, NaN/Inf, RMS, FNV-1a hash of raw bytes); full tensors land only for
+ * matching taps, gated by H3_DUMP_STEPS / H3_DUMP_BLOCKS. Infrastructure taps
+ * (layout/rope/latents/refine chain) always dump full so a stats-only run
+ * stays comparable against Golden. Byte quota (H3_DUMP_QUOTA_GB, default 30)
+ * and a free-space floor (H3_DUMP_MIN_FREE_GB, default 50) prevent the
+ * 2026-11-26 disk-full cascade: over quota or under floor, full writes degrade
+ * to stats rows with a one-time stderr warning. Golden baselines are never
+ * touched. */
+static long long h3_dump_env_bytes(const char *name, long long fallback) {
+    const char *value = getenv(name);
+    if (!value || !*value) return fallback;
+    char *end = NULL;
+    double parsed = strtod(value, &end);
+    if (end == value || parsed <= 0.0) return fallback;
+    return (long long)(parsed * 1024.0 * 1024.0 * 1024.0);
+}
+
+static int h3_glob_match(const char *pattern, const char *name) {
+    while (*pattern) {
+        if (*pattern == '*') {
+            pattern++;
+            if (!*pattern) return 1;
+            while (*name) {
+                if (h3_glob_match(pattern, name)) return 1;
+                name++;
+            }
+            return 0;
+        }
+        if (*pattern != *name) return 0;
+        pattern++;
+        name++;
+    }
+    return !*name;
+}
+
+static int h3_list_match(const char *patterns, const char *name) {
+    const char *cursor = patterns;
+    while (cursor && *cursor) {
+        const char *comma = strchr(cursor, ',');
+        size_t length = comma ? (size_t)(comma - cursor) : strlen(cursor);
+        char item[256];
+        if (length && length < sizeof(item)) {
+            memcpy(item, cursor, length);
+            item[length] = '\0';
+            if (h3_glob_match(item, name)) return 1;
+        }
+        cursor = comma ? comma + 1 : cursor + strlen(cursor);
+    }
+    return 0;
+}
+
+static unsigned long long h3_fnv1a(const unsigned char *bytes, size_t length) {
+    unsigned long long hash = 1469598103934665603ULL;
+    for (size_t i = 0; i < length; i++) {
+        hash ^= bytes[i];
+        hash *= 1099511628211ULL;
+    }
+    return hash;
+}
+
+struct h3_dump_stats {
+    unsigned long long hash;
+    double minimum, maximum, rms;
+    size_t nan_inf, elements;
+};
+
+static double h3_dump_element(const unsigned char *bytes, size_t index,
+                              const char *dtype) {
+    if (strcmp(dtype, "f32") == 0) {
+        float value;
+        memcpy(&value, bytes + index * 4u, sizeof(value));
+        return (double)value;
+    }
+    if (strcmp(dtype, "bf16") == 0) {
+        unsigned short bits;
+        unsigned int wide;
+        float value;
+        memcpy(&bits, bytes + index * 2u, sizeof(bits));
+        wide = (unsigned int)bits << 16;
+        memcpy(&value, &wide, sizeof(value));
+        return (double)value;
+    }
+    if (strcmp(dtype, "i8") == 0)
+        return (double)(signed char)bytes[index];
+    if (strcmp(dtype, "u32") == 0) {
+        unsigned int value;
+        memcpy(&value, bytes + index * 4u, sizeof(value));
+        return (double)value;
+    }
+    if (strcmp(dtype, "f64") == 0) {
+        double value;
+        memcpy(&value, bytes + index * 8u, sizeof(value));
+        return value;
+    }
+    return 0.0;
+}
+
+static int h3_dump_element_count(const char *dtype) {
+    if (strcmp(dtype, "f32") == 0 || strcmp(dtype, "u32") == 0) return 4;
+    if (strcmp(dtype, "bf16") == 0) return 2;
+    if (strcmp(dtype, "i8") == 0) return 1;
+    if (strcmp(dtype, "f64") == 0) return 8;
+    return 0;
+}
+
+static int h3_dump_stats_of(const unsigned char *bytes, size_t bytes_length,
+                            const char *dtype, struct h3_dump_stats *stats) {
+    int element_size = h3_dump_element_count(dtype);
+    stats->hash = h3_fnv1a(bytes, bytes_length);
+    stats->minimum = stats->maximum = stats->rms = 0.0;
+    stats->nan_inf = stats->elements = 0;
+    if (!element_size) return 0;
+    size_t count = bytes_length / (size_t)element_size;
+    double sum_square = 0.0;
+    int seen = 0;
+    for (size_t i = 0; i < count; i++) {
+        double value = h3_dump_element(bytes, i, dtype);
+        if (!isfinite(value)) { stats->nan_inf++; continue; }
+        if (!seen) { stats->minimum = stats->maximum = value; seen = 1; }
+        if (value < stats->minimum) stats->minimum = value;
+        if (value > stats->maximum) stats->maximum = value;
+        sum_square += value * value;
+    }
+    stats->elements = count - stats->nan_inf;
+    if (stats->elements)
+        stats->rms = sqrt(sum_square / (double)stats->elements);
+    return 1;
+}
+
+struct h3_dump_state {
+    long long quota_bytes, floor_bytes, written_bytes;
+    long long steps[8], step_ranges[8];
+    unsigned step_items;
+    int selective, steps_forced, quota_warned, floor_warned, quota_suppress;
+    const char *taps;
+};
+
+static struct h3_dump_state *h3_dump_state_p(void) {
+    static struct h3_dump_state cached;
+    static int probed;
+    if (!probed) {
+        struct h3_dump_state fresh;
+        probed = 1;
+        memset(&fresh, 0, sizeof(fresh));
+        const char *taps = getenv("H3_DUMP_TAPS");
+        fresh.selective = taps && *taps;
+        fresh.taps = fresh.selective ? taps : NULL;
+        fresh.quota_bytes = h3_dump_env_bytes("H3_DUMP_QUOTA_GB", 30);
+        fresh.floor_bytes = h3_dump_env_bytes("H3_DUMP_MIN_FREE_GB", 50);
+        const char *steps = getenv("H3_DUMP_STEPS");
+        if (steps && *steps) {
+            fresh.steps_forced = 1;
+            const char *cursor = steps;
+            while (cursor && *cursor && fresh.step_items < 8) {
+                char *end = NULL;
+                fresh.steps[fresh.step_items] = strtoll(cursor, &end, 10);
+                if (end == cursor) break;
+                fresh.step_ranges[fresh.step_items] =
+                    fresh.steps[fresh.step_items];
+                cursor = end;
+                if (*cursor == '-') {
+                    fresh.step_ranges[fresh.step_items] =
+                        strtoll(cursor + 1, &end, 10);
+                    cursor = end;
+                }
+                fresh.step_items++;
+                while (*cursor && *cursor != ',') cursor++;
+                cursor++;
+            }
+        }
+        cached = fresh;
+    }
+    return &cached;
+}
+
+static int h3_dump_selective_mode(void) { return h3_dump_state_p()->selective; }
+
+static int h3_dump_quota_suppress(int suppress) {
+    struct h3_dump_state *state = h3_dump_state_p();
+    int previous = state->quota_suppress;
+    state->quota_suppress = suppress;
+    return previous;
+}
+
+static long long h3_dump_free_bytes(const char *dir) {
+    struct statvfs probe;
+    if (statvfs(dir, &probe) != 0) return (long long)1 << 60;
+    return (long long)probe.f_bavail * (long long)probe.f_frsize;
+}
+
+static int h3_dump_blocks_allowed(const h3_dit *dit);
+static int h3_dump_steps_allowed(const h3_dit *dit);
+
+/* Policy for one tap name: 1 = write the complete tensor (quota permitting),
+ * 0 = stats row only. Legacy mode (no H3_DUMP_TAPS) keeps writing everything. */
+static int h3_dump_tap_allowed(const h3_dit *dit, const char *name) {
+    struct h3_dump_state *state = h3_dump_state_p();
+    if (!state->selective) return 1;
+    if (strncmp(name, "e", 1) == 0 || strncmp(name, "step0_", 6) == 0)
+        return 1;
+    /* Refiner subtaps (rb0 / rb1 prefixed) emit during prep (dump_step < 0)
+     * and are gated solely by H3_REFINE_SUBTAP - allow them explicitly. */
+    if (strncmp(name, "rb", 2) == 0) return 1;
+    if (strncmp(name, "b0_", 3) == 0 && dit->dump_step < 0) return 1;
+    if (strncmp(name, "b0_", 3) != 0 && !h3_dump_steps_allowed(dit))
+        return 0;
+    if (!h3_dump_blocks_allowed(dit)) return 0;
+    return state->taps && h3_list_match(state->taps, name);
+}
+
+static int h3_dump_blocks_allowed(const h3_dit *dit) {
+    const char *blocks = getenv("H3_DUMP_BLOCKS");
+    if (!blocks || !*blocks) return 1;
+    const char *cursor = blocks;
+    while (cursor && *cursor) {
+        char *end = NULL;
+        long long first = strtoll(cursor, &end, 10);
+        if (end == cursor) break;
+        long long last = first;
+        cursor = end;
+        if (*cursor == '-') {
+            last = strtoll(cursor + 1, &end, 10);
+            cursor = end;
+        }
+        if ((long long)dit->dump_block >= first &&
+            (long long)dit->dump_block <= last)
+            return 1;
+        while (*cursor && *cursor != ',') cursor++;
+        cursor++;
+    }
+    return 0;
+}
+
+static int h3_dump_steps_allowed(const h3_dit *dit) {
+    struct h3_dump_state *state = h3_dump_state_p();
+    if (dit->dump_step < 0) return 0;
+    if (!state->steps_forced) return dit->dump_step == 0;
+    for (unsigned i = 0; i < state->step_items; i++)
+        if (dit->dump_step >= state->steps[i] &&
+            dit->dump_step <= state->step_ranges[i])
+            return 1;
+    return 0;
+}
+
+/* Pause gate: in selective mode the drain window opens for any step/block
+ * covered by the filters; each tap then decides full-vs-stats inside
+ * dit_dump_raw. */
+static int h3_dump_gate_open(const h3_dit *dit) {
+    return h3_dump_selective_mode() && h3_dump_steps_allowed(dit) &&
+           h3_dump_blocks_allowed(dit);
+}
+
+static void dit_dump_raw(h3_dit *dit, const void *values, size_t bytes,
+                         const char *tag, uint32_t rows, uint32_t cols,
+                         const char *dtype) {    if (!dit->dump_active || !values || !bytes) return;
+    const char *name = tag;
+    char prefixed[256];
+    if (dit->dump_step >= 0 && strncmp(tag, "b0_", 3) == 0) {
+        snprintf(prefixed, sizeof(prefixed), "b%u_s%d_%s", dit->dump_block,
+                 dit->dump_step, tag + 3);
+        name = prefixed;
+    }
+    struct h3_dump_state *state = h3_dump_state_p();
+    int infrastructure = !strncmp(name, "e", 1) ||
+        strncmp(name, "step0_", 6) == 0 ||
+        strncmp(name, "rb", 2) == 0 ||
+        (strncmp(name, "b0_", 3) == 0 && dit->dump_step < 0);
+    int matches = infrastructure || h3_dump_tap_allowed(dit, name);
+    int quota_ok = 1;
+    if (state->selective && !infrastructure && !state->quota_suppress) {
+        if (state->written_bytes + (long long)bytes > state->quota_bytes) {
+            if (!state->quota_warned) {
+                fprintf(stderr,
+                        "h3 dump: quota %lld GiB reached at tap %s; "
+                        "later full tensors fall back to stats rows\n",
+                        (long long)(state->quota_bytes >> 30), name);
+                state->quota_warned = 1;
+            }
+            quota_ok = 0;
+        } else if (h3_dump_free_bytes(h3_dump_dir()) < state->floor_bytes) {
+            if (!state->floor_warned) {
+                fprintf(stderr,
+                        "h3 dump: free space under %lld GiB floor at tap %s; "
+                        "later full tensors fall back to stats rows\n",
+                        (long long)(state->floor_bytes >> 30), name);
+                state->floor_warned = 1;
+            }
+            quota_ok = 0;
+        }
+    } else if (!state->selective &&
+               h3_dump_free_bytes(h3_dump_dir()) < state->floor_bytes) {
+        static int legacy_warned;
+        if (!legacy_warned) {
+            legacy_warned = 1;
+            fprintf(stderr, "h3 dump: free space under floor; legacy full "
+                            "dump continuing\n");
+        }
+    }
+    if (matches && quota_ok) {
+        char path[1200];
+        snprintf(path, sizeof(path), "%s/%s_%ux%u_%s.raw", h3_dump_dir(), name,
+                 rows, cols, dtype);
+        FILE *file = fopen(path, "wb");
+        if (!file) {
+            fprintf(stderr, "h3 dump: cannot write %s\n", path);
+        } else {
+            fwrite(values, 1, bytes, file);
+            if (fclose(file) != 0)
+                fprintf(stderr, "h3 dump: write error on %s\n", path);
+            if (state->selective && !infrastructure && !state->quota_suppress)
+                state->written_bytes += (long long)bytes;
+        }
+    }
+    char manifest[1024];
+    snprintf(manifest, sizeof(manifest), "%s/manifest.tsv", h3_dump_dir());
+    FILE *list = fopen(manifest, "a");
+    if (list) {
+        if (!state->selective) {
+            fprintf(list, "%s\t%u\t%u\t%s\t%zu\n", name, rows, cols, dtype,
+                    bytes);
+        } else {
+            struct h3_dump_stats stats;
+            if (h3_dump_stats_of((const unsigned char *)values, bytes, dtype,
+                                 &stats))
+                fprintf(list,
+                        "%s\t%u\t%u\t%s\t%zu\t%llu\t%.9g\t%.9g\t%zu\t%.9g\n",
+                        name, rows, cols, dtype, bytes, stats.hash,
+                        stats.minimum, stats.maximum, stats.nan_inf, stats.rms);
+            else
+                fprintf(list, "%s\t%u\t%u\t%s\t%zu\tstats-unavailable\n",
+                        name, rows, cols, dtype, bytes);
+        }
+        fclose(list);
+    }
+}
+
+/* GPU tensors are shared-storage, so byte contents read exactly what the
+ * GPU last wrote, provided the command chain is drained. Pause submits and
+ * waits; resume reopens the chain the caller had begun. */
+static int dit_dump_pause(h3_dit *dit) {
+    if (!h3_gpu_submit(dit->gpu)) return 0;
+    return 1;
+}
+
+static int dit_dump_resume(h3_dit *dit) {
+    if (!h3_gpu_begin(dit->gpu)) return 0;
+    return 1;
+}
+
+static void dit_dump_gpu(h3_dit *dit, const h3_gpu_tensor *tensor,
+                         const char *tag, uint32_t rows, uint32_t cols) {
+    if (!dit->dump_active || !tensor) return;
+    static const char *names[] = {"f32", "bf16", "i8", "u32"};
+    h3_gpu_dtype dtype = h3_gpu_tensor_dtype((h3_gpu_tensor *)tensor);
+    if (dtype > H3_GPU_U32) return;
+    size_t length = 0;
+    const unsigned char *bytes =
+        h3_gpu_tensor_bytes((h3_gpu_tensor *)tensor, &length);
+    if (!bytes || !length) return;
+    size_t elem_bytes = dtype == H3_GPU_I8 ? 1u : (dtype == H3_GPU_BF16 ? 2u : 4u);
+    if (rows && cols && rows * cols * elem_bytes != length)
+        fprintf(stderr, "h3 dump: shape mismatch for %s (%zu bytes)\n",
+                tag, length);
+    int suppress = h3_dump_quota_suppress(1);
+    dit_dump_raw(dit, bytes, length, tag, rows, cols, names[dtype]);
+    (void)h3_dump_quota_suppress(suppress);
+}
+
+static void refine_dump(h3_dit *dit, const h3_gpu_tensor *tensor,
+                        const char *tag) {
+    if (!dit->dump_active || !tensor) return;
+    if (!h3_gpu_submit(dit->gpu)) return;
+    dit_dump_gpu(dit, tensor, tag, (uint32_t)dit->text_rows, HIDDEN);
+    (void)h3_gpu_begin(dit->gpu);
+}
+
+/* H3_COND_DEBUG=1: synchronous NaN audit of the condition-projection GEMM
+ * operands using the engine's own tensor handles (not a raw upload). */
+static void cond_debug(h3_dit *dit, const h3_gpu_tensor *input,
+                       const h3_gpu_tensor *weight,
+                       const h3_gpu_tensor *bias,
+                       const h3_gpu_tensor *output, const char *phase) {
+    static const char *tags[4] = {"source", "cond_w", "cond_b", "out"};
+    const h3_gpu_tensor *tensors[4] = {input, weight, bias, output};
+    (void)h3_gpu_submit(dit->gpu);
+    for (int i = 0; i < 4; i++) {
+        const h3_gpu_tensor *t = tensors[i];
+        size_t n = t ? h3_gpu_tensor_elements(t) : 0;
+        if (!n) {
+            fprintf(stderr, "CONDDBG phase=%s %s missing\n", phase, tags[i]);
+            continue;
+        }
+        uint16_t *buf = malloc(n * 2u);
+        if (!buf || !h3_gpu_tensor_read_bf16(t, buf, n)) {
+            fprintf(stderr, "CONDDBG phase=%s %s read_fail n=%zu err=%s\n",
+                    phase, tags[i], n, h3_gpu_error(dit->gpu));
+            free(buf);
+            continue;
+        }
+        size_t nan = 0, inf = 0, sentinel = 0; double maxabs = 0;
+        for (size_t j = 0; j < n; j++) {
+            uint32_t u = (uint32_t)buf[j] << 16; float f;
+            memcpy(&f, &u, 4);
+            if (isnan(f)) nan++;
+            else if (isinf(f)) inf++;
+            else { double a = fabs((double)f); if (a > maxabs) maxabs = a; }
+            if (buf[j] == 0x3F00u) sentinel++;
+        }
+        fprintf(stderr, "CONDDBG phase=%s %s n=%zu nan=%zu inf=%zu sentinel=%zu maxabs=%.4g\n",
+                phase, tags[i], n, nan, inf, sentinel, maxabs);
+        fflush(stderr);
+        free(buf);
+    }
+    (void)h3_gpu_begin(dit->gpu);
+}
+
+/* R01 GGUF forward stage: drive one IQ1_S matmul site through the
+   resident GGUF Metal kernel.  The engine command chain is drained so the
+   bf16 activation can be read back, widened to f32, multiplied on the
+   packed weight (act @ W-transpose -> f32), rounded RNE back to bf16 and
+   written into the output slot, then the chain is reopened.  Correctness
+   first: this host round-trip costs more than the fused kernels, and the
+   ggml-metal simdgroup port is tracked as a separate milestone. */
+static int dit_gguf_stage(h3_dit *dit, const char *engine_name,
+                          const h3_gpu_tensor *act, h3_gpu_tensor *out,
+                          uint32_t tokens, char *error, size_t error_size,
+                          const char *label) {
+    const h3_dit_gguf_entry *entry = h3_dit_gguf_find(dit->gguf, engine_name);
+    if (!entry || entry->disp != H3_GGUF_DISP_IQ1S_METAL) {
+        fail(error, error_size, "GGUF stage %s: registry entry missing",
+             engine_name);
+        return 0;
+    }
+    const h3_gguf_metal_weight *weight =
+        h3_dit_gguf_metal_weight(dit->gguf, engine_name);
+    if (!weight) {
+        fail(error, error_size, "GGUF stage %s: metal weight not bound",
+             engine_name);
+        return 0;
+    }
+    const size_t in_count = (size_t)tokens * (size_t)entry->cols;
+    const size_t out_count = (size_t)tokens * (size_t)entry->rows;
+    uint16_t *act_bf16 = malloc(in_count * sizeof *act_bf16);
+    float *act_f32 = malloc(in_count * sizeof *act_f32);
+    float *out_f32 = malloc(out_count * sizeof *out_f32);
+    uint16_t *out_bf16 = malloc(out_count * sizeof *out_bf16);
+    if (!act_bf16 || !act_f32 || !out_f32 || !out_bf16) {
+        fail(error, error_size, "GGUF stage %s: out of memory", label);
+        free(act_bf16); free(act_f32); free(out_f32); free(out_bf16);
+        return 0;
+    }
+    int ok = 0;
+    if (!h3_gpu_submit(dit->gpu)) {
+        fail(error, error_size, "%s: chain drain failed: %s", label,
+             h3_gpu_error(dit->gpu));
+        goto done;
+    }
+    if (!h3_gpu_tensor_read_bf16(act, act_bf16, in_count)) {
+        fail(error, error_size, "%s: activation readback failed: %s", label,
+             h3_gpu_error(dit->gpu));
+        goto done;
+    }
+    for (size_t index = 0; index < in_count; index++) {
+        uint32_t bits = (uint32_t)act_bf16[index] << 16;
+        memcpy(&act_f32[index], &bits, sizeof bits);
+    }
+    if (!h3_dit_mm_gguf(dit->gguf_metal, weight, act_f32, (int)tokens,
+                        out_f32, error, error_size)) {
+        if (error && error_size && !error[0])
+            fail(error, error_size, "%s: GGUF matmul failed", label);
+        goto done;
+    }
+    if (!h3_gpu_begin(dit->gpu)) {
+        fail(error, error_size, "%s: chain reopen failed: %s", label,
+             h3_gpu_error(dit->gpu));
+        goto done;
+    }
+    for (size_t index = 0; index < out_count; index++) {
+        uint32_t bits;
+        memcpy(&bits, &out_f32[index], sizeof bits);
+        bits += 0x7fffu + ((bits >> 16) & 1u);  /* RNE, kernel parity */
+        out_bf16[index] = (uint16_t)(bits >> 16);
+    }
+    if (!h3_gpu_tensor_write_bf16(out, out_bf16, out_count)) {
+        fail(error, error_size, "%s: output write failed: %s", label,
+             h3_gpu_error(dit->gpu));
+        goto done;
+    }
+    ok = 1;
+done:
+    free(act_bf16); free(act_f32); free(out_f32); free(out_bf16);
+    return ok;
+}
+
 static int run_block(h3_dit *dit, unsigned index, int step,
                      h3_dit_block *weight,
                      int attention_adaln_ready,
@@ -1894,11 +2919,62 @@ static int run_block(h3_dit *dit, unsigned index, int step,
 #define OP(call, label) do {                                                    \
     if (!gpu_op(dit, (call), error, error_size, label)) return 0;               \
 } while (0)
+    dit->dump_block = index;
+    dit->dump_step = step;
+    if (dit->dump_active &&
+        (dit->dump_all || (index == 0 && step == 0) || h3_dump_gate_open(dit))) {
+        if (dit_dump_pause(dit)) {
+            dit_dump_gpu(dit, dit->hidden, "b0_hidden_in", rows, HIDDEN);
+            dit_dump_gpu(dit, row_map, "b0_row_map", rows, 1);
+            if (dit->dump_all || step == 0) {
+                dit_dump_gpu(dit, modulation, "b0_adaln_mod_table", 0,
+                             SLOTS * HIDDEN);
+            }
+            if (!dit->dump_all || step == 0) {
+                dit_dump_gpu(dit, rope_cos, "b0_rope_cos_bf16", rows, ROPE_HALF);
+                dit_dump_gpu(dit, rope_sin, "b0_rope_sin_bf16", rows, ROPE_HALF);
+                dit_dump_gpu(dit, weight->norm1, "b0_norm1_w", 1, HIDDEN);
+                dit_dump_gpu(dit, weight->q_norm, "b0_q_norm_w", 1, HEAD_DIM);
+                dit_dump_gpu(dit, weight->k_norm, "b0_k_norm_w", 1, HEAD_DIM);
+                dit_dump_gpu(dit, weight->norm2, "b0_norm2_w", 1, HIDDEN);
+            }
+            if (index == 0 && (!dit->dump_all || step == 0)) {
+                dit_dump_gpu(dit, weight->qkv, "b0_qkv_w", 0, HIDDEN);
+                dit_dump_gpu(dit, weight->out, "b0_out_w", 0, INNER);
+                dit_dump_gpu(dit, weight->fc1, "b0_fc1_w", 0, HIDDEN);
+                dit_dump_gpu(dit, weight->fc2, "b0_fc2_w", 0, FFN);
+            }
+            if (!dit_dump_resume(dit))
+                fprintf(stderr, "h3 dump: resume failed at b0 input\n");
+        } else
+            fprintf(stderr, "h3 dump: pause failed at b0 input\n");
+    }
     if (!attention_adaln_ready)
         OP(h3_gpu_adaln_bf16(dit->gpu, dit->mod_attention, dit->hidden,
             weight->norm1, modulation, row_map, rows, HIDDEN, SLOTS,
             0, 1, 1e-5f), "DiT attention AdaLN");
-    if (dit->int8_qkv && !getenv("H3_DISABLE_INT8_QKV")) {
+    if (dit->dump_active &&
+        (dit->dump_all || (index == 0 && step == 0) || h3_dump_gate_open(dit))) {
+        if (dit_dump_pause(dit)) {
+            dit_dump_gpu(dit, dit->mod_attention, "b0_attn_adaln_out",
+                         rows, HIDDEN);
+            if (!dit_dump_resume(dit))
+                fprintf(stderr, "h3 dump: resume failed at attn adaln\n");
+        }
+    }
+    if (dit->gguf) {
+        char gname[160];
+        snprintf(gname, sizeof gname,
+                 "blocks.%u.attn.qkv_proj.weight", index);
+        if (!dit_gguf_stage(dit, gname, dit->mod_attention, dit->qkv,
+                            rows, error, error_size, "DiT GGUF QKV"))
+            return 0;
+        OP(h3_gpu_grouped_qkv_rope_bf16(
+            dit->gpu, dit->query, dit->key, dit->value, dit->qkv,
+            weight->q_norm, weight->k_norm, rope_cos, rope_sin,
+            rows, HEADS, HEAD_DIM, ROPE_HALF, 1e-5f),
+           "DiT GGUF QKV norm/RoPE");
+    } else if (dit->int8_qkv && !getenv("H3_DISABLE_INT8_QKV")) {
         OP(h3_gpu_grouped_qkv_linear_rope_int8(
             dit->gpu, dit->query, dit->key, dit->value,
             dit->int8_activation, dit->int8_activation_scales,
@@ -1917,6 +2993,18 @@ static int run_block(h3_dit *dit, unsigned index, int step,
             rope_cos, rope_sin, rows, HIDDEN, HEADS, HEAD_DIM, ROPE_HALF,
             1e-5f), "DiT QKV projection/norm/RoPE");
     }
+    if (dit->dump_active &&
+        (dit->dump_all || (index == 0 && step == 0) || h3_dump_gate_open(dit))) {
+        if (dit_dump_pause(dit)) {
+            dit_dump_gpu(dit, dit->qkv, "b0_qkv_pre_norm", rows, 3u * INNER);
+            dit_dump_gpu(dit, dit->query, "b0_q_post_qknorm_rope",
+                         rows, INNER);
+            dit_dump_gpu(dit, dit->key, "b0_k_post_qknorm_rope", rows, INNER);
+            dit_dump_gpu(dit, dit->value, "b0_v_after_qkv", rows, INNER);
+            if (!dit_dump_resume(dit))
+                fprintf(stderr, "h3 dump: resume failed at qkv taps\n");
+        }
+    }
     int int8_attention_output = dit->int8_attention_out &&
         !getenv("H3_DISABLE_INT8_ATTENTION_OUT");
     int head_major_attention_output = int8_attention_output &&
@@ -1928,11 +3016,71 @@ static int run_block(h3_dit *dit, unsigned index, int step,
             dit->gpu, dit->attention_heads, dit->query, dit->key, dit->value,
             rows, HEADS, HEAD_DIM, 1.0f / sqrtf((float)HEAD_DIM)),
            "DiT head-major full attention");
-    else
+    else if (dit->sol_attn_tau != 0.0f && dit->sol_scratch_nqb &&
+             !dit->token_reduction_active && rows == dit->sequence &&
+             index >= 2u) {
+        if (!getenv("H3_SOL_ZERO_OUT"))
+            OP(h3_gpu_sol_sdpa_bf16(
+            dit->gpu, dit->attention_heads, dit->query, dit->key, dit->value,
+            rows, HEADS, HEAD_DIM, 1.0f / sqrtf((float)HEAD_DIM), 128u,
+            dit->video_target_start, dit->video_target_start + dit->video_rows,
+            dit->sol_attn_tau, dit->sol_pooled, dit->sol_scores,
+            dit->sol_thresholds, dit->sol_sel_offsets,
+            dit->sol_sel_indices),
+           "DiT Sol-Attn block-sparse attention");
+        else
+            OP(h3_gpu_zero_bf16(dit->gpu, dit->attention_heads, rows, INNER),
+               "DiT Sol-Attn zero-out probe");
+    } else
         OP(h3_gpu_sdpa_bf16(
             dit->gpu, dit->attention_heads, dit->query, dit->key, dit->value,
             rows, HEADS, HEAD_DIM, 1.0f / sqrtf((float)HEAD_DIM)),
            "DiT full attention");
+    if (dit->dump_active &&
+        (dit->dump_all || (index == 0 && step == 0) || h3_dump_gate_open(dit))) {
+        if (dit_dump_pause(dit)) {
+            dit_dump_gpu(dit, dit->attention_heads, "b0_attention_out",
+                         rows, INNER);
+            if (!dit_dump_resume(dit))
+                fprintf(stderr, "h3 dump: resume failed at attn out\n");
+        }
+    }
+    {
+        static const char *dump_dir = NULL;
+        static int dump_done = 0;
+        if (!dump_done) {
+            if (!dump_dir) dump_dir = getenv("H3_DUMP_DIR");
+            if (dump_dir && *dump_dir && index == 2u) {
+                dump_done = 1;
+                if (!h3_gpu_submit(dit->gpu) || !h3_gpu_begin(dit->gpu)) {
+                    fprintf(stderr, "h3 dump: sol dump submit/begin failed\n");
+                } else {
+                    static const char *names[9] = {"q", "k", "v", "heads",
+                        "pooled", "scores", "thresholds", "sel_offsets",
+                        "sel_indices"};
+                    h3_gpu_tensor *tensors[9] = {dit->query, dit->key,
+                        dit->value, dit->attention_heads, dit->sol_pooled,
+                        dit->sol_scores, dit->sol_thresholds,
+                        dit->sol_sel_offsets, dit->sol_sel_indices};
+                    for (int d = 0; d < 9; d++) {
+                        size_t len = 0;
+                        const unsigned char *bytes =
+                            h3_gpu_tensor_bytes(tensors[d], &len);
+                        if (!bytes || !len) continue;
+                        char path[512];
+                        snprintf(path, sizeof(path), "%s/%s.bin", dump_dir,
+                                 names[d]);
+                        FILE *f = fopen(path, "wb");
+                        if (f) {
+                            fwrite(bytes, 1, len, f);
+                            fclose(f);
+                        }
+                    }
+                    fprintf(stderr, "h3: sol dump complete rows=%u\n", rows);
+                }
+            }
+        }
+    }
     if (int8_attention_output) {
         if (head_major_attention_output)
             OP(h3_gpu_linear_int8_head_major_bf16(
@@ -1947,10 +3095,27 @@ static int run_block(h3_dit *dit, unsigned index, int step,
                 weight->out_int8, weight->out_scales, rows, INNER, HIDDEN,
                 dit->use_slower_uncached_int8_scales),
                "DiT int8 attention output");
+    } else if (dit->gguf) {
+        char gname[160];
+        snprintf(gname, sizeof gname, "blocks.%u.attn.out_proj.weight",
+                 index);
+        if (!dit_gguf_stage(dit, gname, dit->attention_heads,
+                            dit->attention_output, rows, error, error_size,
+                            "DiT GGUF attention output"))
+            return 0;
     } else {
         OP(h3_gpu_linear_bf16(dit->gpu, dit->attention_output,
             dit->attention_heads, weight->out, NULL, rows, INNER, HIDDEN),
            "DiT attention output");
+    }
+    if (dit->dump_active &&
+        (dit->dump_all || (index == 0 && step == 0) || h3_dump_gate_open(dit))) {
+        if (dit_dump_pause(dit)) {
+            dit_dump_gpu(dit, dit->attention_output, "b0_out_proj_out",
+                         dit->ssd_streaming ? rows + 1u : rows, HIDDEN);
+            if (!dit_dump_resume(dit))
+                fprintf(stderr, "h3 dump: resume failed at out proj\n");
+        }
     }
     int fused_int8_mlp_input = dit->int8_mlp &&
         !dit->use_slower_unfused_int8_inputs &&
@@ -1980,9 +3145,45 @@ static int run_block(h3_dit *dit, unsigned index, int step,
             modulation, row_map, rows, HIDDEN, SLOTS, 3, 4, 1e-5f),
            "DiT MLP AdaLN");
     }
+    if (dit->dump_active &&
+        (dit->dump_all || (index == 0 && step == 0) || h3_dump_gate_open(dit))) {
+        if (dit_dump_pause(dit)) {
+            dit_dump_gpu(dit, dit->hidden, "b0_post_attn_hidden", rows,
+                         HIDDEN);
+            dit_dump_gpu(dit, dit->mod_mlp, "b0_mlp_adaln_in", rows, HIDDEN);
+            if (!dit_dump_resume(dit))
+                fprintf(stderr, "h3 dump: resume failed at post-attn\n");
+        }
+    }
     h3_gpu_tensor *mlp_output = dit->activation_aliases ?
         dit->attention_output : dit->mlp_output;
-    if (dit->int8_mlp &&
+    if (dit->gguf) {
+        char gname[160];
+        snprintf(gname, sizeof gname, "blocks.%u.mlp.fc1.weight", index);
+        if (!dit_gguf_stage(dit, gname, dit->mod_mlp, dit->fc1, rows,
+                            error, error_size, "DiT GGUF MLP input"))
+            return 0;
+        OP(h3_gpu_swiglu_bf16(dit->gpu, dit->activated, dit->fc1, rows, FFN),
+           "DiT SwiGLU");
+        snprintf(gname, sizeof gname, "blocks.%u.mlp.fc2.weight", index);
+        if (!dit_gguf_stage(dit, gname, dit->activated, mlp_output, rows,
+                            error, error_size, "DiT GGUF MLP output"))
+            return 0;
+    } else if (dit->native_int8 && weight->fc2_int8) {
+        /* Native convrot space: FC1 stays BF16; its SwiGLU output is
+         * rotated and quantized by the linear_int8 layout wrapper, and the
+         * file's rotated FC2 int8 consumes it in the same Hadamard basis. */
+        OP(h3_gpu_linear_bf16(dit->gpu, dit->fc1, dit->mod_mlp, weight->fc1,
+            NULL, rows, HIDDEN, FFN * 2), "DiT MLP input");
+        OP(h3_gpu_swiglu_bf16(dit->gpu, dit->activated, dit->fc1, rows, FFN),
+           "DiT SwiGLU");
+        OP(h3_gpu_linear_int8_bf16(
+            dit->gpu, mlp_output, dit->int8_activation,
+            dit->int8_activation_scales, dit->activated,
+            weight->fc2_int8, weight->fc2_scales, rows, FFN, HIDDEN,
+            dit->use_slower_uncached_int8_scales),
+           "DiT native convrot int8 FC2");
+    } else if (dit->int8_mlp &&
         (!getenv("H3_DISABLE_INT8_MLP") ||
          !weight->fc1 || !weight->fc2)) {
         OP(h3_gpu_mlp_int8_bf16(
@@ -2011,6 +3212,16 @@ static int run_block(h3_dit *dit, unsigned index, int step,
            "DiT SwiGLU");
         OP(h3_gpu_linear_bf16(dit->gpu, mlp_output, dit->activated,
             weight->fc2, NULL, rows, FFN, HIDDEN), "DiT MLP output");
+    }
+    if (dit->dump_active &&
+        (dit->dump_all || (index == 0 && step == 0) || h3_dump_gate_open(dit))) {
+        if (dit_dump_pause(dit)) {
+            dit_dump_gpu(dit, dit->fc1, "b0_fc1_out", rows, FFN * 2);
+            dit_dump_gpu(dit, dit->activated, "b0_swiglu_out", rows, FFN);
+            dit_dump_gpu(dit, mlp_output, "b0_fc2_out", rows, HIDDEN);
+            if (!dit_dump_resume(dit))
+                fprintf(stderr, "h3 dump: resume failed at mlp taps\n");
+        }
     }
     if (fuse_next_attention) {
         h3_dit_block *next_weight = &dit->blocks[next_index];
@@ -2042,6 +3253,16 @@ static int run_block(h3_dit *dit, unsigned index, int step,
         OP(h3_gpu_gate_bf16(
             dit->gpu, dit->hidden, dit->hidden, mlp_output,
             modulation, row_map, rows, HIDDEN, SLOTS, 5), "DiT MLP gate");
+    }
+    if (dit->dump_active &&
+        (dit->dump_all || (index == 0 && step == 0) || h3_dump_gate_open(dit))) {
+        if (!h3_dump_selective_mode())
+            dit->dump_done = 1;
+        if (dit_dump_pause(dit)) {
+            dit_dump_gpu(dit, dit->hidden, "b0_block_out", rows, HIDDEN);
+            if (!dit_dump_resume(dit))
+                fprintf(stderr, "h3 dump: resume failed at block out\n");
+        }
     }
 #undef OP
     return 1;
@@ -2151,6 +3372,30 @@ static int encode_forward(h3_dit *dit, int step, int begin, int submit,
                    "pack audio source");
                 audio_offset += segment_rows;
             }
+        }
+    }
+    if (dit->dump_active && step == 0) {
+        if (dit_dump_pause(dit)) {
+            dit_dump_gpu(dit, dit->refined_text, "e0_refined_text", 0, HIDDEN);
+            dit_dump_gpu(dit, dit->video_input, "e0_video_input", 0,
+                         VIDEO_PATCH);
+            dit_dump_gpu(dit, dit->audio_input, "e0_audio_input", 0,
+                         AUDIO_CHANNELS);
+            dit_dump_gpu(dit, dit->video_patch_w, "e2_video_patch_w", 0,
+                         VIDEO_PATCH);
+            dit_dump_gpu(dit, dit->video_patch_b, "e2_video_patch_b", 1,
+                         HIDDEN);
+            dit_dump_gpu(dit, dit->audio_patch_b, "e2_audio_patch_b", 1,
+                         HIDDEN);
+            dit_dump_gpu(dit, dit->audio_patch_w, "e2_audio_patch_w", 0,
+                         AUDIO_CHANNELS);
+            dit_dump_gpu(dit, dit->video_projected, "e0_video_projected", 0,
+                         HIDDEN);
+            dit_dump_gpu(dit, dit->audio_projected, "e0_audio_projected", 0,
+                         HIDDEN);
+            dit_dump_gpu(dit, dit->hidden, "e0_hidden_packed", dit->sequence,
+                         HIDDEN);
+            (void)dit_dump_resume(dit);
         }
     }
     if (video_offset != dit->video_total_rows ||
@@ -2389,6 +3634,32 @@ static int encode_forward(h3_dit *dit, int step, int begin, int submit,
         OP(h3_gpu_cast_f32_to_bf16(dit->gpu, dit->video_output_bf16,
             dit->video_output, dit->video_rows * VIDEO_PATCH),
            "final video output cast");
+    }
+    if (dit->dump_active && dit->dump_all &&
+        (!fused_final_head || getenv("H3_DUMP_FINAL_HEAD"))) {
+        if (dit_dump_pause(dit)) {
+            char tag[96];
+            snprintf(tag, sizeof(tag), "s%d_final_video_norm_bf16", step);
+            dit_dump_gpu(dit, dit->final_video_norm, tag,
+                         (uint32_t)dit->video_rows, HIDDEN);
+            snprintf(tag, sizeof(tag), "s%d_final_video_map_u32", step);
+            dit_dump_gpu(dit, dit->final_video_maps[step], tag,
+                         (uint32_t)dit->video_rows, 1);
+            snprintf(tag, sizeof(tag), "s%d_final_mod_bf16", step);
+            dit_dump_gpu(dit, final, tag, 0, FINAL_SLOTS * HIDDEN);
+            if (step == 0) {
+                dit_dump_gpu(dit, dit->final_video_w, "s0_final_video_w", 0,
+                             HIDDEN);
+                dit_dump_gpu(dit, dit->final_video_b, "s0_final_video_b", 1,
+                             VIDEO_PATCH);
+                dit_dump_gpu(dit, dit->final_norm, "s0_final_norm_w", 1,
+                             HIDDEN);
+            }
+            if (!dit_dump_resume(dit))
+                fprintf(stderr, "h3 dump: resume failed at final head taps\n");
+        } else {
+            fprintf(stderr, "h3 dump: pause failed at final head taps\n");
+        }
     }
     if (submit) OP(h3_gpu_submit(dit->gpu), "submit DiT forward");
 #undef OP
@@ -2665,6 +3936,47 @@ static int denoise_euler_gpu(h3_dit *dit, float *video_latent,
         h3_gpu_tensor_write_f32_range(dit->audio_input, audio_offset,
                                       audio_rows, audio_count);
     if (!ok) fail(error, error_size, "cannot pack/write GPU Euler latents");
+    if (ok && h3_dump_dir() && !dit->dump_done) {
+        int dump_suppress = h3_dump_quota_suppress(1);
+        dit->dump_active = 1;
+        dit->dump_all = getenv("H3_DUMP_ALL") != NULL && strcmp(getenv("H3_DUMP_ALL"), "0") != 0;
+        dit->dump_step = -1;
+        dit->dump_block = 0;
+        dit_dump_raw(dit, video_rows,
+                     (size_t)dit->video_rows * VIDEO_PATCH *
+                         sizeof(*video_rows),
+                     "step0_denoise_input_latents",
+                     (uint32_t)dit->video_rows, VIDEO_PATCH, "f32");
+        (void)h3_dump_quota_suppress(dump_suppress);
+        char meta[1024];
+        snprintf(meta, sizeof(meta), "%s/meta.txt", h3_dump_dir());
+        FILE *meta_file = fopen(meta, "wb");
+        if (meta_file) {
+            fprintf(meta_file, "steps %d\nsequence %u\nvideo_rows %u\n"
+                            "video_total_rows %u\nvideo_condition_rows %u\n"
+                            "video_target_start %u\naudio_rows %u\n"
+                            "audio_total_rows %u\naudio_target_start %u\n"
+                            "latent_t %d\nlatent_h %d\nlatent_w %d\n"
+                            "audio_t %d\ntoken_reduction %d\n"
+                            "core_reuse_interval %u\nactive_block_count %u\n"
+                            "dump_all %d\nspatial_rope_scale %.9g\n",
+                    dit->sigmas.steps, dit->sequence, dit->video_rows,
+                    dit->video_total_rows, dit->video_condition_rows,
+                    dit->video_target_start, dit->audio_rows,
+                    dit->audio_total_rows, dit->audio_target_start,
+                    dit->latent_t, dit->latent_h, dit->latent_w,
+                    dit->audio_t, dit->token_reduction,
+                    dit->core_reuse_interval, dit->active_block_count,
+                    dit->dump_all, dit->spatial_rope_scale);
+            for (int i = 0; i <= dit->sigmas.steps; i++) {
+                fprintf(meta_file, "sigma_video %d %.9g\n", i,
+                        dit->sigmas.video[i]);
+                fprintf(meta_file, "sigma_audio %d %.9g\n", i,
+                        dit->sigmas.audio[i]);
+            }
+            fclose(meta_file);
+        }
+    }
 
     int last_evaluated = -1;
     int previous_evaluated = -1;
@@ -2702,16 +4014,25 @@ static int denoise_euler_gpu(h3_dit *dit, float *video_latent,
         }
         if (!ok) break;
 
-        float video_ratio = evaluate ? 0.0f : extrapolation_ratio(
+        int pred_mode = h3_pred_mode();
+        float video_ratio = (evaluate || pred_mode) ? 0.0f : extrapolation_ratio(
             dit->sigmas.video[step], dit->sigmas.video[last_evaluated],
             previous_evaluated >= 0
                 ? dit->sigmas.video[previous_evaluated] : 0.0f,
             previous_evaluated >= 0);
-        float audio_ratio = evaluate ? 0.0f : extrapolation_ratio(
+        float audio_ratio = (evaluate || pred_mode) ? 0.0f : extrapolation_ratio(
             dit->sigmas.audio[step], dit->sigmas.audio[last_evaluated],
             previous_evaluated >= 0
                 ? dit->sigmas.audio[previous_evaluated] : 0.0f,
             previous_evaluated >= 0);
+        /* eps mode: model output is noise for the reference engine, so the
+         * Euler delta is (sigma_next - sigma), not (sigma - sigma_next). */
+        float video_delta = pred_mode
+            ? dit->sigmas.video[step + 1] - dit->sigmas.video[step]
+            : dit->sigmas.video[step] - dit->sigmas.video[step + 1];
+        float audio_delta = pred_mode
+            ? dit->sigmas.audio[step + 1] - dit->sigmas.audio[step]
+            : dit->sigmas.audio[step] - dit->sigmas.audio[step + 1];
         const h3_gpu_tensor *previous_video = previous_evaluated >= 0
             ? dit->previous_video_velocity : dit->video_output_bf16;
         const h3_gpu_tensor *previous_audio = previous_evaluated >= 0
@@ -2719,16 +4040,17 @@ static int denoise_euler_gpu(h3_dit *dit, float *video_latent,
         ok = gpu_op(dit, h3_gpu_euler_bf16(
                 dit->gpu, dit->video_input, video_offset,
                 dit->video_output_bf16, previous_video, (uint32_t)video_count,
-                dit->sigmas.video[step] - dit->sigmas.video[step + 1],
+                video_delta,
                 video_ratio), error, error_size, "GPU video Euler step") &&
              gpu_op(dit, h3_gpu_euler_bf16(
                 dit->gpu, dit->audio_input, audio_offset,
                 dit->audio_output_bf16, previous_audio, (uint32_t)audio_count,
-                dit->sigmas.audio[step] - dit->sigmas.audio[step + 1],
+                audio_delta,
                 audio_ratio), error, error_size, "GPU audio Euler step");
         if (ok && (evaluate || preview)) {
             int finish = preview || step + 1 == dit->sigmas.steps ||
-                         (window && pending_evaluations >= window);
+                         (window && pending_evaluations >= window) ||
+                         dit->dump_all;
             ok = gpu_op(dit, finish ? h3_gpu_submit(dit->gpu)
                                     : h3_gpu_continue(dit->gpu),
                         error, error_size,
@@ -2756,16 +4078,40 @@ static int denoise_euler_gpu(h3_dit *dit, float *video_latent,
                 ok = 0;
             }
         }
+        if (ok && dit->dump_active && dit->dump_all && (evaluate || preview)) {
+            char tag[96];
+            snprintf(tag, sizeof(tag), "s%d_velocity_bf16", step);
+            dit_dump_gpu(dit, dit->video_output_bf16, tag,
+                         (uint32_t)dit->video_rows, VIDEO_PATCH);
+            snprintf(tag, sizeof(tag), "s%d_video_latent_f32", step);
+            dit_dump_gpu(dit, dit->video_input, tag,
+                         dit->video_total_rows, VIDEO_PATCH);
+        }
         if (ok) report(progress, progress_opaque, "denoise enqueue", step + 1,
                        dit->sigmas.steps);
     }
     if (ok && command_active)
         ok = gpu_op(dit, h3_gpu_submit(dit->gpu), error, error_size,
                     "submit GPU Euler denoise");
+    if (ok && dit->dump_active) {
+        uint32_t velocity_rows = dit->token_reduction
+            ? dit->reduced_sequence : (uint32_t)dit->video_rows;
+        dit_dump_gpu(dit, dit->video_output_bf16, "step0_velocity_bf16",
+                     velocity_rows, VIDEO_PATCH);
+    }
     if (ok) ok = h3_gpu_tensor_read_f32_range(
                      dit->video_input, video_offset, video_rows, video_count) &&
                  h3_gpu_tensor_read_f32_range(
                      dit->audio_input, audio_offset, audio_rows, audio_count);
+    if (ok && dit->dump_active) {
+        if (dit->dump_all)
+            dit_dump_raw(dit, video_rows,
+                         (size_t)dit->video_rows * VIDEO_PATCH *
+                             sizeof(*video_rows),
+                         "video_latent_final_f32",
+                         (uint32_t)dit->video_rows, VIDEO_PATCH, "f32");
+        dit->dump_active = 0;
+    }
     if (!ok && (!error || !*error))
         fail(error, error_size, "cannot read GPU Euler latents");
     if (ok) ok = h3_dit_unpatchify_video(
@@ -2821,15 +4167,17 @@ int h3_dit_denoise(h3_dit *dit, float *video_latent, float *audio_latent,
         float sigma = dit->sigmas.video[step];
         float timestep = 1.0f - sigma;
         float sigma_from_timestep = 1.0f - timestep;
+        float velocity_sign = h3_pred_mode() ? -1.0f : 1.0f;
         float audio_slope = (float)h3_time_shift_slope(
             sigma, H3_VIDEO_SIGMA_SHIFT, H3_AUDIO_SIGMA_SHIFT);
         if (ok) {
             for (size_t index = 0; index < video_count; index++)
                 video_denoised[index] = video_latent[index] +
-                    sigma_from_timestep * video_velocity[index];
+                    sigma_from_timestep * velocity_sign * video_velocity[index];
             for (size_t index = 0; index < audio_count; index++)
                 audio_denoised[index] = audio_latent[index] +
-                    sigma_from_timestep * audio_velocity[index] * audio_slope;
+                    sigma_from_timestep * velocity_sign *
+                    audio_velocity[index] * audio_slope;
             ok = h3_res_step(video_next, video_latent, video_denoised,
                              step ? old_video : NULL, video_count,
                              dit->sigmas.video, step, dit->sigmas.steps) &&
@@ -2893,6 +4241,34 @@ int h3_dit_denoise_euler_preview(
                 custom_count > 0 ? "custom" : "selected", selected_count);
     size_t video_count = h3_dit_video_elements(dit);
     size_t audio_count = h3_dit_audio_elements(dit);
+    if (h3_dump_dir() && !dit->dump_done) {
+        /* CPU Euler sampler: host-side ladder taps. All taps in this mode
+         * use the unpatched [c][t][h][w] element order (count x 1 shape). */
+        dit->dump_active = 1;
+        dit->dump_all = getenv("H3_DUMP_ALL") != NULL && strcmp(getenv("H3_DUMP_ALL"), "0") != 0;
+        dit->dump_step = -1;
+        dit->dump_block = 0;
+        dit_dump_raw(dit, video_latent, video_count * sizeof(*video_latent),
+                     "step0_denoise_input_latents",
+                     (uint32_t)video_count, 1, "f32");
+        char cpu_meta[512];
+        snprintf(cpu_meta, sizeof(cpu_meta), "%s/meta.txt", h3_dump_dir());
+        FILE *cpu_meta_file = fopen(cpu_meta, "wb");
+        if (cpu_meta_file) {
+            fprintf(cpu_meta_file, "cpu_sampler 1\nsteps %d\nlatent_c %d\n"
+                    "latent_t %d\nlatent_h %d\nlatent_w %d\n"
+                    "tap_order unpatched_c_t_h_w\n", dit->sigmas.steps,
+                    VIDEO_CHANNELS, dit->latent_t, dit->latent_h,
+                    dit->latent_w);
+            for (int step = 0; step <= dit->sigmas.steps; step++) {
+                fprintf(cpu_meta_file, "sigma_video %d %.10g\n", step,
+                        dit->sigmas.video[step]);
+                fprintf(cpu_meta_file, "sigma_audio %d %.10g\n", step,
+                        dit->sigmas.audio[step]);
+            }
+            fclose(cpu_meta_file);
+        }
+    }
     float *video_velocity = malloc(video_count * sizeof(*video_velocity));
     float *audio_velocity = malloc(audio_count * sizeof(*audio_velocity));
     float *last_video = reuse_interval > 1
@@ -2918,13 +4294,26 @@ int h3_dit_denoise_euler_preview(
     int ok = 1;
     int last_evaluated = -1;
     int previous_evaluated = -1;
+    /* Ladder taps (s*_*) dump outside h3_dit_forward(); set dump_step per
+     * sampler step so the selective H3_DUMP_STEPS gate sees the right step. */
+    const int ladder_taps = dit->dump_active && dit->dump_all;
     for (int step = 0; step < dit->sigmas.steps && ok; step++) {
         report(progress, progress_opaque, "denoise", step, dit->sigmas.steps);
+        dit->dump_step = step;
         int evaluate = selected[step];
         if (evaluate) {
             ok = h3_dit_forward(dit, step, video_latent, audio_latent,
                                 video_velocity, audio_velocity,
                                 error, error_size);
+            if (ok && ladder_taps) {
+                /* Ladder tap 1: raw DiT/model output before any
+                 * prediction-mode conversion. */
+                char tag[96];
+                snprintf(tag, sizeof(tag), "s%d_model_raw_f32", step);
+                dit_dump_raw(dit, video_velocity,
+                             video_count * sizeof(*video_velocity),
+                             tag, (uint32_t)video_count, 1, "f32");
+            }
             if (ok && reuse_interval > 1) {
                 if (last_evaluated >= 0) {
                     memcpy(previous_video, last_video,
@@ -2939,6 +4328,13 @@ int h3_dit_denoise_euler_preview(
                        audio_count * sizeof(*last_audio));
                 last_evaluated = step;
             }
+        } else if (h3_pred_mode()) {
+            /* eps mode: reuse the last evaluated output unchanged;
+             * the extrapolation term models native velocity only. */
+            memcpy(video_velocity, last_video,
+                   video_count * sizeof(*video_velocity));
+            memcpy(audio_velocity, last_audio,
+                   audio_count * sizeof(*audio_velocity));
         } else {
             extrapolate_velocity(
                 video_velocity, last_video, previous_video, video_count,
@@ -2953,6 +4349,22 @@ int h3_dit_denoise_euler_preview(
                     ? dit->sigmas.audio[previous_evaluated] : 0.0f,
                 previous_evaluated >= 0);
         }
+        if (ok && h3_pred_mode()) {
+            /* eps mode: sample += (sigma_next - sigma) * output. */
+            for (size_t index = 0; index < video_count; index++)
+                video_velocity[index] = -video_velocity[index];
+            for (size_t index = 0; index < audio_count; index++)
+                audio_velocity[index] = -audio_velocity[index];
+        }
+        if (ok && dit->dump_active && dit->dump_all) {
+            /* Ladder tap 2: prediction after mode conversion (the exact
+             * quantity Euler consumes). */
+            char tag[96];
+            snprintf(tag, sizeof(tag), "s%d_pred_f32", step);
+            dit_dump_raw(dit, video_velocity,
+                         video_count * sizeof(*video_velocity),
+                         tag, (uint32_t)video_count, 1, "f32");
+        }
         if (ok) {
             ok = h3_euler_velocity_step(
                      video_latent, video_velocity, video_count,
@@ -2963,6 +4375,14 @@ int h3_dit_denoise_euler_preview(
             if (!ok) fail(error, error_size,
                           "Euler solver rejected step %d", step);
         }
+        if (ok && dit->dump_active && dit->dump_all) {
+            /* Ladder tap 3: updated latent after the Euler step. */
+            char tag[96];
+            snprintf(tag, sizeof(tag), "s%d_latent_after_euler_f32", step);
+            dit_dump_raw(dit, video_latent,
+                         video_count * sizeof(*video_latent),
+                         tag, (uint32_t)video_count, 1, "f32");
+        }
         if (ok && preview &&
             preview(step + 1, dit->sigmas.steps, video_latent, video_count,
                     preview_opaque)) {
@@ -2972,6 +4392,14 @@ int h3_dit_denoise_euler_preview(
         }
         if (ok) report(progress, progress_opaque, "denoise", step + 1,
                        dit->sigmas.steps);
+    }
+    if (dit->dump_active) {
+        if (dit->dump_all)
+            dit_dump_raw(dit, video_latent,
+                         video_count * sizeof(*video_latent),
+                         "video_latent_final_f32",
+                         (uint32_t)video_count, 1, "f32");
+        dit->dump_active = 0;
     }
     free(video_velocity);
     free(audio_velocity);
@@ -3007,6 +4435,8 @@ void h3_dit_free(h3_dit *dit) {
     free(dit->reduced_row_maps);
     free(dit->final_audio_maps);
     free(dit->final_video_maps);
+    for (size_t slot = 0; slot < 4; slot++)
+        free_tensor(&dit->had_tensors[slot]);
     free_tensor(&dit->refined_text);
     free_tensor(&dit->rope_cos);
     free_tensor(&dit->rope_sin);
@@ -3033,6 +4463,8 @@ void h3_dit_free(h3_dit *dit) {
     FREE(core_input); FREE(core_residual);
     FREE(mod_attention); FREE(qkv); FREE(query); FREE(key); FREE(value);
     FREE(attention_heads); FREE(attention_output);
+    FREE(sol_pooled); FREE(sol_scores); FREE(sol_thresholds);
+    FREE(sol_sel_offsets); FREE(sol_sel_indices);
     FREE(token_pool_pairs); FREE(token_baseline_indices);
     FREE(token_expand_parents); FREE(token_original); FREE(mod_mlp); FREE(fc1);
     FREE(activated); FREE(mlp_output); FREE(int8_activation);
@@ -3044,6 +4476,15 @@ void h3_dit_free(h3_dit *dit) {
     FREE(audio_output_bf16); FREE(video_output_bf16);
     FREE(previous_audio_velocity); FREE(previous_video_velocity);
 #undef FREE
+    if (dit->gguf != NULL) {
+        h3_weights_set_gguf_fallback(NULL);
+        h3_dit_gguf_free(dit->gguf);
+        dit->gguf = NULL;
+    }
+    if (dit->gguf_metal != NULL) {
+        h3_gguf_metal_ctx_destroy(dit->gguf_metal);
+        dit->gguf_metal = NULL;
+    }
     h3_dit_schedule_free(dit->schedule);
     if (dit->ssd_streaming && getenv("H3_PROFILE")) {
         double gib = (double)dit->stream_bytes / (1024.0 * 1024.0 * 1024.0);

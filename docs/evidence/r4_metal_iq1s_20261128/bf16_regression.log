@@ -1,0 +1,25 @@
+clang -o h3_bf16_tests tests/test_bf16.o h3.o h3_host.o h3_gguf.o h3_safetensors.o h3_weights.o h3_text_encoder.o h3_dit_schedule.o h3_dit.o h3_video_vae.o h3_video_encoder.o h3_audio_vae.o h3_ffmpeg.o h3_terminal.o h3_vision_encoder.o h3_multimodal.o h3_metal.o h3_gpu.o h3_tokenizer.o h3_gguf_metal.o -framework Foundation -framework Metal -framework MetalPerformanceShaders -framework MetalPerformanceShadersGraph -framework Accelerate -licucore -lm
+FAIL tests/test_bf16.c: misc/fixtures/h3_dit_bf16.safetensors: No such file or directory
+clang -o h3_bf16_tests tests/test_bf16.o h3.o h3_host.o h3_gguf.o h3_safetensors.o h3_weights.o h3_text_encoder.o h3_dit_schedule.o h3_dit.o h3_video_vae.o h3_video_encoder.o h3_audio_vae.o h3_ffmpeg.o h3_terminal.o h3_vision_encoder.o h3_multimodal.o h3_metal.o h3_gpu.o h3_tokenizer.o h3_gguf_metal.o -framework Foundation -framework Metal -framework MetalPerformanceShaders -framework MetalPerformanceShadersGraph -framework Accelerate -licucore -lm
+FAIL tests/test_bf16.c: misc/fixtures/h3_dit_bf16.safetensors: No such file or directory
+make: `h3_bf16_tests' is up to date.
+FAIL tests/test_bf16.c: misc/fixtures/h3_dit_bf16.safetensors: No such file or directory
+clang -std=c11 -O3 -MMD -MP -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wno-sign-conversion -D_DARWIN_C_SOURCE -I. -c h3_dit.c -o h3_dit.o
+clang -o h3_bf16_tests tests/test_bf16.o h3.o h3_host.o h3_gguf.o h3_safetensors.o h3_weights.o h3_text_encoder.o h3_dit_schedule.o h3_dit.o h3_video_vae.o h3_video_encoder.o h3_audio_vae.o h3_ffmpeg.o h3_terminal.o h3_vision_encoder.o h3_multimodal.o h3_metal.o h3_gpu.o h3_tokenizer.o h3_gguf_metal.o -framework Foundation -framework Metal -framework MetalPerformanceShaders -framework MetalPerformanceShadersGraph -framework Accelerate -licucore -lm
+Undefined symbols for architecture arm64:
+  "_h3_dit_gguf_bind_iq1s_metal", referenced from:
+      _load_dit in h3_dit.o
+  "_h3_dit_gguf_disposition_bytes", referenced from:
+      _load_dit in h3_dit.o
+  "_h3_dit_gguf_disposition_count", referenced from:
+      _load_dit in h3_dit.o
+      _load_dit in h3_dit.o
+  "_h3_dit_gguf_entry_count", referenced from:
+      _load_dit in h3_dit.o
+  "_h3_dit_gguf_free", referenced from:
+      _h3_dit_free in h3_dit.o
+  "_h3_dit_gguf_scan", referenced from:
+      _load_dit in h3_dit.o
+ld: symbol(s) not found for architecture arm64
+clang: error: linker command failed with exit code 1 (use -v to see invocation)
+make: *** [h3_bf16_tests] Error 1

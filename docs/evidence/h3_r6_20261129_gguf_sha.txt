@@ -1,0 +1,1 @@
+76f1d0bcc9052978489814004b0aaefd1a60fc8b7b8223029749085915b2946f  /Volumes/SSD2T/models/MiniMax-H3-gguf/minimax_h3_fl2va_pruned-IQ1_S.gguf

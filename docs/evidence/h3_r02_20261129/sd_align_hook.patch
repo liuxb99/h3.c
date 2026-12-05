@@ -1,0 +1,101 @@
+diff --git a/src/pipeline/diffusion_engine.cpp b/src/pipeline/diffusion_engine.cpp
+index d161d9e..c1b2677 100644
+--- a/src/pipeline/diffusion_engine.cpp
++++ b/src/pipeline/diffusion_engine.cpp
+@@ -4,6 +4,7 @@
+ #include <cinttypes>
+ #include <cmath>
+ #include <cstdlib>
++#include <fstream>
+ #include <list>
+ #include <mutex>
+ #include <set>
+@@ -626,6 +627,44 @@ std::shared_ptr<RNG> StableDiffusionGGML::get_rng(rng_type_t rng_type) {
+     }
+ }
+ 
++// --- R02 cross-engine alignment instrumentation (env-guarded; logging only, no math changes) ---
++static void sd_align_dump(const char* tag, const sd::Tensor<float>& t) {
++    const char* dir = getenv("SD_TENSOR_DUMP_DIR");
++    if (dir == nullptr || *dir == '\0' || t.numel() == 0) {
++        return;
++    }
++    std::ostringstream name;
++    name << dir << "/" << tag;
++    for (int64_t d : t.shape()) {
++        name << "_" << d;
++    }
++    name << "_f32.raw";
++    std::ofstream out(name.str(), std::ios::binary | std::ios::trunc);
++    out.write(reinterpret_cast<const char*>(t.data()), t.numel() * sizeof(float));
++    std::ofstream man(std::string(dir) + "/manifest.txt", std::ios::app);
++    man << tag;
++    for (int64_t d : t.shape()) {
++        man << "x" << d;
++    }
++    man << "\n";
++}
++
++static void sd_align_inject(sd::Tensor<float>& t, const char* path) {
++    std::ifstream in(path, std::ios::binary | std::ios::ate);
++    if (!in) {
++        LOG_WARN("sd_align_inject: cannot open %s", path);
++        return;
++    }
++    const long long bytes = (long long)in.tellg();
++    in.seekg(0);
++    if ((long long)(t.numel() * sizeof(float)) != bytes) {
++        LOG_WARN("sd_align_inject: size mismatch file=%lld tensor=%lld", bytes, (long long)(t.numel() * sizeof(float)));
++        return;
++    }
++    in.read(reinterpret_cast<char*>(t.data()), (std::streamsize)bytes);
++    LOG_INFO("sd_align_inject: loaded %s into tensor numel=%lld", path, (long long)t.numel());
++}
++
+ void StableDiffusionGGML::refresh_compvis_denoiser_sigmas() {
+     auto comp_vis_denoiser = std::dynamic_pointer_cast<CompVisDenoiser>(denoiser);
+     if (!comp_vis_denoiser) {
+@@ -2431,6 +2470,12 @@ sd::Tensor<float> StableDiffusionGGML::sample(const std::shared_ptr<DiffusionMod
+                                                         : sampling_init_latent;
+     sd::Tensor<float> denoised                    = x_t;
+ 
++    sd_align_dump("init_x_t", x_t);
++    sd_align_dump("init_sampling_latent", sampling_init_latent);
++    if (const char* h3f = getenv("SD_INIT_LATENT_FILE")) {
++        sd_align_inject(x_t, h3f);
++    }
++
+     auto denoise = [&](const sd::Tensor<float>& x, float sigma, int step) -> sd::guidance::GuiderOutput {
+         if (get_cancel_flag() == SD_CANCEL_ALL) {
+             LOG_VERBOSE("cancelling generation");
+@@ -2849,6 +2894,20 @@ sd::Tensor<float> StableDiffusionGGML::sample(const std::shared_ptr<DiffusionMod
+         }
+ 
+         denoised = guided.pred * c_out + x * c_skip;
++
++        {
++            const char* h3dir = getenv("SD_TENSOR_DUMP_DIR");
++            if (h3dir != nullptr && *h3dir != '\0') {
++                const std::string h3s = std::to_string(step);
++                sd_align_dump(("step" + h3s + "_noised_input").c_str(), noised_input);
++                sd_align_dump(("step" + h3s + "_cond_input").c_str(), cond_out);
++                sd_align_dump(("step" + h3s + "_velocity_pred").c_str(), guided.pred);
++                sd_align_dump(("step" + h3s + "_denoised_scaled").c_str(), denoised);
++                sd_align_dump(("step" + h3s + "_timestep_vec").c_str(), timesteps_tensor);
++                std::ofstream man(std::string(h3dir) + "/scalars.csv", std::ios::app);
++                man << step << "," << sigma << "," << timesteps_vec[0] << "," << c_in << "," << c_skip << "," << c_out << "\n";
++            }
++        }
+         sd::guidance::GuiderOutput output;
+         output.pred = denoised;
+         if (needs_uncond_denoised) {
+@@ -2897,7 +2956,9 @@ sd::Tensor<float> StableDiffusionGGML::sample(const std::shared_ptr<DiffusionMod
+     if (inverse_noise_scaling) {
+         x0 = denoiser->inverse_noise_scaling(sigmas[sigmas.size() - 1], x0);
+     }
++    sd_align_dump("final_x0_pre_norm", x0);
+     x0 = denoiser->process_latent_out(std::move(x0));
++    sd_align_dump("final_x0_latentout", x0);
+ 
+     if (control_net) {
+         control_net->free_control_ctx();

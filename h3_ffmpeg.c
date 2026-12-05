@@ -581,6 +581,7 @@ typedef struct {
     const uint8_t *data;
     size_t bytes;
     int error;
+    int close_when_done;
 } stream_writer;
 
 static void *stream_thread(void *opaque) {
@@ -599,8 +600,10 @@ static void *stream_thread(void *opaque) {
         data += (size_t)written;
         remaining -= (size_t)written;
     }
-    close(writer->descriptor);
-    writer->descriptor = -1;
+    if (writer->close_when_done) {
+        close(writer->descriptor);
+        writer->descriptor = -1;
+    }
     return NULL;
 }
 
@@ -708,11 +711,11 @@ int h3_ffmpeg_write_av_rgb24_f32(const char *path, const uint8_t *frames,
     sigemptyset(&ignore.sa_mask);
     sigaction(SIGPIPE, &ignore, &previous);
     stream_writer video = {
-        video_pipe[1], frames, (size_t)frame_count * pixels * 3, 0
+        video_pipe[1], frames, (size_t)frame_count * pixels * 3, 0, 1
     };
     stream_writer audio = {
         audio_pipe[1], (const uint8_t *)interleaved,
-        pcm_elements * sizeof(*interleaved), 0
+        pcm_elements * sizeof(*interleaved), 0, 1
     };
     pthread_t video_thread, audio_thread;
     int video_code = pthread_create(&video_thread, NULL, stream_thread, &video);
@@ -752,4 +755,232 @@ int h3_ffmpeg_write_av_rgb24_f32(const char *path, const uint8_t *frames,
         return 0;
     }
     return 1;
+}
+
+struct h3_ffmpeg_av_pipe {
+    pid_t child;
+    stream_writer video;
+    stream_writer audio;
+    float *interleaved;
+    pthread_t audio_thread;
+    int audio_started;
+    struct sigaction previous_sigpipe;
+    unsigned long long frames_written;
+    unsigned long long max_frames;
+    size_t frame_bytes;
+};
+
+static int h3_ffmpeg_interleave(const float *pcm, int samples, int channels,
+                                float **out, size_t *bytes, char *error,
+                                size_t error_size) {
+    if (!pcm || samples < 1 || channels < 1 ||
+        (size_t)samples > SIZE_MAX / ((size_t)channels * sizeof(*pcm))) {
+        fail(error, error_size, "invalid audio waveform");
+        return 0;
+    }
+    size_t elements = (size_t)samples * (size_t)channels;
+    float *interleaved = malloc(elements * sizeof(*interleaved));
+    if (!interleaved) {
+        fail(error, error_size, "out of memory interleaving audio");
+        return 0;
+    }
+    for (int sample = 0; sample < samples; sample++)
+        for (int channel = 0; channel < channels; channel++)
+            interleaved[(size_t)sample * (size_t)channels + channel] =
+                pcm[(size_t)channel * samples + sample];
+    *out = interleaved;
+    *bytes = elements * sizeof(*interleaved);
+    return 1;
+}
+
+h3_ffmpeg_av_pipe *h3_ffmpeg_av_pipe_open(
+    const char *path, int width, int height, int fps,
+    unsigned long long max_video_frames, const float *pcm, int samples,
+    int channels, int sample_rate, char *error, size_t error_size) {
+    if (error && error_size) error[0] = '\0';
+    if (!path || !*path || !pcm || width < 2 || height < 2 || fps < 1 ||
+        samples < 1 || channels < 1 || sample_rate < 1 || width % 2 ||
+        height % 2 || max_video_frames < 1 ||
+        (size_t)width * (size_t)height > SIZE_MAX / 3) {
+        fail(error, error_size, "invalid FFmpeg A/V pipe arguments");
+        return NULL;
+    }
+    if (!make_parents(path, error, error_size)) return NULL;
+    float *interleaved = NULL;
+    size_t audio_bytes = 0;
+    if (!h3_ffmpeg_interleave(pcm, samples, channels, &interleaved,
+                              &audio_bytes, error, error_size)) return NULL;
+    int video_pipe[2] = {-1, -1}, audio_pipe[2] = {-1, -1};
+    if (pipe(video_pipe) != 0 || pipe(audio_pipe) != 0) {
+        fail(error, error_size, "cannot create FFmpeg A/V pipes: %s",
+             strerror(errno));
+        if (video_pipe[0] >= 0) close(video_pipe[0]);
+        if (video_pipe[1] >= 0) close(video_pipe[1]);
+        if (audio_pipe[0] >= 0) close(audio_pipe[0]);
+        if (audio_pipe[1] >= 0) close(audio_pipe[1]);
+        free(interleaved);
+        return NULL;
+    }
+    int audio_target = video_pipe[0];
+    if (video_pipe[1] > audio_target) audio_target = video_pipe[1];
+    if (audio_pipe[0] > audio_target) audio_target = audio_pipe[0];
+    if (audio_pipe[1] > audio_target) audio_target = audio_pipe[1];
+    audio_target++;
+    char size[64], rate[32], audio_rate[32], audio_channels[32], audio_input[32];
+    snprintf(size, sizeof(size), "%dx%d", width, height);
+    snprintf(rate, sizeof(rate), "%d", fps);
+    snprintf(audio_rate, sizeof(audio_rate), "%d", sample_rate);
+    snprintf(audio_channels, sizeof(audio_channels), "%d", channels);
+    snprintf(audio_input, sizeof(audio_input), "pipe:%d", audio_target);
+    char *arguments[] = {
+        "ffmpeg", "-y", "-loglevel", "error",
+        "-f", "rawvideo", "-pixel_format", "rgb24",
+        "-video_size", size, "-framerate", rate,
+        "-i", "pipe:0",
+        "-f", "f32le", "-ar", audio_rate, "-ac", audio_channels,
+        "-i", audio_input,
+        "-map", "0:v:0", "-map", "1:a:0",
+        "-c:v", "libx264", "-preset", "fast", "-crf", "18",
+        "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k",
+        "-movflags", "+faststart", (char *)path, NULL
+    };
+    posix_spawn_file_actions_t actions;
+    int code = posix_spawn_file_actions_init(&actions);
+    if (!code) code = posix_spawn_file_actions_adddup2(
+        &actions, video_pipe[0], STDIN_FILENO);
+    if (!code) code = posix_spawn_file_actions_adddup2(
+        &actions, audio_pipe[0], audio_target);
+    int descriptors[] = {video_pipe[0], video_pipe[1],
+                         audio_pipe[0], audio_pipe[1]};
+    for (size_t index = 0; !code &&
+         index < sizeof(descriptors) / sizeof(*descriptors); index++)
+        code = close_action(&actions, descriptors[index], STDIN_FILENO,
+                            audio_target);
+    h3_ffmpeg_av_pipe *handle = calloc(1, sizeof(*handle));
+    if (!handle) {
+        code = ENOMEM;
+    } else {
+        handle->child = -1;
+        code = posix_spawnp(&handle->child, ffmpeg_program(), &actions, NULL,
+                            arguments, environ);
+    }
+    posix_spawn_file_actions_destroy(&actions);
+    close(video_pipe[0]);
+    close(audio_pipe[0]);
+    if (code) {
+        close(video_pipe[1]);
+        close(audio_pipe[1]);
+        free(interleaved);
+        free(handle);
+        fail(error, error_size, "cannot start FFmpeg: %s", strerror(code));
+        return NULL;
+    }
+    struct sigaction ignore;
+    memset(&ignore, 0, sizeof(ignore));
+    ignore.sa_handler = SIG_IGN;
+    sigemptyset(&ignore.sa_mask);
+    sigaction(SIGPIPE, &ignore, &handle->previous_sigpipe);
+    handle->video.descriptor = video_pipe[1];
+    handle->audio.descriptor = audio_pipe[1];
+    handle->interleaved = interleaved;
+    handle->audio.data = (const uint8_t *)interleaved;
+    handle->audio.bytes = audio_bytes;
+    handle->audio.close_when_done = 1;
+    handle->max_frames = max_video_frames;
+    handle->frame_bytes = (size_t)width * (size_t)height * 3;
+    handle->audio_started = pthread_create(&handle->audio_thread, NULL,
+                                           stream_thread, &handle->audio) == 0;
+    if (!handle->audio_started) {
+        close(handle->audio.descriptor);
+        handle->audio.descriptor = -1;
+        handle->audio.error = EPIPE;
+    }
+    return handle;
+}
+
+int h3_ffmpeg_av_pipe_write_video(h3_ffmpeg_av_pipe *pipe, const uint8_t *frames,
+                                  int frame_count, char *error,
+                                  size_t error_size) {
+    if (error && error_size) error[0] = '\0';
+    if (!pipe || !frames || frame_count < 1 ||
+        pipe->frames_written + (unsigned long long)frame_count >
+            pipe->max_frames) {
+        fail(error, error_size, "invalid FFmpeg pipe video window");
+        return 0;
+    }
+    stream_writer writer = { pipe->video.descriptor, frames,
+                             (size_t)frame_count * pipe->frame_bytes, 0, 0 };
+    stream_thread(&writer);
+    if (writer.error) {
+        pipe->video.error = writer.error;
+        fail(error, error_size, "cannot stream video window to FFmpeg: %s",
+             strerror(writer.error));
+        return 0;
+    }
+    pipe->frames_written += (unsigned long long)frame_count;
+    return 1;
+}
+
+void h3_ffmpeg_av_pipe_abort(h3_ffmpeg_av_pipe *pipe) {
+    if (!pipe) return;
+    if (pipe->video.descriptor >= 0) close(pipe->video.descriptor);
+    if (pipe->audio.descriptor >= 0) close(pipe->audio.descriptor);
+    if (pipe->audio_started) pthread_join(pipe->audio_thread, NULL);
+    sigaction(SIGPIPE, &pipe->previous_sigpipe, NULL);
+    if (pipe->child > 0) {
+        kill(pipe->child, SIGKILL);
+        int status;
+        while (waitpid(pipe->child, &status, 0) < 0 && errno == EINTR) {}
+    }
+    free(pipe->interleaved);
+    free(pipe);
+}
+
+int h3_ffmpeg_av_pipe_close(h3_ffmpeg_av_pipe *pipe, char *error,
+                            size_t error_size) {
+    if (error && error_size) error[0] = '\0';
+    if (!pipe) {
+        fail(error, error_size, "missing FFmpeg A/V pipe");
+        return 0;
+    }
+    int ok = 1;
+    if (pipe->frames_written != pipe->max_frames) {
+        fail(error, error_size, "FFmpeg pipe received %llu of %llu frames",
+             pipe->frames_written, pipe->max_frames);
+        ok = 0;
+    }
+    if (pipe->video.descriptor >= 0) {
+        if (close(pipe->video.descriptor) != 0 && ok)
+            fail(error, error_size, "cannot close FFmpeg video pipe: %s",
+                 strerror(errno));
+        pipe->video.descriptor = -1;
+    }
+    if (pipe->audio_started) pthread_join(pipe->audio_thread, NULL);
+    sigaction(SIGPIPE, &pipe->previous_sigpipe, NULL);
+    int status = 0;
+    while (waitpid(pipe->child, &status, 0) < 0) {
+        if (errno == EINTR) continue;
+        fail(error, error_size, "cannot wait for FFmpeg: %s", strerror(errno));
+        ok = 0;
+        break;
+    }
+    if (pipe->audio_started && pipe->audio.error) {
+        fail(error, error_size, "cannot stream audio to FFmpeg: %s",
+             strerror(pipe->audio.error));
+        ok = 0;
+    }
+    if (!pipe->audio_started) ok = 0;
+    if (ok && pipe->video.error) {
+        fail(error, error_size, "cannot stream video to FFmpeg: %s",
+             strerror(pipe->video.error));
+        ok = 0;
+    }
+    if (ok && (!WIFEXITED(status) || WEXITSTATUS(status) != 0)) {
+        fail(error, error_size, "FFmpeg exited with status %d",
+             WIFEXITED(status) ? WEXITSTATUS(status) : -1);
+        ok = 0;
+    }
+    free(pipe->interleaved);
+    free(pipe);
+    return ok;
 }

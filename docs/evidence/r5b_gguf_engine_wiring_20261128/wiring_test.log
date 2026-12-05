@@ -1,0 +1,2 @@
+{"event":"wiring_probe","tensor":"blocks.0.attn.qkv_proj.weight","first_1M_mean":-0.000171,"first_1M_rms":0.128143,"first_1M_max_abs":2.461624}
+{"event":"wiring","status":"pass","tensors":532}

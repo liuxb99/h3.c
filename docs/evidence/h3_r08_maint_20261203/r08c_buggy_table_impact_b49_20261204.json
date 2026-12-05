@@ -1,0 +1,47 @@
+{
+ "cos_new_vs_engine": 1.0000000000000002,
+ "rel_new_vs_engine": 0.0,
+ "cos_old_vs_engine": 0.9804710996061352,
+ "rel_old_vs_engine": 0.20291901017944722,
+ "cos_old_vs_new": 0.9804710996061352,
+ "rel_old_vs_new": 0.20291901017944722,
+ "row_counts": {
+  "video_rows": 768,
+  "text_rows": 22,
+  "audio_rows": 130
+ },
+ "row_map_legend": "engine row_map u32: 0=video 768, 1=text 22, 2=audio 130 (matches mod-row legend txt=1/aud=2/vid=0)",
+ "bug_delta_energy_share": {
+  "video_rows": 0.7348882144608816,
+  "text_rows": 0.04301700334390904,
+  "audio_rows": 0.2220947821952094
+ },
+ "per_rowgroup": {
+  "video_rows": {
+   "cos_old_vs_engine": 0.9842090676864321,
+   "rel_old_vs_engine": 0.18318625607266292,
+   "rel_new_vs_engine": 0.0,
+   "bug_delta_rmse_vs_signal": 1.0016878394899607
+  },
+  "text_rows": {
+   "cos_old_vs_engine": 0.9161647042448796,
+   "rel_old_vs_engine": 0.4093210923095533,
+   "rel_new_vs_engine": 0.0,
+   "bug_delta_rmse_vs_signal": 1.1561170915401586
+  },
+  "audio_rows": {
+   "cos_old_vs_engine": 0.9494189918657086,
+   "rel_old_vs_engine": 0.3229386438048467,
+   "rel_new_vs_engine": 0.0,
+   "bug_delta_rmse_vs_signal": 1.0762509975208843
+  }
+ },
+ "video_rows_absdelta_sq_corr_with_hw2": 0.152904695140874,
+ "video_rows_absdelta_sq_corr_with_t2": -0.0577938399890204,
+ "notes": {
+  "layout": "b0_layout_positions 920x3 (t,h,w); tap_order unpatched_c_t_h_w (meta.txt); latent t12 h16 w16",
+  "semantics": "new=post-fix emu chain b49 (loads oracle table files, row-exact engine); old=pre-fix chain b49 (emu-generated build_positions table, 89% non-text rows wrong); engine=AC dump block_out",
+  "interpretation": "if bug_delta concentrates on non-text rows and correlates with h/w magnitude, it confirms the build_positions column-mapping root cause (spatial axes corrupted, t-axis intact)"
+ },
+ "wall_s": 0.05
+}

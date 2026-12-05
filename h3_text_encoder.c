@@ -635,6 +635,20 @@ static int text_encode_bf16_impl(
         goto cleanup;
     }
     retire_deferred(&load);
+    if (getenv("H3_TE_DEBUG")) {
+        uint16_t *probe = malloc(hidden_count * sizeof(*probe));
+        if (probe && h3_gpu_tensor_read_bf16(hidden, probe, hidden_count)) {
+            size_t nz = 0;
+            uint16_t mx = 0;
+            for (size_t i = 0; i < hidden_count; i++) {
+                if (probe[i]) nz++;
+                if (probe[i] > mx) mx = probe[i];
+            }
+            fprintf(stderr, "TEDEBUG embed nonzero=%zu/%zu maxbits=0x%04X\n",
+                    nz, hidden_count, mx);
+        }
+        free(probe);
+    }
     for (size_t index = 0; index < span_count; index++) {
         const h3_text_vision_span *span = &spans[index];
         if (!h3_gpu_tensor_write_bf16_range(
@@ -681,6 +695,21 @@ static int text_encode_bf16_impl(
                           "layer stream submit", layer);
 
         retire_deferred(&load);
+        if (getenv("H3_TE_DEBUG") && (layer == 0 || layer == layer_count - 1)) {
+            uint16_t *probe = malloc(hidden_count * sizeof(*probe));
+            if (probe &&
+                h3_gpu_tensor_read_bf16(hidden, probe, hidden_count)) {
+                size_t nz = 0;
+                uint16_t mx = 0;
+                for (size_t i = 0; i < hidden_count; i++) {
+                    if (probe[i]) nz++;
+                    if (probe[i] > mx) mx = probe[i];
+                }
+                fprintf(stderr, "TEDEBUG layer=%d nonzero=%zu/%zu maxbits=0x%04X\n",
+                        layer, nz, hidden_count, mx);
+            }
+            free(probe);
+        }
         if (!layer_ok) {
             prefetch_slots_retire(slots, prefetch_depth);
             goto cleanup;

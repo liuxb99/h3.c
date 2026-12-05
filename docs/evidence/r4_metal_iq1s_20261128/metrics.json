@@ -1,0 +1,304 @@
+{
+  "run": "R4 Metal IQ1_S fused kernel \u2014 3-way + scan + negatives + bench x2 + bf16",
+  "repo_head_gitstamp": "079cc3781846e8a654beb92dd3a58144ffde71ed",
+  "model_sha256": "76f1d0bcc9052978489814004b0aaefd1a60fc8b7b8223029749085915b2946f",
+  "stage_rcs": {
+    "select": 0,
+    "oracle_metal": 0,
+    "oracle_cpu": 0,
+    "test": 0,
+    "bf16": 2,
+    "sha": 0
+  },
+  "swap_used_mb_before": 1877.94,
+  "swap_used_mb_after": 1877.94,
+  "cases": [
+    {
+      "case": "registry",
+      "rc": 0,
+      "pass": true,
+      "detail": "None types checked, 0 mismatches"
+    },
+    {
+      "case": "scan_532_tensor_shapes",
+      "rc": 0,
+      "pass": true,
+      "detail": "532/None bound, 0 geom viol, iq1_s 208 (3913.7 MB), footprint delta 0.7 MB"
+    },
+    {
+      "case": "3way:model.diffusion_model.blocks.0.attn.out_proj.weight",
+      "rc": 0,
+      "pass": true,
+      "oracle_metal_present": true,
+      "oracle_cpu_present": true,
+      "mine_vs_cpuref": {
+        "max_abs": 5.245e-05,
+        "rel": 6.064e-07
+      },
+      "mine_vs_sdcpp_metal": {
+        "max_abs": 0.04917,
+        "rel": 0.0005687
+      },
+      "mine_vs_sdcpp_cpu": {
+        "max_abs": 0.4495,
+        "rel": 0.005187
+      },
+      "nan_mine": 0
+    },
+    {
+      "case": "3way:model.diffusion_model.blocks.0.attn.qkv_proj.weight",
+      "rc": 0,
+      "pass": true,
+      "oracle_metal_present": true,
+      "oracle_cpu_present": true,
+      "mine_vs_cpuref": {
+        "max_abs": 0.0001221,
+        "rel": 1.178e-06
+      },
+      "mine_vs_sdcpp_metal": {
+        "max_abs": 0.05829,
+        "rel": 0.0005626
+      },
+      "mine_vs_sdcpp_cpu": {
+        "max_abs": 0.4115,
+        "rel": 0.003972
+      },
+      "nan_mine": 0
+    },
+    {
+      "case": "3way:model.diffusion_model.blocks.0.mlp.fc1.weight",
+      "rc": 0,
+      "pass": true,
+      "oracle_metal_present": true,
+      "oracle_cpu_present": true,
+      "mine_vs_cpuref": {
+        "max_abs": 0.0001755,
+        "rel": 9.715e-07
+      },
+      "mine_vs_sdcpp_metal": {
+        "max_abs": 0.0764,
+        "rel": 0.0004231
+      },
+      "mine_vs_sdcpp_cpu": {
+        "max_abs": 0.5058,
+        "rel": 0.002799
+      },
+      "nan_mine": 0
+    },
+    {
+      "case": "3way:model.diffusion_model.blocks.0.mlp.fc2.weight",
+      "rc": 0,
+      "pass": true,
+      "oracle_metal_present": true,
+      "oracle_cpu_present": true,
+      "mine_vs_cpuref": {
+        "max_abs": 0.0001583,
+        "rel": 9.907e-07
+      },
+      "mine_vs_sdcpp_metal": {
+        "max_abs": 0.09415,
+        "rel": 0.0005893
+      },
+      "mine_vs_sdcpp_cpu": {
+        "max_abs": 0.8366,
+        "rel": 0.005228
+      },
+      "nan_mine": 0
+    },
+    {
+      "case": "3way:model.diffusion_model.blocks.1.attn.out_proj.weight",
+      "rc": 0,
+      "pass": true,
+      "oracle_metal_present": true,
+      "oracle_cpu_present": true,
+      "mine_vs_cpuref": {
+        "max_abs": 7.439e-05,
+        "rel": 7.044e-07
+      },
+      "mine_vs_sdcpp_metal": {
+        "max_abs": 0.05057,
+        "rel": 0.000479
+      },
+      "mine_vs_sdcpp_cpu": {
+        "max_abs": 0.5457,
+        "rel": 0.005169
+      },
+      "nan_mine": 0
+    },
+    {
+      "case": "3way:model.diffusion_model.blocks.1.attn.qkv_proj.weight",
+      "rc": 0,
+      "pass": true,
+      "oracle_metal_present": true,
+      "oracle_cpu_present": true,
+      "mine_vs_cpuref": {
+        "max_abs": 0.0001984,
+        "rel": 1.467e-06
+      },
+      "mine_vs_sdcpp_metal": {
+        "max_abs": 0.05825,
+        "rel": 0.000431
+      },
+      "mine_vs_sdcpp_cpu": {
+        "max_abs": 0.4011,
+        "rel": 0.002969
+      },
+      "nan_mine": 0
+    },
+    {
+      "case": "3way:model.diffusion_model.blocks.1.mlp.fc1.weight",
+      "rc": 0,
+      "pass": true,
+      "oracle_metal_present": true,
+      "oracle_cpu_present": true,
+      "mine_vs_cpuref": {
+        "max_abs": 0.0002042,
+        "rel": 1.81e-06
+      },
+      "mine_vs_sdcpp_metal": {
+        "max_abs": 0.07311,
+        "rel": 0.0006485
+      },
+      "mine_vs_sdcpp_cpu": {
+        "max_abs": 0.6731,
+        "rel": 0.005976
+      },
+      "nan_mine": 0
+    },
+    {
+      "case": "3way:model.diffusion_model.blocks.1.mlp.fc2.weight",
+      "rc": 0,
+      "pass": true,
+      "oracle_metal_present": true,
+      "oracle_cpu_present": true,
+      "mine_vs_cpuref": {
+        "max_abs": 0.0002365,
+        "rel": 1.099e-06
+      },
+      "mine_vs_sdcpp_metal": {
+        "max_abs": 0.09276,
+        "rel": 0.0004311
+      },
+      "mine_vs_sdcpp_cpu": {
+        "max_abs": 0.7002,
+        "rel": 0.003256
+      },
+      "nan_mine": 0
+    },
+    {
+      "case": "3way:model.diffusion_model.adaln_t_table",
+      "rc": 0,
+      "pass": true,
+      "oracle_metal_present": true,
+      "oracle_cpu_present": true,
+      "mine_vs_cpuref": {
+        "max_abs": 3.576e-07,
+        "rel": 1.611e-07
+      },
+      "mine_vs_sdcpp_metal": {
+        "max_abs": 0.0,
+        "rel": 0.0
+      },
+      "mine_vs_sdcpp_cpu": {
+        "max_abs": 2.384e-07,
+        "rel": 1.074e-07
+      },
+      "nan_mine": 0
+    },
+    {
+      "case": "3way:model.diffusion_model.blocks.0.adaln_proj.linear.weight",
+      "rc": 0,
+      "pass": true,
+      "oracle_metal_present": true,
+      "oracle_cpu_present": true,
+      "mine_vs_cpuref": {
+        "max_abs": 1.907e-06,
+        "rel": 8.372e-08
+      },
+      "mine_vs_sdcpp_metal": {
+        "max_abs": 0.0001365,
+        "rel": 5.991e-06
+      },
+      "mine_vs_sdcpp_cpu": {
+        "max_abs": 0.006094,
+        "rel": 0.0002675
+      },
+      "nan_mine": 0
+    },
+    {
+      "case": "negatives:bf16_real_rejected_by_dispatcher",
+      "rc": 0,
+      "pass": true,
+      "detail": "no GGUF Metal kernel for ggml type 30 (bf16) on tensor 'model.diffusion_model.blocks.0.attn.k_norm.weight' (registered: 19 iq1_s fused; 0/1/8 fp32-expansion oracle)"
+    },
+    {
+      "case": "negatives:synthetic_type_29_rejected",
+      "rc": 0,
+      "pass": true,
+      "detail": "tensor 'model.diffusion_model.blocks.0.attn.out_proj.weight' (ggml type 29 iq1_m): payload 7526400 B != row-size 8429568 B"
+    },
+    {
+      "case": "negatives:synthetic_type_9999_rejected",
+      "rc": 0,
+      "pass": true,
+      "detail": "tensor 'model.diffusion_model.blocks.0.attn.out_proj.weight' (ggml type 9999): ggml type 9999 is unknown (sd.cpp fork enum supports 0..44 with retired values excluded)"
+    },
+    {
+      "case": "negatives:oracle_expansion_nonresident",
+      "rc": 0,
+      "pass": true,
+      "detail": "weight_bytes 4214930816.0 -> 4216479104.0 (only packed payload 1548288.0 counted; fp32 expansion temp freed per call)"
+    },
+    {
+      "case": "bench:model.diffusion_model.blocks.0.attn.out_proj.weight",
+      "rc": 0,
+      "pass": true,
+      "mine_median_ms": 15.66,
+      "sdcpp_metal_median_ms": 1.225,
+      "sdcpp_cpu_median_ms": 546.962
+    },
+    {
+      "case": "bench:model.diffusion_model.blocks.0.mlp.fc1.weight",
+      "rc": 0,
+      "pass": true,
+      "mine_median_ms": 63.075,
+      "sdcpp_metal_median_ms": 3.682,
+      "sdcpp_cpu_median_ms": 2107.645
+    },
+    {
+      "case": "bf16_regression",
+      "rc": 2,
+      "pass": false,
+      "detail": "make: *** [h3_bf16_tests] Error 1"
+    }
+  ],
+  "bench_vs_sdcpp_oracle": [
+    {
+      "tensor": "model.diffusion_model.blocks.0.attn.out_proj.weight",
+      "tokens": 512,
+      "mine_median_ms": 15.66,
+      "sdcpp_metal_median_ms": 1.225,
+      "sdcpp_cpu_median_ms": 546.962,
+      "speedup_vs_sdcpp_metal": 0.08,
+      "speedup_vs_sdcpp_cpu": 34.93
+    },
+    {
+      "tensor": "model.diffusion_model.blocks.0.mlp.fc1.weight",
+      "tokens": 512,
+      "mine_median_ms": 63.075,
+      "sdcpp_metal_median_ms": 3.682,
+      "sdcpp_cpu_median_ms": 2107.645,
+      "speedup_vs_sdcpp_metal": 0.06,
+      "speedup_vs_sdcpp_cpu": 33.41
+    }
+  ],
+  "summary": {
+    "cases_total": 19,
+    "cases_pass": 18,
+    "3way_tensors_pass": 10,
+    "3way_worst_mine_vs_cpu_ref": 1.81e-06,
+    "3way_worst_mine_vs_sdcpp": 0.005976,
+    "nan_total": 0,
+    "overall_pass": false
+  }
+}

@@ -46,4 +46,21 @@ int h3_ffmpeg_write_av_rgb24_f32(const char *path, const uint8_t *frames,
                                  int channels, int sample_rate,
                                  char *error, size_t error_size);
 
+/* Incremental RGB24 + F32-PCM mux for low-memory generation. The child starts
+ * immediately and the interleaved audio is streamed by a helper thread while
+ * the caller writes video windows frame-by-frame, so no whole-clip RGB buffer
+ * is ever resident. max_video_frames is the exact final frame count. */
+typedef struct h3_ffmpeg_av_pipe h3_ffmpeg_av_pipe;
+h3_ffmpeg_av_pipe *h3_ffmpeg_av_pipe_open(
+    const char *path, int width, int height, int fps,
+    unsigned long long max_video_frames, const float *pcm, int samples,
+    int channels, int sample_rate, char *error, size_t error_size);
+/* Interleaved RGB24 window; may be called from any thread between open and
+ * close as long as frames arrive in presentation order. */
+int h3_ffmpeg_av_pipe_write_video(h3_ffmpeg_av_pipe *pipe, const uint8_t *frames,
+                                  int frame_count, char *error, size_t error_size);
+int h3_ffmpeg_av_pipe_close(h3_ffmpeg_av_pipe *pipe, char *error,
+                            size_t error_size);
+void h3_ffmpeg_av_pipe_abort(h3_ffmpeg_av_pipe *pipe);
+
 #endif
