@@ -15,7 +15,7 @@ say() { echo "$(date '+%F %T') $*" | tee -a "$LOG"; }
 
 wait_admit() { # $1=job $2=ram_gb $3=metal_gb
   while :; do
-    RESP=$(curl -s -m 10 -X POST -H "Authorization: Bearer ***" \
+    RESP=$(curl -s -m 10 -X POST      -H "Authorization: Bearer $TOK" \
       -H 'content-type: application/json' \
       -d "{\"job\":\"$1\",\"peak_ram_gb\":$2,\"peak_metal_gb\":$3,\"priority\":\"low\"}" \
       http://127.0.0.1:8095/admit)
