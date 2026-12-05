@@ -30,7 +30,7 @@ strata_snapshot() {
 peer_busy() {
   local job=$1
   curl -s -m 10 -H "Authorization: Bearer $TOK" \
-    http://127.0.0.1:8095/queue | python3 - "$job" <<'EOF'
+    http://127.0.0.1:8095/queue 2>/dev/null | python3 - "$job" 2>/dev/null <<'EOF'
 import json, sys
 mine = sys.argv[1]
 q = json.load(sys.stdin).get("queue", [])
@@ -47,7 +47,7 @@ wait_admit() {
     PB=$(peer_busy "$job"); PEER=${PB%% *}; PBUSY=${PB#* }
     RESP=$(curl -s -m 10 -X POST -H "Authorization: Bearer $TOK" \
       -H 'content-type: application/json' \
-      -d "{\"job\":\"$job\",\"peak_ram_gb\":60,\"peak_metal_gb\":110,\"priority\":\"low\"}" \
+      -d "{\"job\":\"$job\",\"peak_ram_gb\":25,\"peak_metal_gb\":85,\"priority\":\"low\"}" \
       http://127.0.0.1:8095/admit)
     VERDICT=$(echo "$RESP" | python3 -c 'import json,sys;print(json.load(sys.stdin)["verdict"])' 2>/dev/null || echo ERROR)
     if [ "$PEER" = BUSY ]; then VERDICT="QUEUE($PBUSY)"; fi
@@ -88,7 +88,7 @@ run_variant() {
 
 strata_snapshot before
 BASE_SHA=$(git -C scratch/r11_base rev-parse HEAD 2>/dev/null)
-[ "$BASE_SHA" = "$(git rev-parse HEAD~2)" ] || { say "BASELINE_MISMATCH"; exit 3; }
+[ "$BASE_SHA" = "$(git rev-parse HEAD~3)" ] || { say "BASELINE_MISMATCH"; exit 3; }
 say "base binary verified at pre-R11 tip $BASE_SHA"
 run_variant base scratch/r11_base/h3 --ssd-streaming
 run_variant d2   ./h3 --ssd-streaming
