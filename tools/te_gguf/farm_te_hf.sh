@@ -19,7 +19,7 @@ mkdir -p "$DST"
 for f in config.json chat_template.json tokenizer.json tokenizer_config.json \
          vocab.json merges.txt preprocessor_config.json \
          video_preprocessor_config.json model.safetensors.index.json \
-         model-*.safetensors; do
+         model-*.safetensors model.safetensors-*; do
     [ -e "$SRC/$f" ] || continue
     ln -sf "$SRC/$f" "$DST/$f"
 done

@@ -160,18 +160,20 @@ def dq_q4k(mm, base, off, n):
     return out.reshape(-1)
 
 def dq_q5k(mm, base, off, n):
+    # port of dequantize_row_q5_K (llama.cpp b13005 ggml-quants.c)
     nblk = n // 256
     raw = np.frombuffer(mm, dtype=np.uint8, count=nblk * 176, offset=base + off)
     m = raw.reshape(nblk, 176)
     d, dmin, sc, mnr = _unpack_kq(m)
-    qh = m[:, 16:48]          # 32 bytes high bits
+    qh = m[:, 16:48]          # 32 high-bit bytes, reused by all 4 groups
     qs = m[:, 48:176]
     lo, hi_ = (qs & 0xF), (qs >> 4)
     out = np.empty((nblk, 8, 32), dtype=np.float32)
     for k in range(4):
         u1, u2 = np.uint8(1 << (2 * k)), np.uint8(2 << (2 * k))
-        bit1 = np.where((qh[:, 32 * k:32 * (k + 1)] & u1) != 0, np.float32(16), np.float32(0))
-        bit2 = np.where((qh[:, 32 * k:32 * (k + 1)] & u2) != 0, np.float32(16), np.float32(0))
+        q32 = qh[:, 0:32]
+        bit1 = np.where((q32 & u1) != 0, np.float32(16), np.float32(0))
+        bit2 = np.where((q32 & u2) != 0, np.float32(16), np.float32(0))
         a = lo[:, 32 * k:32 * (k + 1)].astype(np.float32) + bit1
         b = hi_[:, 32 * k:32 * (k + 1)].astype(np.float32) + bit2
         d1 = d * sc[:, 2 * k].reshape(-1, 1); m1 = dmin * mnr[:, 2 * k].reshape(-1, 1)
@@ -180,8 +182,34 @@ def dq_q5k(mm, base, off, n):
         out[:, 2 * k + 1] = d2 * b - m2
     return out.reshape(-1)
 
-DQ = {0: dq_f32, 1: dq_f16, 30: dq_bf16, 8: dq_q8_0, 12: dq_q4k, 13: dq_q5k}
-BN = {0: 1, 1: 1, 30: 1, 8: 32, 12: 256, 13: 256}
+def dq_q6k(mm, base, off, n):
+    # port of dequantize_row_q6_K: block 210 B = ql[128] qh[64] sc[16] d(fp16)
+    nblk = n // 256
+    raw = np.frombuffer(mm, dtype=np.uint8, count=nblk * 210, offset=base + off)
+    m = raw.reshape(nblk, 210)
+    ql, qh = m[:, 0:128], m[:, 128:192]
+    sc = m[:, 192:208].astype(np.int8).astype(np.float32)
+    d = _f16le_to_f32(np.ascontiguousarray(m[:, 208:210]).view(np.uint16).reshape(nblk, 1))
+    out = np.empty((nblk, 256), dtype=np.float32)
+    p = np.repeat(np.arange(2, dtype=np.int64), 16)  # is = l/16
+    for c in range(2):
+        qlo_a, qlo_b = ql[:, 64 * c:64 * c + 32], ql[:, 64 * c + 32:64 * (c + 1)]
+        qhi_a, qhi_b = qlo_a >> 4, qlo_b >> 4
+        qh32 = qh[:, 32 * c:32 * (c + 1)]
+        lo_a, lo_b = (qlo_a & 0xF), (qlo_b & 0xF)
+        combos = [
+            (lo_a | ((qh32 >> 0) & 3) << 4, p + 0),
+            (lo_b | ((qh32 >> 2) & 3) << 4, p + 2),
+            (qhi_a | ((qh32 >> 4) & 3) << 4, p + 4),
+            (qhi_b | ((qh32 >> 6) & 3) << 4, p + 6),
+        ]
+        for j, (q, sidx) in enumerate(combos):
+            qv = q.astype(np.int8).astype(np.float32) - 32.0
+            out[:, c * 128 + 32 * j:c * 128 + 32 * (j + 1)] = d * sc[:, 8 * c + sidx] * qv
+    return out.reshape(-1)
+
+DQ = {0: dq_f32, 1: dq_f16, 30: dq_bf16, 8: dq_q8_0, 12: dq_q4k, 13: dq_q5k, 14: dq_q6k}
+BN = {0: 1, 1: 1, 30: 1, 8: 32, 12: 256, 13: 256, 14: 256}
 
 # ------------------------------------------------------------- name mapping
 SUF_MAP = {
@@ -190,7 +218,7 @@ SUF_MAP = {
     'self_attn.q_proj.weight': 'attn_q.weight',
     'self_attn.k_proj.weight': 'attn_k.weight',
     'self_attn.v_proj.weight': 'attn_v.weight',
-    'self_attn.o_proj.weight': 'attn_o.weight',
+    'self_attn.o_proj.weight': 'attn_output.weight',
     'self_attn.q_norm.weight': 'attn_q_norm.weight',
     'self_attn.k_norm.weight': 'attn_k_norm.weight',
     'mlp.gate_proj.weight': 'ffn_gate.weight',
@@ -207,8 +235,8 @@ def hf_to_gguf(name):
     if name in TOP_MAP:
         return TOP_MAP[name]
     p = name.split('.')
-    if len(p) > 3 and p[0] == 'model' and p[1] == 'language_model' and p[2] == 'layers':
-        rest = '.'.join(p[3:])
+    if len(p) > 4 and p[0] == 'model' and p[1] == 'language_model' and p[2] == 'layers':
+        rest = '.'.join(p[4:])
         for hf, g in SUF_MAP.items():
             if rest == hf:
                 return 'blk.%s.%s' % (p[3], g)
@@ -243,10 +271,11 @@ def compare(gguf_mm, base, tinfo, orig_f32, label, rows_slice=None):
         elems = nr * n0
         # ggml rows are contiguous in dims[0]; quantized blocks row-aligned
         per_row = n0 // BN[gt]
-        bpf = {0: 4, 1: 2, 30: 2, 8: 34, 12: 144, 13: 176}[gt]
+        bpf = {0: 4, 1: 2, 30: 2, 8: 34, 12: 144, 13: 176, 14: 210}[gt]
         row_bytes = per_row * bpf
         deq = DQ[gt](gguf_mm, base, off + r0 * row_bytes, elems)
-        o = orig_f32.reshape(-1, orig_f32.shape[-1])[r0:r0 + nr].reshape(-1)
+        # orig arrives flat (read_orig_bf16); HF row-major rows = n0 wide
+        o = orig_f32.reshape(-1, n0)[r0:r0 + nr].reshape(-1)
     else:
         n = int(np.prod(dims))
         deq = DQ[gt](gguf_mm, base, off, n)
