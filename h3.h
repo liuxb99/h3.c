@@ -126,12 +126,21 @@ typedef struct {
     h3_frame_callback on_frame;
     h3_progress_callback on_progress;
     void *callback_opaque;
+    /* R17 external conditioning lifecycle. dump_cond_path exports the
+     * computed text conditioning as a self-describing H3C1 file;
+     * cond_file_path replays such a file and skips the text encoder
+     * entirely; unload_te_after_encode logs the measured resident
+     * footprint once the text encoder's weights are released. */
+    const char *dump_cond_path;
+    const char *cond_file_path;
+    int unload_te_after_encode;
 } h3_params;
 
 #define H3_PARAMS_DEFAULT { \
     H3_DEFAULT_WIDTH, H3_DEFAULT_HEIGHT, H3_DEFAULT_FRAMES, H3_DEFAULT_STEPS, \
     UINT64_C(42), NULL, NULL, NULL, NULL, 0, H3_REFERENCE_IMAGE_MATCH, \
-    1, H3_DEFAULT_DIT_LAYERS, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, NULL, NULL, NULL \
+    1, H3_DEFAULT_DIT_LAYERS, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, \
+    0, 0, 0, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, 0 \
 }
 
 typedef struct {
