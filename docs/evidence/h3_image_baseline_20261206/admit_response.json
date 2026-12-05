@@ -1,0 +1,1 @@
+{"verdict": "QUEUE", "reasons": ["predicted swap 20GB > warn 10GB", "WARN wired 47% (Metal-pinned, incompressible)"], "committed_gb": 87.2, "snapshot": {"swap_used_gb": 20.44, "swapfile_cnt": 21, "compressed_frac": 0.142, "wired_frac": 0.474, "disk_free_gb": 295.1, "avail_frac": 0.114, "free_gb": 0.18}}

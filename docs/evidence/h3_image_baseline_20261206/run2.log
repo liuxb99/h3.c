@@ -1,0 +1,54 @@
+[I] loading model from '/Volumes/SSD2T/models/sd/dreamshaper_8.safetensors' --- diffusion_engine.cpp:685
+[I] load /Volumes/SSD2T/models/sd/dreamshaper_8.safetensors using safetensors format --- model_loader.cpp:222
+[I] Version: SD 1.x  --- diffusion_engine.cpp:975
+[I] auto-fit plan: --- backend_fit.cpp:323
+[I]   devices: --- backend_fit.cpp:324
+[I]     MTL0         Apple M5 Max                     free 110100 MiB, budget 109588 MiB --- backend_fit.cpp:328
+[I]     RAM          free  23277 MiB, params budget  20949 MiB --- backend_fit.cpp:334
+[I]   compute-device weight cache priority: diffusion > te > vae --- backend_fit.cpp:336
+[I]   components (params: compute device -> RAM -> other GPU -> disk): --- backend_fit.cpp:337
+[I]     DiT          params   1639 MiB, compute reserve  2048 MiB -> compute MTL0, params MTL0 --- backend_fit.cpp:348
+[I]     Conditioner  params    234 MiB, compute reserve  2048 MiB -> compute MTL0, params MTL0 --- backend_fit.cpp:348
+[I]     VAE          params    159 MiB, compute reserve  1024 MiB -> compute MTL0, params MTL0 --- backend_fit.cpp:348
+[I] auto-fit: --backend "diffusion=MTL0,te=MTL0,vae=MTL0" --- backend_fit.cpp:477
+[I] ggml: ggml_metal_init: allocating
+[I] ggml: ggml_metal_init: found device: Apple M5 Max
+[I] ggml: ggml_metal_init: picking default device: Apple M5 Max
+[I] ggml: ggml_metal_init: use fusion         = true
+[I] ggml: ggml_metal_init: use concurrency    = true
+[I] ggml: ggml_metal_init: use graph optimize = true
+[I] Weight type stat:                      f16: 1130 |     i32: 1     --- diffusion_engine.cpp:1548
+[I] Conditioner weight type stat:          f16: 196  |     i32: 1     --- diffusion_engine.cpp:1549
+[I] Diffusion model weight type stat:      f16: 686   --- diffusion_engine.cpp:1550
+[I] VAE weight type stat:                  f16: 248   --- diffusion_engine.cpp:1551
+[I] using VAE for encoding / decoding --- model_builders.cpp:210
+[I] vae decoder: ch = 128 --- auto_encoder_kl.hpp:529
+[I] flash attention auto: MTL0 -> on (probe: normal 2.830 ms, flash 1.932 ms) --- flash_attn.cpp:95
+[I] conv2d direct auto: MTL0 -> off (no implicit GEMM path) --- conv_direct.cpp:90
+[I] conv3d direct auto: MTL0 -> off (no implicit GEMM path) --- conv_direct.cpp:90
+[I] total params memory size = 2035.00MB (VRAM 2035.00MB, RAM 0.00MB): text_encoders 235.06MB(VRAM), diffusion_model 1640.25MB(VRAM), vae 159.68MB(VRAM), controlnet 0.00MB(N/A), extensions 0.00MB(N/A) --- diffusion_engine.cpp:1438
+[I] running in eps-prediction mode --- diffusion_engine.cpp:1467
+[I] generate_image 1024x576 --- image.cpp:869
+[I] get_sigmas with discrete scheduler --- denoiser.hpp:1129
+[I] sampling using Euler A method --- request.cpp:477
+[I] clip build cached graph cut plan done (taking 1 ms) --- ggml_graph_cut.cpp:1042
+  |#############                                     |  48/196 - 130.38MB/s[K  |################################                  | 124/196 - 199.49MB/s[K  |##############################################    | 178/196 - 194.31MB/s[K  |##################################################| 196/196 - 241.23MB/s[K
+[I] loading tensors completed, taking 0.97s (read: 0.79s, memcpy: 0.00s, convert: 0.00s, copy_to_backend: 0.00s) --- model_loader.cpp:1427
+[I] get_learned_condition completed, taking 1.04s --- image.cpp:580
+[I] generating image: 1/1 - seed 43 --- image.cpp:920
+[I] unet build cached graph cut plan done (taking 3 ms) --- ggml_graph_cut.cpp:1042
+  |########                                          | 103/686 - 136.33MB/s[K  |############                                      | 152/686 - 157.97MB/s[K  |##############                                    | 190/686 - 234.15MB/s[K  |#################                                 | 224/686 - 278.18MB/s[K  |#################                                 | 233/686 - 275.33MB/s[K  |###################                               | 255/686 - 279.76MB/s[K  |####################                              | 271/686 - 315.11MB/s[K  |#######################                           | 304/686 - 291.35MB/s[K  |#######################                           | 311/686 - 289.42MB/s[K  |########################                          | 322/686 - 272.60MB/s[K  |##############################                    | 408/686 - 269.80MB/s[K  |###############################                   | 422/686 - 292.57MB/s[K  |#################################                 | 442/686 - 290.18MB/s[K  |##################################                | 456/686 - 278.73MB/s[K  |###################################               | 477/686 - 294.71MB/s[K  |#####################################             | 495/686 - 300.80MB/s[K  |######################################            | 520/686 - 305.95MB/s[K  |#######################################           | 535/686 - 305.93MB/s[K  |############################################      | 594/686 - 312.16MB/s[K  |################################################  | 657/686 - 318.64MB/s[K  |##################################################| 686/686 - 317.28MB/s[K
+[I] loading tensors completed, taking 5.17s (read: 4.87s, memcpy: 0.00s, convert: 0.00s, copy_to_backend: 0.03s) --- model_loader.cpp:1427
+  |==>                                               |  1/20 -   7.62s/it - ETA 02:24[K  |=====>                                            |  2/20 -   2.36s/it - ETA 01:29[K  |=======>                                          |  3/20 -   2.32s/it - ETA 01:09[K  |==========>                                       |  4/20 -   2.22s/it - ETA 00:58[K  |============>                                     |  5/20 -   2.31s/it - ETA 00:50[K  |===============>                                  |  6/20 -   2.29s/it - ETA 00:44[K  |=================>                                |  7/20 -   2.34s/it - ETA 00:39[K  |====================>                             |  8/20 -   1.63s/it - ETA 00:34[K  |======================>                           |  9/20 -   1.30s/it - ETA 00:29[K  |=========================>                        | 10/20 -   1.33s/it - ETA 00:25[K  |===========================>                      | 11/20 -   1.00s/it - ETA 00:21[K  |==============================>                   | 12/20 -   1.47s/it - ETA 00:18[K  |================================>                 | 13/20 -   1.29s/it - ETA 00:15[K  |===================================>              | 14/20 -   1.32s/it - ETA 00:13[K  |=====================================>            | 15/20 -   1.30s/it - ETA 00:10[K  |========================================>         | 16/20 -   1.32s/it - ETA 00:08[K  |==========================================>       | 17/20 -   1.33s/it - ETA 00:06[K  |=============================================>    | 18/20 -   1.32s/it - ETA 00:04[K  |===============================================>  | 19/20 -   1.33s/it - ETA 00:01[K  |==================================================| 20/20 -   1.36s/it[K
+[I] sampling completed, taking 38.75s --- image.cpp:953
+[I] generating 1 latent images completed, taking 38.75s --- image.cpp:967
+[I] decoding 1 latents --- image.cpp:605
+[I] vae build cached graph cut plan done (taking 0 ms) --- ggml_graph_cut.cpp:1042
+  |###                                               |   6/140 -   0.00MB/s[K  |#######                                           |  17/140 -   2.09MB/s[K  |#######                                           |  17/140 -   1.36MB/s[K  |########                                          |  22/140 -   1.98MB/s[K  |#############                                     |  35/140 -   1.58MB/s[K  |#############                                     |  35/140 -   1.31MB/s[K  |#################                                 |  45/140 -   1.61MB/s[K  |#######################                           |  63/140 -   6.18MB/s[K  |#######################                           |  64/140 -   5.48MB/s[K  |###########################                       |  74/140 -   8.96MB/s[K  |#################################                 |  90/140 -  10.28MB/s[K  |#################################                 |  90/140 -   9.57MB/s[K  |#########################################         | 114/140 -  13.56MB/s[K  |##############################################    | 127/140 -  18.81MB/s[K  |##################################################| 140/140 -  24.42MB/s[K
+[I] loading tensors completed, taking 3.87s (read: 3.73s, memcpy: 0.00s, convert: 0.00s, copy_to_backend: 0.00s) --- model_loader.cpp:1427
+[I] latent 1 decoded, taking 9.27s --- image.cpp:671
+[I] decode_first_stage completed, taking 9.27s --- image.cpp:675
+[I] generate_image completed in 49.06s --- image.cpp:1140
+[I] ggml: ggml_metal_free: deallocating
+[I] save result image 0 to 'baseline_02.png' (success) --- main.cpp:495
+[I] 1/1 images saved --- main.cpp:571

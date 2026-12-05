@@ -37,3 +37,17 @@
 - 普查（本輪）：gate 事件 2672 = QUEUE 2359 + DENY 313，**ADMIT 0**；圖片類命名的閘門事件 **0 筆**（唯一 sd-cli 事件是 12-06 06:33 h3c CPU oracle，DENY，committed 85.5GB）。
 - 圖片專案腳本 grep `admit` = 0 命中 → 圖片從未向 rgov 申報。INFERENCE（強）：圖片「能跑」在治理面上＝**从未被閘門擋過**；在物理面上＝引擎佔用小（0.7–3.3GB 級）。
 - 當時水位：UNKNOWN——rgov 11-28 才有 metrics，圖片專案（11-15～11-26）無樣本；panic 事件檔（11-25 watchdog）表明引擎時代無閘門跑法曾造成 panic，閘門因此而立。
+- 補強證據（本輪實測 grep）：`tangshi-shanju-20261115-v1/keyframe-01/02.receipt.json` note 欄明載 `model=flux_3_klein_q8p.ckpt / Draw Things local`；`doueyuan-20261115-v2/qc/doue-recipe-v2.json` argv 含 `draw-things-cli`＋`flux_3_klein_q8p`×3。模型檔實存：`~/models/drawthings/flux_3_klein_q8p.ckpt` 5.94GB、`flux_2_klein_4b_q6p.ckpt` 3.1GB。
+
+## 2. 當下實測基線（2026-12-06 07:07–07:19，證據 `docs/evidence/h3_image_baseline_20261206/`）
+
+選路：**sd-cli + dreamshaper_8.safetensors 2.1GB**（mflux 當下未安裝，故取 sd-cli 最小既有模型；1024×576 ≤1024px，20 步，`-W` 大寫、`--batched-cfg off`，照 skill 已驗收 flag）。
+
+- 誠實 admit 一次（`peak_ram 4 / peak_metal 2`）→ **QUEUE**（`predicted swap 20GB > warn 10GB`＋`WARN wired 47%`，committed 87.2GB）→ 不重試、照常跑＝**未經閘門放行**（與歷史圖片同待遇）。
+- 命令：`/opt/homebrew/bin/sd-cli -m /Volumes/SSD2T/models/sd/dreamshaper_8.safetensors -W 1024 -H 576 -p "…" -n 1 --seed 42|43 --batched-cfg off -o baseline_0N.png`（`/usr/bin/time -l` 包裹）。
+- 結果：兩張皆成功（`baseline_01.png` 846KB / `baseline_02.png` 996KB）。
+  - run1：wall 174.1s（含模型載入＋Metal pipeline 編譯），`generate_image 169.53s`；max RSS 2,604,187,648 B＝**2.43GiB**，peak footprint 2.60GiB。
+  - run2（暖）：wall 49.4s，`generate_image 49.06s`；max RSS 2.45GiB。（比 skill 歷史 25s/張慢一倍——當下 swap 凍結＋wired 飽和環境下的一致衰退，INFERENCE。）
+- 系統反應（sampler.csv 35 樣本＋前後 snapshot）：swap used 18.93→20.93GB（總量 20480→21504MB＝**跑圖過程中新建了一個 swapfile**，macOS ratchet）；wired 60.9→**峰值 66.7GB**→exit 後回落 61.2GB（sd-cli 的 Metal 佔用是 wired 的主要增量，可完全釋放）。
+- Strata 全程無擾（保護令合規）：`/v1/models` sha `f38e9802779e` pre/mid/post 三點恆定；probe tok/s 8.2→30.4→35.9、e2e 2.24→0.93→0.52s（mid 正值 denoise 高峰，解碼反而更快）；RSS 64.5→60.8GB（反降）。**單張圖片級 Metal 工作與 Strata 62.6GB pinned 共存無礙——當下即時重現了歷史可行性。**
+- Metal 預算（run.err）：`recommendedMaxWorkingSetSize = 115448MB`、`use residency sets = true`（ggml MetalResidency，weights 駐留 GPU，keep_alive 180s）。
