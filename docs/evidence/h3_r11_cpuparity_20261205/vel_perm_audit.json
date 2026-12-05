@@ -1,0 +1,149 @@
+{
+ "euler_law_prefix_residual_rel": 1.4187133956511389e-07,
+ "scan_combos": 1950,
+ "top10": [
+  {
+   "cos": 0.841833,
+   "layout": "c-major (26,12,16,16)",
+   "excluded_channels": [
+    24,
+    25
+   ],
+   "sign": 1.0,
+   "normratio_eng_over_ora": 1.257
+  },
+  {
+   "cos": 0.823972,
+   "layout": "c-major (26,12,16,16)",
+   "excluded_channels": [
+    23,
+    24
+   ],
+   "sign": 1.0,
+   "normratio_eng_over_ora": 1.2792
+  },
+  {
+   "cos": 0.808053,
+   "layout": "c-major (26,12,16,16)",
+   "excluded_channels": [
+    23,
+    25
+   ],
+   "sign": 1.0,
+   "normratio_eng_over_ora": 1.2559
+  },
+  {
+   "cos": 0.791312,
+   "layout": "c-major (26,12,16,16)",
+   "excluded_channels": [
+    22,
+    24
+   ],
+   "sign": 1.0,
+   "normratio_eng_over_ora": 1.2856
+  },
+  {
+   "cos": 0.785437,
+   "layout": "c-major (26,12,16,16)",
+   "excluded_channels": [
+    22,
+    23
+   ],
+   "sign": 1.0,
+   "normratio_eng_over_ora": 1.2844
+  },
+  {
+   "cos": 0.775843,
+   "layout": "c-major (26,12,16,16)",
+   "excluded_channels": [
+    22,
+    25
+   ],
+   "sign": 1.0,
+   "normratio_eng_over_ora": 1.262
+  },
+  {
+   "cos": 0.741944,
+   "layout": "c-major (26,12,16,16)",
+   "excluded_channels": [
+    21,
+    22
+   ],
+   "sign": 1.0,
+   "normratio_eng_over_ora": 1.2791
+  },
+  {
+   "cos": 0.741418,
+   "layout": "c-major (26,12,16,16)",
+   "excluded_channels": [
+    21,
+    24
+   ],
+   "sign": 1.0,
+   "normratio_eng_over_ora": 1.2739
+  },
+  {
+   "cos": 0.735645,
+   "layout": "c-major (26,12,16,16)",
+   "excluded_channels": [
+    21,
+    23
+   ],
+   "sign": 1.0,
+   "normratio_eng_over_ora": 1.2728
+  },
+  {
+   "cos": 0.727112,
+   "layout": "c-major (26,12,16,16)",
+   "excluded_channels": [
+    21,
+    25
+   ],
+   "sign": 1.0,
+   "normratio_eng_over_ora": 1.2509
+  }
+ ],
+ "baseline_trunc_first24_cmajor_cos": 0.841833,
+ "best": {
+  "layout": "c-major (26,12,16,16)",
+  "excluded": [
+   24,
+   25
+  ],
+  "sign": 1.0,
+  "cos": 0.841833,
+  "normratio": 1.257,
+  "perchannel_cos": [
+   0.8917,
+   0.9182,
+   0.9399,
+   0.9053,
+   0.7102,
+   0.8543,
+   0.7568,
+   0.8362,
+   0.9287,
+   0.8862,
+   0.8872,
+   0.9149,
+   0.8757,
+   0.8817,
+   0.7301,
+   0.9449,
+   0.9068,
+   0.6571,
+   0.7104,
+   0.8974,
+   0.9698,
+   0.8984,
+   0.8845,
+   0.7867
+  ],
+  "den_domain": {
+   "cos_eng_x0_vs_ora_den": 0.148926,
+   "normratio": 0.9986
+  }
+ },
+ "engine_euler_closure_cos": -0.803541,
+ "sign_leg_pred_vs_modelraw_cos": -1.0
+}
