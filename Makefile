@@ -326,3 +326,8 @@ clean:
 # the generated .d file, breaking the link (2026-11-28). Keep prerequisites .o-only.
 probe_sidecar: probe_sidecar.o h3_weights.o h3_safetensors.o h3_gpu.o
 	$(CC) -o $@ $^ $(LDLIBS)
+
+# R10-iter: TE-free conditioning synthesizer (.o-only prerequisites, same
+# SDKSettings.json .d pitfall as probe_sidecar above).
+cond_synth: tools/cond_synth.o h3_cond_io.o
+	$(CC) -o $@ $^ $(LDLIBS)

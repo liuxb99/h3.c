@@ -134,13 +134,17 @@ typedef struct {
     const char *dump_cond_path;
     const char *cond_file_path;
     int unload_te_after_encode;
+    /* R10-iter: set when --frames/--seconds were given explicitly.  The
+     * cond-file path rejects frame-bearing cond files only in that case
+     * (stored text conditioning is frame-count independent). */
+    int frames_explicit;
 } h3_params;
 
 #define H3_PARAMS_DEFAULT { \
     H3_DEFAULT_WIDTH, H3_DEFAULT_HEIGHT, H3_DEFAULT_FRAMES, H3_DEFAULT_STEPS, \
     UINT64_C(42), NULL, NULL, NULL, NULL, 0, H3_REFERENCE_IMAGE_MATCH, \
     1, H3_DEFAULT_DIT_LAYERS, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, \
-    0, 0, 0, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, 0 \
+    0, 0, 0, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, 0, 0 \
 }
 
 typedef struct {

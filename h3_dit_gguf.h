@@ -66,6 +66,13 @@ typedef struct {
 h3_dit_gguf *h3_dit_gguf_scan(const char *gguf_path,
                               char *error, size_t error_size);
 
+/* R10-iter TE adapter: open a text-encoder GGUF (llama-style tensor
+   names) with the names registered as-is.  Rows/cols already in engine
+   order (out x in); see h3_dit_gguf.c for the byte-order rationale.
+   Expand/bind APIs below then behave the same as on a DiT binding. */
+h3_dit_gguf *h3_dit_gguf_scan_te(const char *gguf_path, char *error,
+                                 size_t error_size);
+
 size_t h3_dit_gguf_entry_count(const h3_dit_gguf *g);
 const h3_dit_gguf_entry *h3_dit_gguf_entry_at(const h3_dit_gguf *g,
                                               size_t index);

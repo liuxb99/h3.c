@@ -37,12 +37,69 @@ int h3_weights_gguf_packed_iq1s(const char *name) {
     return gguf_fallback_iq1s(name);
 }
 
+/* R10-iter: second GGUF binding for the text encoder (H3_TE_GGUF_DIR
+   path in h3.c).  The DiT fallback above answers engine-registry names;
+   this one answers the HF-style TE names after aliasing. */
+static const h3_dit_gguf *g_te_gguf_fallback;
+
+void h3_weights_set_te_gguf_fallback(const void *binding) {
+    g_te_gguf_fallback = (const h3_dit_gguf *)binding;
+}
+
+/* HF(Qwen-style) -> GGUF(llama-style) tensor-name alias for the TE
+   adapter.  Mirrors convert_hf_to_gguf's mapping, including the swap:
+   the pre-attention norm lives in attn_norm, the post-attention one in
+   ffn_norm.  Returns 1 with *out filled, 0 when there is no TE alias. */
+int h3_te_gguf_map_name(const char *engine_name, char *out, size_t cap) {
+    static const struct {
+        const char *hf_tail;
+        const char *gguf_tail;
+    } tails[] = {
+        {"self_attn.q_proj.weight", "attn_q.weight"},
+        {"self_attn.k_proj.weight", "attn_k.weight"},
+        {"self_attn.v_proj.weight", "attn_v.weight"},
+        {"self_attn.o_proj.weight", "attn_output.weight"},
+        {"self_attn.q_norm.weight", "attn_q_norm.weight"},
+        {"self_attn.k_norm.weight", "attn_k_norm.weight"},
+        {"input_layernorm.weight", "attn_norm.weight"},
+        {"post_attention_layernorm.weight", "ffn_norm.weight"},
+        {"mlp.gate_proj.weight", "ffn_gate.weight"},
+        {"mlp.up_proj.weight", "ffn_up.weight"},
+        {"mlp.down_proj.weight", "ffn_down.weight"},
+    };
+    if (!engine_name || !out || cap == 0u) return 0;
+    if (strcmp(engine_name, "model.language_model.embed_tokens.weight") == 0)
+        return snprintf(out, cap, "token_embd.weight") < (int)cap;
+    if (strcmp(engine_name, "model.language_model.norm.weight") == 0)
+        return snprintf(out, cap, "output_norm.weight") < (int)cap;
+    unsigned layer;
+    char tail[128];
+    if (sscanf(engine_name, "model.language_model.layers.%u.%127s",
+               &layer, tail) != 2)
+        return 0;
+    for (size_t i = 0; i < sizeof(tails) / sizeof(tails[0]); i++) {
+        if (strcmp(tail, tails[i].hf_tail) == 0)
+            return snprintf(out, cap, "blk.%u.%s", layer,
+                            tails[i].gguf_tail) < (int)cap;
+    }
+    return 0;
+}
+
 static h3_gpu_tensor *gguf_fallback_tensor(const char *name, h3_gpu *gpu,
                                            int ndim, const uint64_t *shape,
                                            int want_bf16,
                                            char *error, size_t error_size) {
+    const h3_dit_gguf *binding = g_gguf_fallback;
     const h3_dit_gguf_entry *entry =
-        h3_dit_gguf_find(g_gguf_fallback, name);
+        binding ? h3_dit_gguf_find(binding, name) : NULL;
+    if (!entry && g_te_gguf_fallback) {
+        char mapped[192];
+        if (h3_te_gguf_map_name(name, mapped, sizeof mapped)) {
+            const h3_dit_gguf_entry *te =
+                h3_dit_gguf_find(g_te_gguf_fallback, mapped);
+            if (te) { entry = te; binding = g_te_gguf_fallback; }
+        }
+    }
     if (!entry) return NULL;
     if (entry->disp == H3_GGUF_DISP_IQ1S_METAL) {
         fail(error, error_size,
@@ -63,7 +120,11 @@ static h3_gpu_tensor *gguf_fallback_tensor(const char *name, h3_gpu *gpu,
         return NULL;
     }
     size_t elements = (size_t)rows * (size_t)columns;
-    if (elements > (64u << 20)) {
+    /* The TE adapter also answers token_embd (151936 x 5120 = 778M
+       elements): widening it costs ~3.4 GB host f32 + 1.6 GB bf16
+       transiently; keep that headroom only for the TE binding. */
+    if (elements > (binding == g_te_gguf_fallback ? (820u << 20)
+                                                  : (64u << 20))) {
         fail(error, error_size, "GGUF fallback tensor %s too large (%zu)",
              name, elements);
         return NULL;
@@ -74,7 +135,7 @@ static h3_gpu_tensor *gguf_fallback_tensor(const char *name, h3_gpu *gpu,
              name);
         return NULL;
     }
-    int ok = h3_dit_gguf_expand_f32(g_gguf_fallback, entry->engine_name,
+    int ok = h3_dit_gguf_expand_f32(binding, entry->engine_name,
                                     host, elements, error, error_size);
     if (!ok) { free(host); return NULL; }
     h3_gpu_tensor *result = NULL;

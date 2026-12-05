@@ -17,6 +17,8 @@
 #define GGML_T_F16   1u
 #define GGML_T_IQ1S  19u
 #define GGML_T_BF16  30u
+#define GGML_T_Q4K   12u   /* h3_ggml_traits: {12, 256 elems, 144 bytes} */
+#define GGML_T_Q6K   14u   /* h3_ggml_traits: {14, 256 elems, 210 bytes} */
 
 #define GGUF_PREFIX "model.diffusion_model."
 #define H3_GGUF_IQ1S_BLOCK_ELEMS 256u
@@ -263,6 +265,78 @@ h3_dit_gguf *h3_dit_gguf_scan(const char *gguf_path, char *error, size_t error_s
     return g;
 }
 
+/* R10-iter TE adapter: register every GGUF tensor as-is — no DiT
+   namespace, no per-tensor table.  Rows/cols use the engine order
+   (out x in): GGML stores [in, out] column-major, so the payload bytes
+   read as [out][in] row-major — byte-identical to the HF safetensors
+   layout the engine TE was built against.  Names pass through (the
+   HF->GGML alias lives in h3_weights.c); unsupported quant types fail
+   closed naming the tensor.  expand_f32 / metal bind then work on the
+   same entry table as the DiT path. */
+h3_dit_gguf *h3_dit_gguf_scan_te(const char *gguf_path, char *error,
+                                 size_t error_size) {
+    error[0] = '\0';
+    h3_dit_gguf *g = calloc(1u, sizeof(*g));
+    if (!g) {
+        fail_at(error, error_size, "h3_dit_gguf: out of memory");
+        return NULL;
+    }
+    if (!h3_gguf_open(gguf_path, &g->store, error, error_size)) {
+        free(g);
+        return NULL;
+    }
+    g->entries = calloc(g->store.tensor_count ? g->store.tensor_count : 1u,
+                        sizeof(*g->entries));
+    g->metal = calloc(g->store.tensor_count ? g->store.tensor_count : 1u,
+                      sizeof(*g->metal));
+    if (!g->entries || !g->metal) {
+        fail_at(error, error_size, "h3_dit_gguf: out of memory");
+        h3_dit_gguf_free(g);
+        return NULL;
+    }
+    for (size_t i = 0; i < g->store.tensor_count; i++) {
+        const h3_gguf_tensor *t = h3_gguf_tensor_at(&g->store, i);
+        size_t e = g->entry_count;
+        switch (t->ggml_type) {
+            case GGML_T_F32: case GGML_T_F16: case GGML_T_BF16:
+            case GGML_T_Q4K:  case GGML_T_Q6K: case GGML_T_IQ1S:
+                break;
+            default:
+                /* Not needed by the engine TE (e.g. output.weight q6_k:
+                   the TE stops at hidden states, no lm_head sample).
+                   Left unregistered: a request for it fails closed at
+                   h3_weights with "required weight is absent". */
+                continue;
+        }
+        if (t->ndim == 0u || t->ndim > 2u) {
+            fail_at(error, error_size,
+                    "TE GGUF tensor '%s' has rank %llu (engine TE needs rank 1 or 2)",
+                    t->name, (unsigned long long)t->ndim);
+            h3_dit_gguf_free(g);
+            return NULL;
+        }
+        g->entries[e].gguf_name = t->name;
+        g->entries[e].engine_name = t->name;   /* pass-through */
+        g->entries[e].ggml_type = t->ggml_type;
+        g->entries[e].type_name = t->type_name;
+        if (t->ndim == 1u) {
+            g->entries[e].rows = t->dims[0];
+            g->entries[e].cols = 1u;
+        } else {
+            g->entries[e].rows = t->dims[1];   /* out */
+            g->entries[e].cols = t->dims[0];   /* in  */
+        }
+        g->entries[e].disp = H3_GGUF_DISP_BF16_UPLOAD;
+        g->entry_count = e + 1u;
+    }
+    if (g->entry_count == 0u) {
+        fail_at(error, error_size, "TE GGUF %s registers no usable tensors", gguf_path);
+        h3_dit_gguf_free(g);
+        return NULL;
+    }
+    return g;
+}
+
 size_t h3_dit_gguf_entry_count(const h3_dit_gguf *g) { return g->entry_count; }
 
 const h3_dit_gguf_entry *h3_dit_gguf_entry_at(const h3_dit_gguf *g, size_t index) {
@@ -391,28 +465,16 @@ static float bf16_bits_to_f32(uint16_t b) {
 }
 
 static float f16_to_f32(uint16_t h) {
-    /* IEEE half -> float (finite; subnormal handled via bit math). */
-    uint32_t sign = (uint32_t)(h & 0x8000u) << 16;
-    uint32_t em = h & 0x7FFFu;
-    uint32_t u;
-    if (em == 0u) {
-        if (h == 0u) { u = sign; }
-        else {
-            /* subnormal: normalize */
-            uint32_t m = em;
-            int e = -1;
-            while ((m & 0x400u) == 0u) { m <<= 1; e++; }
-            m = (m & 0x3FFu) << 13;
-            u = sign | ((uint32_t)(127 - 15 - e) << 23) | m;
-        }
-    } else if ((em & 0x7C00u) == 0x7C00u) {
-        u = sign | 0x7F800000u | ((em & 0x3FFu) << 13);
-    } else {
-        u = sign | (((em >> 10) + 112u) << 23) | ((em & 0x3FFu) << 13);
-    }
-    float f;
-    memcpy(&f, &u, sizeof(f));
-    return f;
+    /* IEEE half -> float.  Historically this was hand-rolled bit math
+       that mishandled subnormal halves (an extra implicit 1 after
+       renormalizing — off by ~2x for every block whose super-block d or
+       dmin is subnormal; caught by the tools/te_gguf_ut q4_k/q6_k
+       golden).  Hardware __fp16 conversion is exact for every half
+       value (all halves are representable in float32), subnormals and
+       infinities included, and compiles to a single vcvt instruction. */
+    __fp16 half;
+    memcpy(&half, &h, sizeof half);
+    return (float)half;
 }
 
 static uint16_t f32_to_bf16_rne(float f) {
@@ -422,6 +484,96 @@ static uint16_t f32_to_bf16_rne(float f) {
     u += 0x7FFFu + lsb;
     return (uint16_t)(u >> 16);
 }
+
+/* R10-iter: engine-local q4_k dequant, byte-exact mirror of the
+   strata-ggml reference (third_party/strata-ggml/ggml/src/ggml-quants.c
+   dequantize_row_q4_K + get_scale_min_k4, block_q4_K = {half d; half
+   dmin; uint8 scales[12] 6-bit packed; uint8 qs[128]} = 144 bytes per
+   256 elements).  Same convention as h3_gguf_iq1s_dequant_blocks_ref:
+   re-implemented here for the engine, verified bit-exact against
+   libggml-base's dequantize_row_q4_K by tools/te_gguf_ut. */
+static void q4k_scale_min(int j, const uint8_t *q, uint8_t *d, uint8_t *m) {
+    if (j < 4) {
+        *d = q[j] & 63u; *m = q[j + 4] & 63u;
+    } else {
+        *d = (q[j + 4] & 0xFu) | ((q[j - 4] >> 6) << 4);
+        *m = (q[j + 4] >> 4) | ((q[j - 0] >> 6) << 4);
+    }
+}
+
+/* CPU dequantization references used by the GGUF->f32 expansion below and
+ * by tools/te_gguf_ut.  Kept as byte-faithful transcriptions of the
+ * matching ggml-quants.c scalar rows (q4_K / q6_K): bit-exactness against
+ * the libggml NEON runtime preserves the CPU-parity audit chain. */
+void h3_gguf_q4k_dequant_blocks_ref(const uint8_t *blocks, size_t nblocks,
+                                    float *out) {
+    for (size_t b = 0; b < nblocks; b++) {
+        const uint8_t *blk = blocks + b * 144u;
+        uint16_t d_bits, dm_bits;
+        memcpy(&d_bits, blk, sizeof d_bits);
+        memcpy(&dm_bits, blk + 2, sizeof dm_bits);
+        const float d = f16_to_f32(d_bits);
+        const float dmin = f16_to_f32(dm_bits);
+        const uint8_t *scales = blk + 4;
+        const uint8_t *qs = blk + 16;
+        float *y = out + b * 256u;
+        int is = 0;
+        for (int j = 0; j < 256; j += 64) {
+            uint8_t sc, m;
+            q4k_scale_min(is + 0, scales, &sc, &m);
+            const float d1 = d * (float)sc, m1 = dmin * (float)m;
+            q4k_scale_min(is + 1, scales, &sc, &m);
+            const float d2 = d * (float)sc, m2 = dmin * (float)m;
+            for (int l = 0; l < 32; ++l) *y++ = d1 * (float)(qs[l] & 0xFu) - m1;
+            for (int l = 0; l < 32; ++l) *y++ = d2 * (float)(qs[l] >> 4) - m2;
+            qs += 32; is += 2;
+        }
+    }
+}
+
+#ifdef __clang__
+#pragma STDC FP_CONTRACT ON
+#endif
+
+/* Byte-exact transcription of ggml-quants.c dequantize_row_q6_K (scalar
+   path): block layout ql[128] @0, qh[64] @128, int8 scales[16] @192,
+   half d @208.  Uses the corrected IEEE f16_to_f32 (hardware __fp16);
+   matches the ggml NEON golden bit-for-bit (tools/te_gguf_ut). */
+void h3_gguf_q6k_dequant_blocks_ref(const uint8_t *blocks, size_t nblocks,
+                                    float *out) {
+    for (size_t b = 0; b < nblocks; b++) {
+        const uint8_t *blk = blocks + b * 210u;
+        const uint8_t *ql = blk;
+        const uint8_t *qh = blk + 128u;
+        const int8_t *sc = (const int8_t *)(blk + 192u);
+        uint16_t d_bits;
+        memcpy(&d_bits, blk + 208u, sizeof d_bits);
+        const float d = f16_to_f32(d_bits);
+        float *y = out + b * 256u;
+        for (int n = 0; n < 256; n += 128) {
+            for (int l = 0; l < 32; l++) {
+                const int is = l / 16;
+                const int8_t q1 = (int8_t)((ql[l + 0] & 0xFu) |
+                        (((qh[l] >> 0) & 3u) << 4)) - 32;
+                const int8_t q2 = (int8_t)((ql[l + 32] & 0xFu) |
+                        (((qh[l] >> 2) & 3u) << 4)) - 32;
+                const int8_t q3 = (int8_t)((ql[l + 0] >> 4) |
+                        (((qh[l] >> 4) & 3u) << 4)) - 32;
+                const int8_t q4 = (int8_t)((ql[l + 32] >> 4) |
+                        (((qh[l] >> 6) & 3u) << 4)) - 32;
+                y[l + 0]  = d * (float)sc[is + 0] * (float)q1;
+                y[l + 32] = d * (float)sc[is + 2] * (float)q2;
+                y[l + 64] = d * (float)sc[is + 4] * (float)q3;
+                y[l + 96] = d * (float)sc[is + 6] * (float)q4;
+            }
+            y += 128; ql += 64; qh += 32; sc += 8;
+        }
+    }
+}
+
+#ifdef __clang__
+#pragma STDC FP_CONTRACT ON
+#endif
 
 int h3_dit_gguf_expand_f32(const h3_dit_gguf *g, const char *engine_name,
                            float *dst, size_t dst_capacity_floats,
@@ -470,6 +622,30 @@ int h3_dit_gguf_expand_f32(const h3_dit_gguf *g, const char *engine_name,
                     break;
                 }
                 h3_gguf_iq1s_dequant_blocks_ref(raw, nblocks, dst);
+                break;
+            }
+            case GGML_T_Q4K: {
+                size_t nblocks = elements / 256u;
+                if (nblocks * 144u != (size_t)t->nbytes) {
+                    fail_at(error, error_size,
+                            "'%s' q4_k payload %llu is not block-aligned",
+                            engine_name, (unsigned long long)t->nbytes);
+                    ok = 0;
+                    break;
+                }
+                h3_gguf_q4k_dequant_blocks_ref(raw, nblocks, dst);
+                break;
+            }
+            case GGML_T_Q6K: {
+                size_t nblocks = elements / 256u;
+                if (nblocks * 210u != (size_t)t->nbytes) {
+                    fail_at(error, error_size,
+                            "'%s' q6_k payload %llu is not block-aligned",
+                            engine_name, (unsigned long long)t->nbytes);
+                    ok = 0;
+                    break;
+                }
+                h3_gguf_q6k_dequant_blocks_ref(raw, nblocks, dst);
                 break;
             }
             default:

@@ -383,10 +383,12 @@ int main(int argc, char **argv) {
             case OPT_FRAMES:
                 params.frames = parse_int(optarg, "frames");
                 frames_given = 1;
+                params.frames_explicit = 1;
                 break;
             case OPT_SECONDS:
                 params.frames = frames_from_seconds(optarg);
                 seconds_given = 1;
+                params.frames_explicit = 1;
                 break;
             case OPT_STEPS: params.steps = parse_int(optarg, "steps"); break;
             case OPT_REUSE:
@@ -529,12 +531,16 @@ int main(int argc, char **argv) {
                         "require -p PROMPT\n");
         return 2;
     }
-    if (params.cond_file_path && (frames_given || params.reference_count)) {
+    if (params.cond_file_path && params.reference_count) {
         fprintf(stderr, "h3: --cond-file replays stored text conditioning; "
-                        "frame/reference conditioning with it is not "
-                        "supported yet\n");
+                        "reference conditioning with it is not supported "
+                        "yet\n");
         return 2;
     }
+    if (params.cond_file_path && frames_given)
+        fprintf(stderr, "h3: note: --cond-file + explicit frame count "
+                        "(R10-iter); files that actually carry frame "
+                        "conditioning rows are refused inside the engine\n");
     if (frames_given && seconds_given) {
         fprintf(stderr, "h3: --seconds and --frames are mutually exclusive\n");
         return 2;

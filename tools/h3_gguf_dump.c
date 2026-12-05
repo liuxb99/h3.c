@@ -19,6 +19,7 @@
 #include <string.h>
 
 #include "h3_dit_gguf.h"
+#include "h3_gguf.h"
 
 static int write_raw(const char *out_dir, const char *engine_name,
                      const float *data, size_t elements, char **manifest,
@@ -67,23 +68,37 @@ int main(int argc, char **argv) {
     gguf_path = argv[1];
     mode = argv[2];
 
+    /* R10-iter: --list uses the raw GGUF scan so non-DiT files — the TE
+     * ladder exports carry llama-style tensor names — can be inventoried
+     * too.  The DiT registry scan below would reject any tensor outside
+     * the model.diffusion_model.* space.  --dump keeps the registry path. */
+    if (strcmp(mode, "--list") == 0) {
+        h3_gguf_file file;
+        if (!h3_gguf_open(gguf_path, &file, error, sizeof(error))) {
+            fprintf(stderr, "open failed: %s\n", error);
+            return 1;
+        }
+        const h3_gguf_kv *arch = h3_gguf_kv_find(&file, "general.architecture");
+        for (i = 0; i < file.tensor_count; i++) {
+            const h3_gguf_tensor *t = h3_gguf_tensor_at(&file, i);
+            printf("%-64s\t%-8s\tdims=%llu", t->name, t->type_name,
+                   (unsigned long long)(t->ndim > 0 ? t->dims[0] : 0));
+            for (k = 1; k < (size_t)t->ndim && k < H3_GGUF_MAX_DIMS; k++)
+                printf("x%llu", (unsigned long long)t->dims[k]);
+            printf("\tbytes=%llu\n", (unsigned long long)t->nbytes);
+        }
+        printf("# tensors %zu arch %s\n", file.tensor_count,
+               arch && arch->type == H3_GGUF_KV_STRING ? arch->value.string : "?");
+        h3_gguf_close(&file);
+        return 0;
+    }
+
     g = h3_dit_gguf_scan(gguf_path, error, sizeof(error));
     if (!g) {
         fprintf(stderr, "scan failed: %s\n", error);
         return 1;
     }
     n = h3_dit_gguf_entry_count(g);
-
-    if (strcmp(mode, "--list") == 0) {
-        for (i = 0; i < n; i++) {
-            const h3_dit_gguf_entry *e = h3_dit_gguf_entry_at(g, i);
-            printf("%-64s\t%s\t%-8s\t%llu\t%llu\tdisp=%d\n",
-                   e->engine_name, e->gguf_name, e->type_name,
-                   (unsigned long long)e->rows, (unsigned long long)e->cols, (int)e->disp);
-        }
-        h3_dit_gguf_free(g);
-        return 0;
-    }
 
     if (strcmp(mode, "--dump") != 0) {
         fprintf(stderr, "unknown mode '%s'\n", mode);
