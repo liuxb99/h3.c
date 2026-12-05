@@ -656,9 +656,16 @@ int h3_cond_io_load(const char *path, const char *te_dir,
         "negative_prompt", "tokenizer_id", "tokenizer_sha256",
         "tokenizer_sha256_source", "te_model_sha256", "te_manifest", "mask",
         "conditioned"};
+    /* negative_prompt is present-but-may-be-empty: the writer (above, the
+     * h3_cond_hdr_kv "negative_prompt" call) documents "empty means none"
+     * and emits "" verbatim, so demanding a non-empty value here rejected
+     * every prompt-only dump the engine itself produces (first seen on the
+     * r06_te_q5_k_m_full64.cond first-MP4 run 2026-12-06). All other keys
+     * stay fail-closed non-empty. */
     for (size_t r = 0; r < sizeof(required) / sizeof(required[0]); r++) {
         const char *value = h3_cond_meta_get(meta, meta_count, required[r]);
-        if (!value || !value[0]) {
+        if (!value ||
+            (!value[0] && strcmp(required[r], "negative_prompt") != 0)) {
             h3_cond_fail(error, error_size,
                          "cond-file: required meta key '%s' missing or empty",
                          required[r]);
