@@ -23,5 +23,8 @@ done
 /usr/bin/time -p ./h3_stream_video_vae_test /Volumes/SSD2T/models/AI-h3-metal-MiniMax-H3 full >> "$LOG" 2>&1
 RC=$?
 echo "test exit=$RC" >> "$LOG"
+curl -s -m 10 -X POST -H "Authorization: Bearer $TOK" \
+  -H 'content-type: application/json' -d "{\"id\":\"$JOB\"}" \
+  http://127.0.0.1:8095/unregister >> "$LOG"
 curl -s -m 10 -H "Authorization: Bearer $TOK" http://127.0.0.1:8095/status >> "$LOG"
 exit $RC
