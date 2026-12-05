@@ -974,30 +974,24 @@ int h3_video_vae_decoder_preview(h3_video_vae_decoder *decoder,
     return ok;
 }
 
-int h3_video_vae_decoder_decode(h3_video_vae_decoder *decoder,
+int h3_video_vae_decoder_decode_stream(h3_video_vae_decoder *decoder,
                         const float *normalized_latent, int latent_time,
-                        h3_video_frames *output,
+                        h3_video_frame_sink sink, void *sink_opaque,
                         char *error, size_t error_size) {
-    if (output) memset(output, 0, sizeof(*output));
     if (error && error_size) error[0] = '\0';
-    if (!decoder || !normalized_latent || !output ||
+    if (!decoder || !normalized_latent || !sink ||
         latent_time < CHUNK_LATENT_TIME || (latent_time - 2) % 5) {
-        fail(error, error_size, "invalid resident video VAE decode arguments");
+        fail(error, error_size, "invalid streaming video VAE decode arguments");
         return 0;
     }
     int chunks = (latent_time - 2) / 5;
-    int output_frames = chunks * 17 + 5;
     int pixel_h = decoder->latent_h * SPATIAL_RATIO;
     int pixel_w = decoder->latent_w * SPATIAL_RATIO;
     size_t frame_elements = (size_t)pixel_h * (size_t)pixel_w * 3;
-    size_t output_elements = (size_t)output_frames * frame_elements;
-    float *final_rgb = malloc(output_elements * sizeof(*final_rgb));
     float *temporal_overlap = malloc(5 * frame_elements *
                                      sizeof(*temporal_overlap));
-    if (!final_rgb || !temporal_overlap) {
-        free(final_rgb);
-        free(temporal_overlap);
-        fail(error, error_size, "out of memory retaining decoded video frames");
+    if (!temporal_overlap) {
+        fail(error, error_size, "out of memory for streaming video overlap");
         return 0;
     }
     int ok = 1;
@@ -1014,15 +1008,61 @@ int h3_video_vae_decoder_decode(h3_video_vae_decoder *decoder,
                 decoded.rgb[base + index] = temporal_overlap[base + index] *
                     (1.0f - alpha) + decoded.rgb[base + index] * alpha;
         }
-        memcpy(final_rgb + (size_t)chunk * 17 * frame_elements,
-               decoded.rgb, 17 * frame_elements * sizeof(*final_rgb));
+        if (sink(sink_opaque, decoded.rgb, FIRST_CHUNK_FRAMES, pixel_h,
+                 pixel_w)) {
+            h3_video_frames_free(&decoded);
+            fail(error, error_size, "streaming video frame sink failed");
+            ok = 0;
+            break;
+        }
         memcpy(temporal_overlap, decoded.rgb + 17 * frame_elements,
                5 * frame_elements * sizeof(*temporal_overlap));
         h3_video_frames_free(&decoded);
     }
+    if (ok && sink(sink_opaque, temporal_overlap, 5, pixel_h, pixel_w)) {
+        fail(error, error_size, "streaming video frame sink failed");
+        ok = 0;
+    }
+    free(temporal_overlap);
+    return ok;
+}
+
+static int decoder_collect_window(void *opaque, const float *rgb, int frames,
+                                  int height, int width) {
+    float **collector = (float **)opaque;
+    size_t bytes = (size_t)frames * (size_t)height * (size_t)width * 3 *
+                   sizeof(*rgb);
+    memcpy(*collector, rgb, bytes);
+    *collector += (size_t)frames * (size_t)height * (size_t)width * 3;
+    return 0;
+}
+
+int h3_video_vae_decoder_decode(h3_video_vae_decoder *decoder,
+                        const float *normalized_latent, int latent_time,
+                        h3_video_frames *output,
+                        char *error, size_t error_size) {
+    if (output) memset(output, 0, sizeof(*output));
+    if (error && error_size) error[0] = '\0';
+    if (!decoder || !normalized_latent || !output ||
+        latent_time < CHUNK_LATENT_TIME || (latent_time - 2) % 5) {
+        fail(error, error_size, "invalid resident video VAE decode arguments");
+        return 0;
+    }
+    int chunks = (latent_time - 2) / 5;
+    int output_frames = chunks * 17 + 5;
+    int pixel_h = decoder->latent_h * SPATIAL_RATIO;
+    int pixel_w = decoder->latent_w * SPATIAL_RATIO;
+    size_t frame_elements = (size_t)pixel_h * (size_t)pixel_w * 3;
+    float *final_rgb = malloc(output_frames * frame_elements *
+                              sizeof(*final_rgb));
+    if (!final_rgb) {
+        fail(error, error_size, "out of memory retaining decoded video frames");
+        return 0;
+    }
+    float *cursor = final_rgb;
+    int ok = h3_video_vae_decoder_decode_stream(decoder, normalized_latent,
+        latent_time, decoder_collect_window, &cursor, error, error_size);
     if (ok) {
-        memcpy(final_rgb + (size_t)chunks * 17 * frame_elements,
-               temporal_overlap, 5 * frame_elements * sizeof(*final_rgb));
         output->frames = output_frames;
         output->height = pixel_h;
         output->width = pixel_w;
@@ -1031,7 +1071,6 @@ int h3_video_vae_decoder_decode(h3_video_vae_decoder *decoder,
         ok = h3_gpu_get_stats(decoder->vae.gpu, &output->gpu_stats);
     }
     free(final_rgb);
-    free(temporal_overlap);
     if (!ok) h3_video_frames_free(output);
     return ok;
 }
