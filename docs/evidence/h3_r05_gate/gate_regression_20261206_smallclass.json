@@ -1,0 +1,49 @@
+{
+ "ts": 1796514868,
+ "before": {
+  "models_sha": "f38e9802779e",
+  "ps": "55912 64761840 02-06:05:20"
+ },
+ "after": {
+  "models_sha": "f38e9802779e",
+  "ps": "55912 64761888 02-06:05:21"
+ },
+ "scenarios": {
+  "heavy_40_35": {
+   "verdict": "DENY",
+   "reasons": [
+    "committed 158GB > hard 115GB",
+    "WARN wired 47% (Metal-pinned, incompressible)"
+   ]
+  },
+  "huge_200_60": {
+   "verdict": "DENY",
+   "reasons": [
+    "committed 344GB > hard 115GB",
+    "WARN wired 47% (Metal-pinned, incompressible)"
+   ]
+  },
+  "small_4_2": {
+   "verdict": "ALLOW",
+   "reasons": [
+    "predicted swap 21GB > warn 10GB",
+    "WARN wired 47% (Metal-pinned, incompressible)",
+    "small-class admitted (need 6GB headroom 25GB swap-flat hard-guards-green; precedent 20261206 image baseline)"
+   ]
+  },
+  "small_10_6_over": {
+   "verdict": "QUEUE",
+   "reasons": [
+    "predicted swap 21GB > warn 10GB",
+    "WARN wired 47% (Metal-pinned, incompressible)"
+   ]
+  },
+  "light_2_0_noclass": {
+   "verdict": "QUEUE",
+   "reasons": [
+    "predicted swap 21GB > warn 10GB",
+    "WARN wired 47% (Metal-pinned, incompressible)"
+   ]
+  }
+ }
+}
