@@ -23,10 +23,17 @@
 #include <stdlib.h>
 #include <string.h>
 
+#define ACCELERATE_NEW_LAPACK 1 /* non-ILP64 blasint unchanged; silences
+                                 * the macOS 13.3 cblas deprecation note */
 #include <Accelerate/Accelerate.h>
 
 #include "h3_gpu.h"
 #include "h3_gpu_cpu.h"
+
+/* macOS math.h does not declare the BSD rsqrtf; CPU parity reference uses
+ * the correctly-rounded reciprocal square root (Metal rsqrt is an
+ * approximation class; parity taps tolerate the 1-ulp difference). */
+static float cpu_rsqrtf(float x) { return 1.0f / sqrtf(x); }
 
 #define CPU_GPU_MAGIC    H3_CPU_GPU_MAGIC
 #define CPU_TENSOR_MAGIC H3_CPU_TENSOR_MAGIC
@@ -687,19 +694,6 @@ int h3_gpu_cpu_geglu_f32(h3_gpu *g, h3_gpu_tensor *output,
     return 1;
 }
 
-typedef struct { float lo, hi; } clip_ctx;
-static void k_clip(void *arg, size_t lo, size_t hi) {
-    pair_buf *p = (pair_buf *)arg;
-    clip_ctx *c = (clip_ctx *)p; /* clipped bounds piggyback after data ptrs */
-    (void)c;
-    const float *src = (const float *)p->in;
-    float *dst = (float *)p->out;
-    for (size_t i = lo; i < hi; i++) {
-        float v = src[i];
-        if (v < p->hi) v = p->hi; /* placeholder, replaced below */
-        dst[i] = v;
-    }
-}
 typedef struct { uint8_t *out; const uint8_t *in; float min, max; } clip_full;
 static void k_clip2(void *arg, size_t lo, size_t hi) {
     clip_full *c = (clip_full *)arg;
@@ -714,7 +708,6 @@ int h3_gpu_cpu_clip_f32(h3_gpu *g, h3_gpu_tensor *output,
                         const h3_gpu_tensor *input, uint32_t elements,
                         float minimum, float maximum) {
     h3_cpu_gpu *gpu = CG(g);
-    (void)k_clip;
     if (!cpu_require_elements(gpu, input, elements, "clip input") ||
         !cpu_require_elements(gpu, output, elements, "clip output")) return 0;
     clip_full c = {CT(output)->data, CT(input)->data, minimum, maximum};
@@ -724,10 +717,6 @@ int h3_gpu_cpu_clip_f32(h3_gpu *g, h3_gpu_tensor *output,
 }
 
 /* scale_add: out = residual + branch * scale[column] */
-static void k_scale_add(void *arg, size_t lo, size_t hi) {
-    swiglu_ctx *c = (swiglu_ctx *)arg; /* o=residual base trick below */
-    (void)c;
-}
 typedef struct { uint8_t *out; const uint8_t *res, *br, *sc; size_t width; }
     scale_add_ctx;
 static void k_scale_add2(void *arg, size_t lo, size_t hi) {
@@ -803,7 +792,7 @@ static void k_rms(void *arg, size_t lo, size_t hi) {
                 float v = cpu_bf16_to_f32(x[base + k]);
                 sum = fmaf(v, v, sum);
             }
-            float inv = rsqrtf(sum / (float)w + c->eps);
+            float inv = cpu_rsqrtf(sum / (float)w + c->eps);
             for (size_t k = 0; k < w; k++)
                 o[base + k] = cpu_f32_to_bf16(
                     cpu_bf16_to_f32(x[base + k]) * inv *
@@ -818,7 +807,7 @@ static void k_rms(void *arg, size_t lo, size_t hi) {
             float sum = 0.0f;
             for (size_t k = 0; k < w; k++)
                 sum = fmaf(x[base + k], x[base + k], sum);
-            float inv = rsqrtf(sum / (float)w + c->eps);
+            float inv = cpu_rsqrtf(sum / (float)w + c->eps);
             for (size_t k = 0; k < w; k++)
                 o[base + k] = x[base + k] * inv * nw[k];
         }
@@ -870,7 +859,7 @@ static void k_lnorm(void *arg, size_t lo, size_t hi) {
                 float d = cpu_bf16_to_f32(x[base + k]) - mean;
                 var = fmaf(d, d, var);
             }
-            float inv = rsqrtf(var / (float)w + c->eps);
+            float inv = cpu_rsqrtf(var / (float)w + c->eps);
             for (size_t k = 0; k < w; k++)
                 o[base + k] = cpu_f32_to_bf16(
                     (cpu_bf16_to_f32(x[base + k]) - mean) * inv *
@@ -891,7 +880,7 @@ static void k_lnorm(void *arg, size_t lo, size_t hi) {
                 float d = x[base + k] - mean;
                 var = fmaf(d, d, var);
             }
-            float inv = rsqrtf(var / (float)w + c->eps);
+            float inv = cpu_rsqrtf(var / (float)w + c->eps);
             for (size_t k = 0; k < w; k++)
                 o[base + k] = (x[base + k] - mean) * inv * nw[k] + nb[k];
         }
@@ -947,7 +936,7 @@ static void k_adaln(void *arg, size_t lo, size_t hi) {
                 float v = cpu_bf16_to_f32(x[base + k]);
                 sum = fmaf(v, v, sum);
             }
-            float inv = rsqrtf(sum / (float)w + c->eps);
+            float inv = cpu_rsqrtf(sum / (float)w + c->eps);
             size_t mb = (size_t)c->row_map[row] * c->slots * w;
             for (size_t k = 0; k < w; k++) {
                 float normed = cpu_bf16_to_f32(x[base + k]) * inv *
@@ -969,7 +958,7 @@ static void k_adaln(void *arg, size_t lo, size_t hi) {
             float sum = 0.0f;
             for (size_t k = 0; k < w; k++)
                 sum = fmaf(x[base + k], x[base + k], sum);
-            float inv = rsqrtf(sum / (float)w + c->eps);
+            float inv = cpu_rsqrtf(sum / (float)w + c->eps);
             size_t mb = (size_t)c->row_map[row] * c->slots * w;
             for (size_t k = 0; k < w; k++) {
                 float normed = x[base + k] * inv * nw[k];
@@ -1144,7 +1133,7 @@ static void k_gate_adaln(void *arg, size_t lo, size_t hi) {
             float v = cpu_bf16_to_f32(gated);
             sum = fmaf(v, v, sum);
         }
-        float inv = rsqrtf(sum / (float)w + c->eps);
+        float inv = cpu_rsqrtf(sum / (float)w + c->eps);
         for (size_t k = 0; k < w; k++) {
             float normed = cpu_bf16_to_f32(gr[base + k]) * inv *
                            cpu_bf16_to_f32(nw[k]);
@@ -1508,21 +1497,12 @@ static float sdpa_get(const sdpa_ctx *c, const uint8_t *t, size_t row,
     return c->bf16 ? cpu_bf16_to_f32(((const uint16_t *)t)[base + d])
                    : ((const float *)t)[base + d];
 }
-static void sdpa_put(const sdpa_ctx *c, size_t row, uint32_t head,
-                     uint32_t d, float value) {
-    if (c->head_major_out) {
-        ((float *)c->out)[((size_t)head * c->sequence + row) * c->head_dim + d] =
-            value; /* head-major output stays f32 only for f32 variant;
-                      bf16 head-major handled by caller cast buffer */
-    }
-}
 static void k_sdpa(void *arg, size_t lo, size_t hi) {
     sdpa_ctx *c = (sdpa_ctx *)arg;
     size_t S = c->sequence, H = c->heads, D = c->head_dim;
     float *scores = (float *)malloc(S * sizeof *scores);
     float *probs = (float *)malloc(S * sizeof *probs);
     if (!scores || !probs) { free(scores); free(probs); return; }
-    size_t B = (size_t)c->batch;
     for (size_t work = lo; work < hi; work++) {
         size_t bh = work;
         uint32_t b = (uint32_t)(bh / H), h = (uint32_t)(bh % H);
@@ -1548,7 +1528,8 @@ static void k_sdpa(void *arg, size_t lo, size_t hi) {
             for (size_t d = 0; d < D; d++) {
                 float acc = 0.0f;
                 for (size_t col = 0; col <= last; col++)
-                    acc += probs[col] * sdpa_get(c, c->v, b * S + col, h, d);
+                    acc += probs[col] * sdpa_get(c, c->v, b * S + col, h,
+                                                 (uint32_t)d);
                 acc *= inv;
                 size_t obase;
                 if (c->head_major_out)
@@ -1700,8 +1681,8 @@ static void k_qkv_rope(void *arg, size_t lo, size_t hi) {
                     qs = fmaf(qv, qv, qs);
                     ks = fmaf(kv, kv, ks);
                 }
-                qi = rsqrtf(qs / (float)D + c->eps);
-                ki = rsqrtf(ks / (float)D + c->eps);
+                qi = cpu_rsqrtf(qs / (float)D + c->eps);
+                ki = cpu_rsqrtf(ks / (float)D + c->eps);
             }
             for (uint32_t dim = 0; dim < D; dim++) {
                 float q0 = qkv_at(c->qkv, q_base + dim, c->bf16) * qi;
@@ -1850,13 +1831,6 @@ int h3_gpu_cpu_video_qkv_rope_f32(h3_gpu *g, h3_gpu_tensor *query,
 }
 
 /* ---- audio VAE f32 kernels ---- */
-typedef struct { uint8_t *out; const uint8_t *in, *alpha; } snake_ctx;
-static void k_snake(void *arg, size_t lo, size_t hi) {
-    snake_ctx *c = (snake_ctx *)arg;
-    /* layout: gid over batch*length*channels; alpha indexed by channel */
-    size_t channels = *(const size_t *)c->alpha;
-    (void)channels;
-}
 typedef struct { uint8_t *out; const uint8_t *in, *alpha; size_t channels;
                  } snake_full;
 static void k_snake2(void *arg, size_t lo, size_t hi) {
@@ -1880,7 +1854,6 @@ int h3_gpu_cpu_snake1d_f32(h3_gpu *g, h3_gpu_tensor *output,
     if (!cpu_require_elements(gpu, input, count, "snake input") ||
         !cpu_require_elements(gpu, alpha, channels, "snake alpha") ||
         !cpu_require_elements(gpu, output, count, "snake output")) return 0;
-    (void)k_snake;
     snake_full c = {CT(output)->data, CT(input)->data, CT(alpha)->data,
                     channels};
     cpu_parallel(gpu, count, k_snake2, &c);
@@ -1951,11 +1924,6 @@ int h3_gpu_cpu_alias_free_snake_f32(
     return 1;
 }
 
-typedef struct { uint8_t *w; float outer, inner; } wnorm_ctx;
-static void k_wnorm(void *arg, size_t lo, size_t hi) {
-    wnorm_ctx *c = (wnorm_ctx *)arg;
-    (void)c; (void)lo; (void)hi;
-}
 typedef struct { uint8_t *out; const uint8_t *vec, *mag; size_t inner; }
     wnorm_full;
 static void k_wnorm2(void *arg, size_t lo, size_t hi) {
@@ -1969,7 +1937,7 @@ static void k_wnorm2(void *arg, size_t lo, size_t hi) {
         float ssum = 0.0f;
         for (size_t i = 0; i < inner; i++)
             ssum = fmaf(vec[base + i], vec[base + i], ssum);
-        float scale = mag[row] * rsqrtf(ssum);
+        float scale = mag[row] * cpu_rsqrtf(ssum);
         for (size_t i = 0; i < inner; i++) out[base + i] = vec[base + i] * scale;
     }
 }
@@ -1978,7 +1946,6 @@ int h3_gpu_cpu_weight_norm_f32(h3_gpu *g, h3_gpu_tensor *output,
                                const h3_gpu_tensor *magnitude, uint32_t outer,
                                uint32_t inner) {
     h3_cpu_gpu *gpu = CG(g);
-    (void)k_wnorm; (void)wnorm_ctx;
     if (!cpu_require_elements(gpu, vector, (size_t)outer * inner,
                               "weight_norm vector") ||
         !cpu_require_elements(gpu, magnitude, outer, "weight_norm magnitude") ||
@@ -2212,10 +2179,4 @@ int h3_gpu_cpu_gelu_bf16(h3_gpu *g, h3_gpu_tensor *output,
     }
     cpu_dispatch_note(gpu, 0);
     return 1;
-}
-
-/* unused helpers kept out of the warning path */
-void h3_gpu_cpu_internal_anchor(void);
-void h3_gpu_cpu_internal_anchor(void) {
-    (void)k_clip; (void)k_snake; (void)k_sdpa_unused_anchor;
 }
