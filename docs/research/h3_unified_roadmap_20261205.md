@@ -3,6 +3,16 @@
 **最終交付**：單一 Mac 原生 C/Metal GGUF **Pika H3 Flex 6-step** 低記憶體影片推理引擎（暫名 h3-unified）。
 不是三套工具外部串接、不是 Python wrapper、不是 ComfyUI workflow。核心原則：**相同模型、相同 LoRA、相同推理配方，只換推理引擎與量化儲存格式**。
 
+## 研發方法切換（2026-12-05 21:35 用戶指令，最高優先，凌駕本檔舊節奏）
+
+- **唯一主線模型** = 現有最小 pruned IQ1_S GGUF（`MiniMax-H3-gguf/minimax_h3_fl2va_pruned-IQ1_S.gguf`，4.06GB，sha 已錄）。直接在現有 h3.c 源碼上修改，每回合閉環：真實模型執行 → 定位瓶頸（逐階段記錄記憶體配置/峰值/失敗位置）→ 修改 C/Metal 源碼 → 重新編譯 → 同模型重跑 → 數值+記憶體驗證 → **Git commit+push 後才進下一個瓶頸**。
+- 研究報告/設計文件/獨立 Python 原型**不構成回合產出**；小張量測試僅為源碼修復的輔助驗證，不得代替真實模型測試。
+- **逐級擴大階梯**（Pika H3 Flex 六步配方，驗 GGUF+LoRA 相容性）：640×352×4f → 640×352×12f → 832×480×32f → 1344×768×64f → 1344×768×124f。每級遇記憶體瓶頸就回源碼修改，**不得單純排隊等待**。
+- Governor 拒完整推理 → 改用更小的實際模型執行單元驗證；不得強行執行、不得繞閘/降門檻。以 `--cond-file` 避免載入 TE。
+- 源碼修改優先序：GGUF mmap（禁全模型反量化常駐）→ 逐 tensor/逐 block 載入釋放的 → tela 低記憶體量化運算移植 Metal（clean-room）→ fused dequant+matmul → attention 分塊 → activation/scratch 重用 → ring buffer depth-1 優先（穩定後才研究 depth-2）→ TE/DiT/VAE 分階段執行與卸載 → VAE 時空分塊串流解碼。
+- **次要支線**：TE GGUF 轉換（f16/Q4_K_M/Q5_K_M 已產出 @ MiniMax-H3-gguf/TE/，數值驗證繼續但不阻擋主線）；大型模型新下載暫停。初期不追求生成速度，優先穩定性與正確性。
+- **核心驗收**：以最小 GGUF 成功生成完整六步影片，且 Strata 8080 全程正常服務。
+
 ## 階段（用戶 R01–R40 定義）
 
 | 階段 | 內容 | 主要地基（繼承，勿重做） |
