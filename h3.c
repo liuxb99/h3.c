@@ -11,6 +11,7 @@
 #include "h3_tokenizer.h"
 #include "h3_video_encoder.h"
 #include "h3_cond_io.h"
+#include "h3_te_gguf.h"
 #include "h3_video_vae.h"
 #include "h3_weights.h"
 #include "h3_vision_encoder.h"
@@ -1165,6 +1166,23 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
             fprintf(stderr,
                 "[h3] TE GGUF adapter armed: %s (%zu tensors); text_encoder dir -> %s\n",
                 te_gguf_path, h3_dit_gguf_entry_count(g_h3_te_gguf_binding), dir);
+
+            /* R06-loader (2026-12-06): hand weight answering to the
+               chunked mmap loader when it accepts the file — bf16
+               answers, 16k-element chunks, hardware-__fp16-exact; the
+               scan adapter above stays armed as the fallback answer. */
+            {
+                char cerr[256];
+                if (h3_te_gguf_attach_path(te_gguf_path, cerr, sizeof cerr))
+                    fprintf(stderr,
+                        "[h3] TE GGUF chunked loader attached: %zu weights, "
+                        "%d TE layers, 16k-element chunks (mmap, MADV_RANDOM)\n",
+                        h3_te_gguf_entry_count(h3_te_gguf_current()),
+                        h3_te_gguf_layer_count(h3_te_gguf_current()));
+                else
+                    fprintf(stderr, "[h3] TE GGUF chunked loader declined "
+                            "(%s); scan adapter answers instead\n", cerr);
+            }
         }
     }
     conditioning_key = h3_conditioning_key(
@@ -2083,6 +2101,7 @@ cleanup:
     free(conditioning_key);
     free(prepared_key);
     free(decoder_key);
+    h3_te_gguf_detach();   /* R06-loader: close the mmap TE binding */
     h3_weights_set_te_gguf_fallback(NULL);
     if (g_h3_te_gguf_binding) {
         h3_dit_gguf_free(g_h3_te_gguf_binding);

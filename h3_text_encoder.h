@@ -28,8 +28,14 @@ typedef struct {
     const uint16_t *deepstack[3];
 } h3_text_vision_span;
 
-/* Run the released first 50 Qwen3-VL language layers. The caller owns the
- * returned BF16 values and releases them with h3_text_embedding_free(). */
+/* Run the released 64 Qwen3-VL language layers (extended 50 -> 64 on
+ * 2026-12-06: the blueprint H3cApp trim 64->50 defaults OFF). The caller
+ * owns the returned BF16 values and releases them with
+ * h3_text_embedding_free(). */
+/* Engine TE depth (single source TEXT_LAYERS; extended 50 -> 64 per the
+   2026-12-06 ruling — H3cApp trims 64->50 OFF, blueprint is 64). */
+int h3_text_encoder_layer_count(void);
+
 int h3_text_encode_bf16(const char *weight_directory,
                         const char *shader_source_path,
                         const uint32_t *token_ids, size_t token_count,

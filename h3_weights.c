@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "h3_dit_gguf.h"
+#include "h3_te_gguf.h"
 
 struct h3_weight_store {
     h3_st_header *headers;
@@ -444,6 +445,26 @@ static h3_gpu_tensor *load_tensor(const h3_weight_store *store, h3_gpu *gpu,
     const h3_st_header *header = NULL;
     const h3_st_tensor *tensor = h3_weight_find(store, name, &header);
     if (!tensor) {
+        /* R06-loader chunk-first (2026-12-06): with the mmap TE-GGUF
+           binding attached it streams matched bf16 weights 16k elements
+           at a time straight out of the map, into the Metal buffer.  It
+           is tried BEFORE the scan adapter on purpose: the adapter's
+           answer is a whole-tensor host expansion, which the R06 order
+           forbids as the resident path; the adapter stays as fallback
+           (and remains the only iq1_s answer). */
+        if (dtype == H3_DTYPE_BF16) {
+            const h3_te_gguf *te = h3_te_gguf_current();
+            if (te) {
+                char terr[256];
+                h3_gpu_tensor *chunked = h3_te_gguf_try_materialize_bf16(
+                    te, gpu, name, ndim, shape, terr, sizeof terr);
+                if (chunked) return chunked;
+                if (terr[0]) {  /* hard fault: refuse, do not widen */
+                    fail(error, error_size, "%s: %s", name, terr);
+                    return NULL;
+                }
+            }
+        }
         if (g_gguf_fallback) {
             h3_gpu_tensor *widened = gguf_fallback_tensor(
                 name, gpu, ndim, shape, dtype == H3_DTYPE_BF16, error,
