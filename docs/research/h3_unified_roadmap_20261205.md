@@ -29,3 +29,14 @@ Strata 8080 不停不重不改；不繞 Governor；Phase MEM Director 修復繼�
 - zcag/tela 內容未審（R01 子項進行中）。
 - Q5_K_M/Q4_K_M **TE** GGUF 尚未見於資產庫（僅 DiT 側 Q4_K/IQ1_S 存在）→ R06 產出清單。
 - 1344×768×124 全鏈 GGUF-Metal 記憶體峰值未測（Governor 佇列）。
+
+## h3-unified 進度表（2026-12-05，as of 21:00）
+
+| 項 | 狀態 | 實證 / 位置（均已 git 核驗） |
+|---|---|---|
+| R01 tela 雙源審計 | 已落地 main 分支 | `25b5a51`（upstream v0.4.1→v0.4.10 re-anchor、Sfumato Source-Available 授權判定、zcag/tela=同名 AGPL Go wiki 非 fork、16 列移植差距表）+ `15f8487`（zcag 更正複核 + 授權紅線：**clean-room 機制移植專用、嚴禁複製 tela 碼進 MIT 倉**）。（任務單所列 `29104ed`/`0834290` 兩 hash 於本倉不存在，對應實據即上述兩筆。） |
+| R01-assets 資產盤點 | 已落地 | `docs/research/production_assets_audit_20261205.md` @ `1d79d92`：Pika H3 Flex 6-step 配方 ground-truth（含 rho-erratum 更正、sol_vae 不在生產鏈發現）、89 檔 / 571GB SHA256 manifest 全數比对 upstream oids 相符 |
+| R17 TE 生命週期 + cond-on-disk | 已合併 `57b7196d6` | `--dump-cond` / `--cond-file` / `--unload-te-after-encode` + H3C1 v2 共享 cond 格式（fail-closed），11/11 UT 通過；oracle C_diff、e2e-lite、RSS 三實測 Governor 佇列中：`tools/verify_r17_oracle_queued.sh`（`db70326`）21:00 實測 **DENY 誠實排隊**（committed 156GB > hard 115GB），16h 窗口，過窗記 BLOCKED_RESOURCE |
+| R11 planner+ring（進行中） | worktree 在途 | `wt-h3c-unif` branch `r11_unif_engine`（本地 tip `770117c` harness 修正；fork 遠端 tip `8f04422` A/B harness，本地领先 1 筆未推）。佇列者：`tools/verify_stream_e2e_queued.sh` + `tools/verify_r11_budget_ab_queued.sh`（該 worktree 內確認存在） |
+| R06 TE-GGUF 階梯（進行中） | worktree 在途 | `wt-h3c-tegg` branch `r06_te_gguf` @ `1d79d92`——僅存在本地，**尚未推 fork**（ls-remote 無此 ref） |
+
