@@ -5,6 +5,7 @@
 #include "h3_dit_schedule.h"
 #include "h3_weights.h"
 #include "h3_dit_gguf.h"   /* R5b opt-in GGUF binding; inert unless H3_GGUF_MODEL is set */
+#include "h3_mem_planner.h"
 
 #include <sys/statvfs.h>
 
@@ -116,6 +117,25 @@ typedef struct {
     h3_dit_stream_source sources[STREAM_MATRICES];
 } h3_dit_stream_layer;
 
+/* One SSD prefetch transfer bound to one slot.  Jobs live in the
+ * transformer's pipe ring so a thread may finish while the host is busy
+ * computing earlier blocks. */
+typedef struct {
+    h3_dit *dit;
+    unsigned layer;
+    unsigned slot;
+    int ok;
+    uint64_t bytes;
+    double seconds;
+    char error[512];
+} h3_dit_stream_job;
+
+typedef struct {
+    h3_dit_stream_job job;
+    pthread_t thread;
+    int running;
+} h3_stream_pipe;
+
 struct h3_dit {
     h3_gpu *gpu;
     h3_weight_store *weights;
@@ -211,7 +231,22 @@ struct h3_dit {
     h3_gpu_tensor *audio_patch_w;
     h3_gpu_tensor *audio_patch_b;
     h3_dit_block blocks[H3_DIT_BLOCKS];
-    h3_dit_block stream_slots[2];
+    /* Depth-2 prefetch ring: up to four slots so one block feeds the GPU,
+     * one stands by ready, and two SSD reads overlap in flight.  Slots are
+     * leased by the host thread: a slot is released only after the GPU has
+     * drained the block that consumed it. */
+    h3_dit_block stream_slots[4];
+    unsigned stream_slot_count;
+    int stream_slot_in_use[4];
+    unsigned stream_ring_depth;
+    h3_stream_pipe stream_pipe[4];
+    unsigned stream_pipe_head;
+    unsigned stream_pipe_count;
+    /* Budget-residency plan: the first resident_prefix active blocks keep
+     * their BF16 weights resident while the rest stream. */
+    int resident_budget_gib;
+    unsigned resident_prefix;
+    uint8_t block_resident[H3_DIT_BLOCKS];
     h3_dit_stream_layer stream_layers[H3_DIT_BLOCKS];
     unsigned stream_ready_layer;
     unsigned stream_ready_slot;
@@ -980,16 +1015,6 @@ static h3_gpu_tensor *stream_slot_target(h3_dit_block *slot,
     return NULL;
 }
 
-typedef struct {
-    h3_dit *dit;
-    unsigned layer;
-    unsigned slot;
-    int ok;
-    uint64_t bytes;
-    double seconds;
-    char error[512];
-} h3_dit_stream_job;
-
 static int read_stream_layer(h3_dit_stream_job *job) {
     h3_dit_stream_layer *layer = &job->dit->stream_layers[job->layer];
     h3_dit_block *slot = &job->dit->stream_slots[job->slot];
@@ -1018,6 +1043,138 @@ static int read_stream_layer(h3_dit_stream_job *job) {
 static void *read_stream_layer_thread(void *opaque) {
     read_stream_layer(opaque);
     return NULL;
+}
+
+/* Next active, streamed (not budget-resident) block after `block`,
+ * wrapping to the first streamed active block at the sequence end. */
+static unsigned next_streamed_active(const h3_dit *dit, unsigned block) {
+    for (unsigned index = block + 1; index < H3_DIT_BLOCKS; index++)
+        if (dit->block_active[index] && !dit->block_resident[index])
+            return index;
+    for (unsigned index = 0; index < H3_DIT_BLOCKS; index++)
+        if (dit->block_active[index] && !dit->block_resident[index])
+            return index;
+    return H3_DIT_BLOCKS;
+}
+
+static unsigned first_streamed_active(const h3_dit *dit) {
+    return next_streamed_active(dit, H3_DIT_BLOCKS - 1u);
+}
+
+#define H3_STREAM_PIPE_SLOTS 4
+
+static unsigned pipe_tail_layer(const h3_dit *dit) {
+    if (dit->stream_pipe_count == 0) return H3_DIT_BLOCKS;
+    unsigned tail = (dit->stream_pipe_head + dit->stream_pipe_count - 1u) %
+                    H3_STREAM_PIPE_SLOTS;
+    return dit->stream_pipe[tail].job.layer;
+}
+
+/* Launch one prefetch read for the block after the current pipeline tail,
+ * leasing the first free slot.  Returns 1 when a job started, 0 when no
+ * slot or target is available (the pipeline just runs shallower), and -1
+ * when pthread_create failed. */
+static int pipe_issue_job(h3_dit *dit, char *error, size_t error_size) {
+    if (dit->stream_pipe_count >= H3_STREAM_PIPE_SLOTS) return 0;
+    unsigned base = dit->stream_pipe_count ? pipe_tail_layer(dit)
+                                           : dit->stream_ready_layer;
+    unsigned target = next_streamed_active(
+        dit, base == H3_DIT_BLOCKS ? H3_DIT_BLOCKS - 1u : base);
+    if (target == H3_DIT_BLOCKS) return 0;
+    /* Never queue the same pending target twice. */
+    for (unsigned index = 0; index < dit->stream_pipe_count; index++) {
+        h3_stream_pipe *entry = &dit->stream_pipe[
+            (dit->stream_pipe_head + index) % H3_STREAM_PIPE_SLOTS];
+        if (entry->job.layer == target) return 0;
+    }
+    unsigned slot = dit->stream_slot_count;
+    for (unsigned index = 0; index < dit->stream_slot_count; index++)
+        if (!dit->stream_slot_in_use[index]) { slot = index; break; }
+    if (slot == dit->stream_slot_count) return 0;
+    unsigned place = (dit->stream_pipe_head + dit->stream_pipe_count) %
+                     H3_STREAM_PIPE_SLOTS;
+    h3_stream_pipe *entry = &dit->stream_pipe[place];
+    entry->job = (h3_dit_stream_job){.dit = dit, .layer = target, .slot = slot};
+    entry->running = 1;
+    dit->stream_slot_in_use[slot] = 1;
+    int thread_error = pthread_create(
+        &entry->thread, NULL, read_stream_layer_thread, &entry->job);
+    if (thread_error) {
+        entry->running = 0;
+        dit->stream_slot_in_use[slot] = 0;
+        fail(error, error_size,
+             "cannot start DiT SSD prefetch for block %u: %s",
+             target, strerror(thread_error));
+        return -1;
+    }
+    dit->stream_pipe_count++;
+    return 1;
+}
+
+/* Join the oldest pipeline entry so it becomes the ready head for its
+ * block.  Stream stats are accounted exactly like the depth-1 path. */
+static int pipe_join_head(h3_dit *dit, char *error, size_t error_size) {
+    if (dit->stream_pipe_count == 0) return 1;
+    h3_stream_pipe *entry = &dit->stream_pipe[dit->stream_pipe_head];
+    if (entry->running) {
+        double wait_started = stream_now();
+        int join_error = pthread_join(entry->thread, NULL);
+        dit->stream_wait_seconds += stream_now() - wait_started;
+        entry->running = 0;
+        if (join_error) {
+            fail(error, error_size, "cannot join DiT SSD prefetch: %s",
+                 strerror(join_error));
+            return 0;
+        }
+    }
+    dit->stream_bytes += entry->job.bytes;
+    dit->stream_read_seconds += entry->job.seconds;
+    if (!entry->job.ok) {
+        fail(error, error_size, "cannot stream DiT block %u: %s",
+             entry->job.layer, entry->job.error);
+        return 0;
+    }
+    dit->stream_ready_layer = entry->job.layer;
+    dit->stream_ready_slot = entry->job.slot;
+    dit->stream_pipe_head = (dit->stream_pipe_head + 1u) %
+                            H3_STREAM_PIPE_SLOTS;
+    dit->stream_pipe_count--;
+    return 1;
+}
+
+/* Join every launched thread; used on error paths and at teardown so no
+ * reader can outlive the slot buffers it fills. */
+static void pipe_drain_all(h3_dit *dit) {
+    for (unsigned index = 0; index < H3_STREAM_PIPE_SLOTS; index++) {
+        h3_stream_pipe *entry = &dit->stream_pipe[index];
+        if (!entry->running) continue;
+        (void)pthread_join(entry->thread, NULL);
+        entry->running = 0;
+    }
+    dit->stream_pipe_head = 0;
+    dit->stream_pipe_count = 0;
+    for (unsigned index = 0; index < 4; index++)
+        dit->stream_slot_in_use[index] = 0;
+}
+
+/* Module-scope carrier for --memory-budget-gib (set once by main before
+ * load; zero keeps every load on the byte-identical all-stream path). */
+static int h3_resident_budget_gib;
+
+void h3_dit_set_resident_budget(int gib) {
+    h3_resident_budget_gib = gib > 0 ? gib : 0;
+}
+
+int h3_dit_resident_budget(void) {
+    return h3_resident_budget_gib;
+}
+
+size_t h3_dit_bf16_block_weight_bytes(void) {
+    size_t elements = (size_t)INNER * 3 * HIDDEN   /* qkv  */
+                    + (size_t)HIDDEN * INNER        /* out  */
+                    + (size_t)FFN * 2 * HIDDEN      /* fc1  */
+                    + (size_t)HIDDEN * FFN;         /* fc2  */
+    return elements * sizeof(uint16_t);
 }
 
 static int quantize_block_mlp(h3_dit *dit, h3_dit_block *block,
@@ -1660,6 +1817,36 @@ static void configure_gate_ranked_blocks(h3_dit *dit) {
 
 static int load_core(h3_dit *dit, h3_dit_progress progress, void *opaque,
                      char *error, size_t error_size) {
+    if (dit->ssd_streaming) {
+        dit->stream_slot_count = 4;
+        dit->stream_ready_layer = H3_DIT_BLOCKS;
+        dit->stream_ready_slot = dit->stream_slot_count;
+        unsigned active_blocks = 0;
+        for (unsigned index = 0; index < H3_DIT_BLOCKS; index++)
+            if (dit->block_active[index]) active_blocks++;
+        unsigned budget = 0;
+        if (dit->resident_budget_gib > 0) {
+            h3_mem_plan plan;
+            char gov_error[256] = {0};
+            h3_mem_plan_init(&plan);
+            if (!h3_mem_plan_governor(&plan, gov_error, sizeof(gov_error)) &&
+                gov_error[0])
+                fprintf(stderr, "h3: planner governor: %s\n", gov_error);
+            h3_mem_plan_compute(&plan, dit->resident_budget_gib,
+                                active_blocks, H3_DIT_BLOCKS,
+                                h3_dit_bf16_block_weight_bytes(), 4u);
+            h3_mem_plan_print(&plan);
+            budget = plan.resident_blocks;
+        }
+        unsigned marked = 0;
+        for (unsigned index = 0; index < H3_DIT_BLOCKS && budget; index++)
+            if (dit->block_active[index]) {
+                dit->block_resident[index] = 1;
+                budget--;
+                marked++;
+            }
+        dit->resident_prefix = marked;
+    }
     for (unsigned index = 0; index < H3_DIT_BLOCKS; index++) {
         if (!dit->block_active[index]) {
             report(progress, opaque, "load transformer core", (int)index + 1,
@@ -1668,7 +1855,7 @@ static int load_core(h3_dit *dit, h3_dit_progress progress, void *opaque,
         }
         char prefix[64];
         snprintf(prefix, sizeof(prefix), "blocks.%u.", index);
-        if (dit->ssd_streaming) {
+        if (dit->ssd_streaming && !dit->block_resident[index]) {
             if (!load_block_norms(dit, &dit->blocks[index], prefix,
                                   error, error_size) ||
                 !prepare_stream_layer(dit, index, error, error_size))
@@ -1693,15 +1880,14 @@ static int load_core(h3_dit *dit, h3_dit_progress progress, void *opaque,
                H3_DIT_BLOCKS);
     }
     if (dit->ssd_streaming) {
-        if (!allocate_stream_slot(dit, &dit->stream_slots[0],
-                                  error, error_size) ||
-            !allocate_stream_slot(dit, &dit->stream_slots[1],
-                                  error, error_size)) return 0;
-        unsigned first = first_active_block(dit);
+        for (unsigned slot = 0; slot < dit->stream_slot_count; slot++)
+            if (!allocate_stream_slot(dit, &dit->stream_slots[slot],
+                                      error, error_size)) return 0;
+        unsigned first = first_streamed_active(dit);
         if (first == H3_DIT_BLOCKS) {
-            fail(error, error_size, "SSD stream has no active DiT block");
-            return 0;
-        }
+            dit->stream_ready_layer = H3_DIT_BLOCKS;
+            dit->stream_ready_slot = dit->stream_slot_count;
+        } else {
         h3_dit_stream_job job = {
             .dit = dit, .layer = first, .slot = 0
         };
@@ -1710,10 +1896,12 @@ static int load_core(h3_dit *dit, h3_dit_progress progress, void *opaque,
                  job.error);
             return 0;
         }
+        dit->stream_slot_in_use[0] = 1;
         dit->stream_ready_layer = first;
         dit->stream_ready_slot = 0;
         dit->stream_bytes += job.bytes;
         dit->stream_read_seconds += job.seconds;
+        }
     }
     dit->video_patch_w = f2(dit, "video_patch_proj.weight", HIDDEN,
                             VIDEO_PATCH, error, error_size);
@@ -2031,6 +2219,7 @@ static h3_dit *load_dit(const char *weight_directory,
     dit->bf16_final = getenv("H3_DIT_F32_FINAL") == NULL;
     dit->core_reuse_interval = core_reuse_interval;
     dit->ssd_streaming = ssd_streaming;
+    dit->resident_budget_gib = h3_resident_budget_gib;
     dit->spatial_rope_scale = spatial_rope_scale;
     configure_active_blocks(dit, active_blocks);
     if (!copy_layout(dit, layout, error, error_size) ||
@@ -3462,44 +3651,36 @@ static int encode_forward(h3_dit *dit, int step, int begin, int submit,
                 dit->block_active[next_block] && !next_is_token_boundary;
             h3_dit_block streamed_weight;
             h3_dit_block *weight = &dit->blocks[block];
-            h3_dit_stream_job stream_job;
-            pthread_t stream_thread;
-            int stream_started = 0;
+            int was_streamed = 0;
+            unsigned consumed_slot = dit->stream_slot_count;
             if (dit->ssd_streaming) {
-                if (dit->stream_ready_layer != block ||
-                    dit->stream_ready_slot > 1) {
-                    fail(error, error_size,
-                         "DiT SSD stream expected block %u, has block %u",
-                         block, dit->stream_ready_layer);
-                    return 0;
+                /* Ring depth 2: keep two SSD reads in flight so a block's
+                 * weights are already landing while the GPU works on the
+                 * current block; slot leases protect slots the GPU has not
+                 * drained yet. */
+                while (dit->stream_pipe_count < 2) {
+                    int issued = pipe_issue_job(dit, error, error_size);
+                    if (issued <= 0) break;
                 }
-                h3_dit_block *slot =
-                    &dit->stream_slots[dit->stream_ready_slot];
-                streamed_weight = dit->blocks[block];
-                streamed_weight.qkv = slot->qkv;
-                streamed_weight.out = slot->out;
-                streamed_weight.fc1 = slot->fc1;
-                streamed_weight.fc2 = slot->fc2;
-                weight = &streamed_weight;
-
-                unsigned future = next_active_block(dit, block);
-                if (future == H3_DIT_BLOCKS)
-                    future = first_active_block(dit);
-                stream_job = (h3_dit_stream_job){
-                    .dit = dit,
-                    .layer = future,
-                    .slot = dit->stream_ready_slot ^ 1u
-                };
-                int thread_error = pthread_create(
-                    &stream_thread, NULL, read_stream_layer_thread,
-                    &stream_job);
-                if (thread_error) {
-                    fail(error, error_size,
-                         "cannot start DiT SSD prefetch for block %u: %s",
-                         future, strerror(thread_error));
-                    return 0;
+                if (!dit->block_resident[block]) {
+                    if (dit->stream_ready_layer != block ||
+                        dit->stream_ready_slot >= dit->stream_slot_count) {
+                        fail(error, error_size,
+                             "DiT SSD stream expected block %u, has block %u",
+                             block, dit->stream_ready_layer);
+                        return 0;
+                    }
+                    h3_dit_block *slot =
+                        &dit->stream_slots[dit->stream_ready_slot];
+                    streamed_weight = dit->blocks[block];
+                    streamed_weight.qkv = slot->qkv;
+                    streamed_weight.out = slot->out;
+                    streamed_weight.fc1 = slot->fc1;
+                    streamed_weight.fc2 = slot->fc2;
+                    weight = &streamed_weight;
+                    was_streamed = 1;
+                    consumed_slot = dit->stream_ready_slot;
                 }
-                stream_started = 1;
             }
             int block_ok = run_block(
                 dit, block, step, weight, fused_token_adaln,
@@ -3509,7 +3690,7 @@ static int encode_forward(h3_dit *dit, int step, int begin, int submit,
                 &carried_attention_input_quantized,
                 error, error_size);
             if (!block_ok) {
-                if (stream_started) (void)pthread_join(stream_thread, NULL);
+                pipe_drain_all(dit);
                 return 0;
             }
             completed_blocks++;
@@ -3517,32 +3698,16 @@ static int encode_forward(h3_dit *dit, int step, int begin, int submit,
                 completed_blocks < dit->active_block_count &&
                 completed_blocks % command_blocks == 0)
                 OP(h3_gpu_continue(dit->gpu), "continue DiT command chain");
-            if (stream_started) {
+            if (dit->ssd_streaming) {
                 int gpu_ok = gpu_op(dit, h3_gpu_submit(dit->gpu),
                                     error, error_size,
                                     "submit streamed DiT block");
-                double wait_started = stream_now();
-                int join_error = pthread_join(stream_thread, NULL);
-                dit->stream_wait_seconds += stream_now() - wait_started;
+                if (!pipe_join_head(dit, error, error_size)) return 0;
                 if (!gpu_ok) return 0;
-                if (join_error) {
-                    fail(error, error_size,
-                         "cannot join DiT SSD prefetch: %s",
-                         strerror(join_error));
-                    return 0;
-                }
-                dit->stream_bytes += stream_job.bytes;
-                dit->stream_read_seconds += stream_job.seconds;
-                if (!stream_job.ok) {
-                    fail(error, error_size,
-                         "cannot stream DiT block %u: %s",
-                         stream_job.layer, stream_job.error);
-                    return 0;
-                }
-                dit->stream_ready_layer = stream_job.layer;
-                dit->stream_ready_slot = stream_job.slot;
                 OP(h3_gpu_begin(dit->gpu),
                    "continue after streamed DiT block");
+                if (was_streamed && consumed_slot < dit->stream_slot_count)
+                    dit->stream_slot_in_use[consumed_slot] = 0;
             }
         }
         if (use_token_reduction &&
@@ -4446,8 +4611,9 @@ void h3_dit_free(h3_dit *dit) {
     free_tensor(&dit->audio_patch_w); free_tensor(&dit->audio_patch_b);
     for (unsigned block = 0; block < H3_DIT_BLOCKS; block++)
         free_block(&dit->blocks[block]);
-    free_block(&dit->stream_slots[0]);
-    free_block(&dit->stream_slots[1]);
+    pipe_drain_all(dit);
+    for (unsigned slot = 0; slot < 4; slot++)
+        free_block(&dit->stream_slots[slot]);
     free_tensor(&dit->final_norm);
     free_tensor(&dit->final_video_w); free_tensor(&dit->final_video_b);
     free_tensor(&dit->final_audio_w); free_tensor(&dit->final_audio_b);

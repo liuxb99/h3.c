@@ -44,6 +44,15 @@ h3_dit *h3_dit_load_t2va(const char *weight_directory,
                          h3_dit_progress progress, void *progress_opaque,
                          char *error, size_t error_size);
 
+/* Budget residency plan (R11 T-A): with --ssd-streaming, a Governor-aware
+ * GiB budget keeps the first N active DiT blocks BF16-resident on the GPU
+ * and streams only the remainder.  Set the budget before any load call;
+ * 0 (the default) keeps the all-streaming path byte-identical. */
+void h3_dit_set_resident_budget(int gib);
+int h3_dit_resident_budget(void);
+/* BF16 weight bytes for one DiT block's four matmul tensors. */
+size_t h3_dit_bf16_block_weight_bytes(void);
+
 /* Load FL2VA/Ref2VA packing. Condition inputs are already patchified F32 row
  * sources: visual rows have width 96 and audio rows width 32. Their element
  * counts must exactly match layout.img_cond_rows/audio_cond_rows. */

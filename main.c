@@ -1,4 +1,5 @@
 #include "h3.h"
+#include "h3_dit.h"
 #include "h3_cli.h"
 #include "h3_host.h"
 #include "h3_terminal.h"
@@ -33,6 +34,8 @@ static void usage(const char *program) {
         "      --core-reuse N     Core refresh: 1 exact, 4 fast, 6 aggressive\n"
         "      --token-reduction  Pair video tokens in middle DiT blocks\n"
         "      --ssd-streaming    Stream original BF16 DiT layers from SSD\n"
+        "      --memory-budget-gib N  Keep N GiB of leading DiT blocks resident\n"
+        "                         (Governor-aware; implies --ssd-streaming)\n"
         "      --use-int8-row-fc2 Faster one-scale int8 FC2 (M5)\n"
         "      --use-reference-rope  Disable native 256 RoPE adaptation\n"
         "      --use-slower-bf16-mlp  Force close-reference BF16/MPS MLP\n"
@@ -268,6 +271,7 @@ int main(int argc, char **argv) {
            OPT_CORE_REUSE,
            OPT_TOKEN_REDUCTION,
            OPT_SSD_STREAMING,
+           OPT_MEMORY_BUDGET_GIB,
            OPT_USE_INT8_ROW_FC2,
            OPT_USE_REFERENCE_ROPE,
            OPT_USE_SLOWER_BF16_MLP,
@@ -300,7 +304,8 @@ int main(int argc, char **argv) {
         {"layers", required_argument, NULL, OPT_LAYERS},
         {"core-reuse", required_argument, NULL, OPT_CORE_REUSE},
         {"token-reduction", no_argument, NULL, OPT_TOKEN_REDUCTION},
-        {"ssd-streaming", no_argument, NULL, OPT_SSD_STREAMING},
+        {"ssd-streaming", no_argument, 0, OPT_SSD_STREAMING},
+        {"memory-budget-gib", required_argument, 0, OPT_MEMORY_BUDGET_GIB},
         {"use-int8-row-fc2", no_argument, NULL, OPT_USE_INT8_ROW_FC2},
         {"use-reference-rope", no_argument, NULL, OPT_USE_REFERENCE_ROPE},
         {"use-slower-bf16-mlp", no_argument, NULL,
@@ -390,6 +395,10 @@ int main(int argc, char **argv) {
                 break;
             case OPT_TOKEN_REDUCTION: params.token_reduction = 1; break;
             case OPT_SSD_STREAMING: params.ssd_streaming = 1; break;
+            case OPT_MEMORY_BUDGET_GIB:
+                params.memory_budget_gib =
+                    parse_int(optarg, "memory-budget-gib");
+                break;
             case OPT_USE_INT8_ROW_FC2:
                 params.use_int8_row_fc2 = 1;
                 break;
@@ -503,6 +512,20 @@ int main(int argc, char **argv) {
     if (!model_dir) {
         usage(argv[0]);
         return 2;
+    }
+    if (params.memory_budget_gib != 0) {
+        static const int allowed[] = {6, 8, 12, 16, 20, 24};
+        int valid = 0;
+        for (size_t index = 0; index < sizeof(allowed) / sizeof(allowed[0]);
+             index++)
+            valid = valid || params.memory_budget_gib == allowed[index];
+        if (!valid) {
+            fprintf(stderr, "h3: --memory-budget-gib must be 6, 8, 12, 16, "
+                            "20 or 24\n");
+            return 2;
+        }
+        params.ssd_streaming = 1;
+        h3_dit_set_resident_budget(params.memory_budget_gib);
     }
     if (frames_given && seconds_given) {
         fprintf(stderr, "h3: --seconds and --frames are mutually exclusive\n");
