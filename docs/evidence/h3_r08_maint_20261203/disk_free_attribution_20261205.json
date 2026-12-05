@@ -1,0 +1,38 @@
+{
+  "round": "watchdog_patrol_20261205_1700",
+  "trigger": "MONITOR CHANGE: FREE5GB 229040 -> 219880 (-9160 MB); all other monitor lines unchanged",
+  "root_cause": {
+    "label": "FACT",
+    "file": "/Volumes/SSD2T/scratch_h3/r06_audit/events-v3-alpha6.jsonl",
+    "size_bytes": 9600907106,
+    "size_mb_attributed": 9156,
+    "delta_explained_mb": 9160,
+    "mtime": "2026-12-05 16:46",
+    "sha256_copy": "ea8a9f351a6da3044e300e8359ec870d225115e7a22430e311c67c8e2cc13fe9",
+    "sidecar": "/Volumes/SSD2T/scratch_h3/r06_audit/copy_sha.txt (sha matches copy -> integrity PASS, re-measured by shasum -a 256 this round)",
+    "source": "/Users/cyliu99/Library/Application Support/AI-Movies-Director/events-v3-alpha6.jsonl",
+    "source_state": "8.9G live event ledger of AI-Movies-Director workbench (.lock present, mtime advancing 16:55); first line of copy = store migration header (format 3, epoch 8b979882, migration_source_sha256 f14058b3...) -> snapshot copy of workbench store",
+    "actor": "UNKNOWN (not this watchdog: its 16:06 run was silent 157B output and never referenced scratch_h3; not Strata/GPU work; no h3c process involved)"
+  },
+  "side_effects": {
+    "label": "FACT",
+    "spotlight": "indexing enabled on SSD2T; mdworker_shared aggregate RSS sampled 5.7GB during indexing burst of the new file, ~0 GB minutes later (transient)",
+    "disk_gate": "SSD2T free 225161728 KB = 219.9 GB, far above 15GB write-gate; no action needed"
+  },
+  "system_state": {
+    "swap_used_gb": 16.1,
+    "swap_total_gb": 17.4,
+    "swapfile_cnt": 17,
+    "wired_frac": 0.469,
+    "committed_gb": 252.2,
+    "service_baseline": "Strata 66.8GB RSS (RDC fused build serving 8080; /health ok; /v1/models = qwen3.8-flash-next-gsq-rco-iq3_xxs = dynamic main-model cross-check PASS) + strata-vision PID 55889 live + director 13.9GB",
+    "strata_ops_performed": 0
+  },
+  "heavy_arm": {
+    "job": "h3_r11_e2e_pixel",
+    "status": "15 consecutive admit=DENY (16:03-16:59, 240s poll); governor DENY reasons: 'committed 252GB > hard 115GB', 'WARN wired 47% (Metal-pinned, incompressible)'",
+    "honest_exit": "script has 8h deadline (started 16:03 -> BLOCKED_RESOURCE exit ~00:03); compliant, left running untouched, NOT killed, NOT lowered",
+    "emulation_arm": "chain_timeshare_r08b: no live process, R08B_CHAIN_DONE 1..49 in place (50/50 closed 2026-12-04) -> NOT restarted"
+  },
+  "verdict": "PASS (monitor diff = benign external workbench-ledger snapshot; root cause closed with byte-level attribution; Strata zero-touched; no data fabricated; heavy arm honestly blocked by governor, not faked past the gate)"
+}
