@@ -30,12 +30,7 @@ enum {
     TILE_OVERLAP_MIN = 64
 };
 
-typedef struct {
-    int count;
-    int length;
-    int *starts;
-    int *overlaps;
-} tile_axis;
+typedef h3_vae_tile_axis tile_axis;
 
 typedef struct {
     h3_gpu_tensor *norm1;
@@ -758,7 +753,7 @@ static float *extract_latent_tile(const float *latent, int full_t,
     return tile;
 }
 
-static int stitch_tiles(float **tiles, const tile_axis *y_axis,
+int h3_vae_stitch_tiles(float **tiles, const tile_axis *y_axis,
                         const tile_axis *x_axis, int frame_count,
                         h3_video_frames *output,
                         char *error, size_t error_size) {
@@ -880,13 +875,298 @@ static int decoder_decode_chunk(h3_video_vae_decoder *decoder,
                 tiles[index] = tile.rgb;
             }
         }
-    if (ok) ok = stitch_tiles(tiles, &decoder->y_axis, &decoder->x_axis,
+    if (ok) ok = h3_vae_stitch_tiles(tiles, &decoder->y_axis, &decoder->x_axis,
                               frame_count, output, error, error_size);
     for (int index = 0; index < tile_count; index++) free(tiles[index]);
     free(tiles);
     if (!ok) h3_video_frames_free(output);
     return ok;
 }
+
+/* ---- R23 sol_vae low-memory band-streaming decode ---------------------- */
+/* Controlled by env H3_VAE_LOW_MEM (default off -> existing path). The
+ * streamed stitch composes window rows as tiles arrive so only the current
+ * tile, the previous tile (left operand), and the previous band's overlap
+ * rows stay resident; arithmetic is per-pixel identical to
+ * h3_vae_stitch_tiles, so output is bit-identical. Design + measurements:
+ * docs/research/h3_r23_solvae_lowmem_20261205.md. */
+int h3_vae_lowmem_enabled(void) {
+    const char *value = getenv("H3_VAE_LOW_MEM");
+    return value && strcmp(value, "0") != 0;
+}
+
+int h3_vae_tile_axis_build(int extent, int tile_pixels,
+                           h3_vae_tile_axis *axis, char *error,
+                           size_t error_size) {
+    return tile_axis_build(extent, tile_pixels, axis, error, error_size);
+}
+
+void h3_vae_tile_axis_free(h3_vae_tile_axis *axis) {
+    tile_axis_free(axis);
+}
+
+/* Decodes exactly one spatial tile of one temporal window through the
+ * resident decoder (shared body of decoder_decode_chunk's inner loop).
+ * Returns the unpacked tile RGB (caller frees) or NULL on failure. */
+static float *decode_one_tile(h3_video_vae_decoder *decoder,
+                              const float *normalized_latent,
+                              int latent_time, int chunk, int tile_y,
+                              int tile_x, char *error, size_t error_size) {
+    float *input = extract_latent_tile(
+        normalized_latent, latent_time, decoder->latent_h, decoder->latent_w,
+        chunk * 5, decoder->y_axis.starts[tile_y] / SPATIAL_RATIO,
+        decoder->x_axis.starts[tile_x] / SPATIAL_RATIO,
+        CHUNK_LATENT_TIME, decoder->vae.latent_h, decoder->vae.latent_w,
+        error, error_size);
+    if (!input) return NULL;
+    free_tensor(&decoder->vae.latent);
+    int ok = prepare_input(&decoder->vae, input, decoder->latent_mean,
+                           decoder->latent_std, error, error_size) &&
+             run_resident_tile(&decoder->vae, error, error_size);
+    free(input);
+    if (!ok) return NULL;
+    h3_video_frames tile;
+    memset(&tile, 0, sizeof(tile));
+    if (!unpack_frames(&decoder->vae, &tile, error, error_size)) return NULL;
+    return tile.rgb;
+}
+
+typedef struct {
+    h3_video_vae_decoder *decoder;
+    const float *normalized_latent;
+    int latent_time, chunk;
+    float *held[2]; /* [1] current tile, [0] previous tile (left operand) */
+    char *error;
+    size_t error_size;
+} streamed_tile_source;
+
+static int streamed_tile_provide(void *opaque, int tile_y, int tile_x,
+                                 const float **tile_out) {
+    streamed_tile_source *source = opaque;
+    if (tile_y < 0) { /* release the tiles still kept alive */
+        free(source->held[0]);
+        free(source->held[1]);
+        source->held[0] = source->held[1] = NULL;
+        return 0;
+    }
+    /* The previous tile stitches as this tile's left operand, so only the
+     * tile two calls back is expendable at this point. */
+    free(source->held[0]);
+    source->held[0] = source->held[1];
+    source->held[1] = decode_one_tile(source->decoder,
+                                      source->normalized_latent,
+                                      source->latent_time, source->chunk,
+                                      tile_y, tile_x, source->error,
+                                      source->error_size);
+    if (!source->held[1]) return 1;
+    if (tile_out) *tile_out = source->held[1];
+    return 0;
+}
+
+int h3_vae_stitch_tiles_streamed(const tile_axis *y_axis,
+                                 const tile_axis *x_axis, int frame_count,
+                                 h3_vae_tile_provider provide, void *opaque,
+                                 h3_video_frames *output, char *error,
+                                 size_t error_size) {
+    if (output) memset(output, 0, sizeof(*output));
+    int max_overlap = 0;
+    for (int index = 1; index < y_axis->count; index++)
+        if (y_axis->overlaps[index - 1] > max_overlap)
+            max_overlap = y_axis->overlaps[index - 1];
+    int full_h = y_axis->starts[y_axis->count - 1] + y_axis->length;
+    int full_w = x_axis->starts[x_axis->count - 1] + x_axis->length;
+    float *rgb = malloc((size_t)frame_count * (size_t)full_h *
+                        (size_t)full_w * 3 * sizeof(*rgb));
+    if (!rgb) {
+        fail(error, error_size, "out of memory stitching video VAE tiles");
+        return 0;
+    }
+    float *strips = (max_overlap && frame_count)
+        ? malloc((size_t)x_axis->count * (size_t)frame_count *
+                 (size_t)max_overlap * (size_t)x_axis->length * 3 *
+                 sizeof(*strips))
+        : NULL;
+    if (max_overlap && !strips) {
+        free(rgb);
+        fail(error, error_size, "out of memory for video VAE overlap strips");
+        return 0;
+    }
+    const size_t strip_slot = (size_t)frame_count * (size_t)max_overlap *
+                              (size_t)x_axis->length * 3;
+    const float *left_tile = NULL; /* previous tile in this band (left operand) */
+    for (int tile_y = 0; tile_y < y_axis->count; tile_y++)
+        for (int tile_x = 0; tile_x < x_axis->count; tile_x++) {
+            const float *current = NULL;
+            if (provide(opaque, tile_y, tile_x, &current)) {
+                provide(opaque, -1, -1, NULL); /* release held tiles */
+                free(rgb);
+                free(strips);
+                return 0;
+            }
+            const float *left = tile_x ? left_tile : NULL;
+            int overlap_y = tile_y ? y_axis->overlaps[tile_y - 1] : 0;
+            int overlap_x = tile_x ? x_axis->overlaps[tile_x - 1] : 0;
+            int keep_h = y_axis->length -
+                (tile_y + 1 < y_axis->count ? y_axis->overlaps[tile_y] : 0);
+            int keep_w = x_axis->length -
+                (tile_x + 1 < x_axis->count ? x_axis->overlaps[tile_x] : 0);
+            for (int frame = 0; frame < frame_count; frame++)
+                for (int y = 0; y < keep_h; y++)
+                    for (int x = 0; x < keep_w; x++)
+                        for (int channel = 0; channel < 3; channel++) {
+                            size_t local = (((size_t)frame *
+                                (size_t)y_axis->length + (size_t)y) *
+                                (size_t)x_axis->length + (size_t)x) * 3 +
+                                (size_t)channel;
+                            float value = current[local];
+                            if (tile_y && y < overlap_y) {
+                                /* Operand: the overlap rows saved when the band
+                                 * above composed tile (tile_y - 1, tile_x). */
+                                size_t top = strip_slot * (size_t)tile_x +
+                                    ((((size_t)frame * (size_t)max_overlap +
+                                       (size_t)(max_overlap - overlap_y + y)) *
+                                      (size_t)x_axis->length + (size_t)x) * 3 +
+                                      (size_t)channel);
+                                float alpha = (float)y / (float)overlap_y;
+                                value = strips[top] * (1.0f - alpha) +
+                                        value * alpha;
+                            }
+                            if (left && x < overlap_x) {
+                                size_t prior = (((size_t)frame *
+                                    (size_t)y_axis->length + (size_t)y) *
+                                    (size_t)x_axis->length +
+                                    (size_t)(x_axis->length - overlap_x + x)) *
+                                    3 + (size_t)channel;
+                                float alpha = (float)x / (float)overlap_x;
+                                value = left[prior] * (1.0f - alpha) +
+                                        value * alpha;
+                            }
+                            size_t destination = (((size_t)frame *
+                                (size_t)full_h +
+                                (size_t)(y_axis->starts[tile_y] + y)) *
+                                (size_t)full_w +
+                                (size_t)(x_axis->starts[tile_x] + x)) * 3 +
+                                (size_t)channel;
+                            rgb[destination] = value;
+                        }
+            if (tile_y + 1 < y_axis->count) {
+                /* Cache this tile's bottom max_overlap raw (unblended) rows so
+                 * the band below can read rows [length - overlap, length). */
+                for (int frame = 0; frame < frame_count; frame++) {
+                    const float *rows = current +
+                        (((size_t)frame * (size_t)y_axis->length +
+                          (size_t)(y_axis->length - max_overlap)) *
+                         (size_t)x_axis->length * 3);
+                    float *slot = strips + (size_t)tile_x * strip_slot +
+                        (size_t)frame * (size_t)max_overlap *
+                        (size_t)x_axis->length * 3;
+                    memcpy(slot, rows, (size_t)max_overlap *
+                           (size_t)x_axis->length * 3 * sizeof(*slot));
+                }
+            }
+            left_tile = current; /* provider keeps it alive until the next call */
+        }
+    provide(opaque, -1, -1, NULL); /* release the tiles still held */
+    output->frames = frame_count;
+    output->height = full_h;
+    output->width = full_w;
+    output->rgb = rgb;
+    return 1;
+}
+
+/* One temporal window decoded band by band (see decode_stream). */
+static int decoder_decode_chunk_streamed(h3_video_vae_decoder *decoder,
+                                         const float *normalized_latent,
+                                         int latent_time, int chunk,
+                                         h3_video_frames *output,
+                                         char *error, size_t error_size) {
+    if (output) memset(output, 0, sizeof(*output));
+    if (!decoder || !normalized_latent || !output ||
+        latent_time < CHUNK_LATENT_TIME || chunk < 0 ||
+        chunk > (latent_time - CHUNK_LATENT_TIME) / 5) {
+        fail(error, error_size, "invalid streamed chunk video VAE arguments");
+        return 0;
+    }
+    streamed_tile_source source;
+    memset(&source, 0, sizeof(source));
+    source.decoder = decoder;
+    source.normalized_latent = normalized_latent;
+    source.latent_time = latent_time;
+    source.chunk = chunk;
+    source.error = error;
+    source.error_size = error_size;
+    return h3_vae_stitch_tiles_streamed(&decoder->y_axis, &decoder->x_axis,
+                                        FIRST_CHUNK_FRAMES,
+                                        streamed_tile_provide, &source,
+                                        output, error, error_size);
+}
+
+static size_t h3_vae_resident_weight_bytes(void) {
+    size_t block = 2u * HIDDEN * HIDDEN + 3u * INNER * 3u * HIDDEN +
+                   INNER * HIDDEN + 2u * FFN * HIDDEN +
+                   (size_t)INNER * 3u + INNER + FFN * 2u + FFN + 4u * HIDDEN;
+    size_t edge = (size_t)LATENT_CHANNELS * HIDDEN + HIDDEN +
+                  (size_t)REGISTERS * HIDDEN + 2u * HIDDEN +
+                  (size_t)OUTPUT_PATCH * HIDDEN + OUTPUT_PATCH +
+                  (size_t)LATENT_CHANNELS * OUTPUT_PATCH + LATENT_CHANNELS;
+    return LAYERS * block + edge;
+}
+
+static size_t h3_vae_activation_bytes(uint64_t patches, uint64_t sequence) {
+    return (size_t)(patches * (LATENT_CHANNELS + HIDDEN) +
+                    sequence * (2u * HIDDEN + INNER * 3u + INNER * 4u + HIDDEN +
+                                FFN * 2u + FFN + OUTPUT_PATCH) +
+                    2u * sequence * ROPE_HALF);
+}
+
+int h3_vae_lowmem_peak(int latent_height, int latent_width, int latent_time,
+                       h3_vae_lowmem_peak_info *peak) {
+    if (!peak || latent_height < 1 || latent_width < 1 || latent_time < 1)
+        return 0;
+    int pixel_h = latent_height * SPATIAL_RATIO;
+    int pixel_w = latent_width * SPATIAL_RATIO;
+    int tile_pixels = configured_tile_pixels(pixel_h, pixel_w);
+    char error[256];
+    tile_axis y_axis, x_axis;
+    if (!tile_axis_build(pixel_h, tile_pixels, &y_axis, error,
+                         sizeof(error)) ||
+        !tile_axis_build(pixel_w, tile_pixels, &x_axis, error,
+                         sizeof(error))) return 0;
+    uint64_t latent_tiles_h = (uint64_t)y_axis.length / SPATIAL_RATIO;
+    uint64_t latent_tiles_w = (uint64_t)x_axis.length / SPATIAL_RATIO;
+    uint64_t patches = (uint64_t)CHUNK_LATENT_TIME * latent_tiles_h *
+                       latent_tiles_w;
+    uint64_t sequence = patches + SUFFIX;
+    uint64_t frame_elements = (uint64_t)pixel_h * (uint64_t)pixel_w * 3;
+    int max_overlap = 0;
+    for (int index = 1; index < y_axis.count; index++)
+        if (y_axis.overlaps[index - 1] > max_overlap)
+            max_overlap = y_axis.overlaps[index - 1];
+    peak->tile_count_x = x_axis.count;
+    peak->tile_count_y = y_axis.count;
+    peak->tile_pixels = y_axis.length;
+    peak->window_frames = FIRST_CHUNK_FRAMES;
+    peak->resident_weights_bytes = h3_vae_resident_weight_bytes();
+    peak->gpu_activations_bytes = h3_vae_activation_bytes(patches, sequence);
+    peak->host_window_bytes = (size_t)(FIRST_CHUNK_FRAMES * frame_elements * 4u);
+    peak->host_temporal_bytes = (size_t)(5u * frame_elements * 4u);
+    peak->host_strips_bytes = (size_t)((uint64_t)x_axis.count *
+        (uint64_t)FIRST_CHUNK_FRAMES * (uint64_t)(max_overlap * 4u) *
+        (uint64_t)x_axis.length * 3u);
+    peak->host_live_tiles_bytes = (size_t)(2u * (uint64_t)y_axis.length *
+        (uint64_t)x_axis.length * (uint64_t)FIRST_CHUNK_FRAMES * 3u * 4u);
+    peak->host_latent_bytes = (size_t)((uint64_t)LATENT_CHANNELS *
+        (uint64_t)latent_time * (uint64_t)latent_height *
+        (uint64_t)latent_width * 4u);
+    peak->total_bytes = peak->resident_weights_bytes +
+        peak->gpu_activations_bytes + peak->host_window_bytes +
+        peak->host_temporal_bytes + peak->host_strips_bytes +
+        peak->host_live_tiles_bytes + peak->host_latent_bytes;
+    tile_axis_free(&y_axis);
+    tile_axis_free(&x_axis);
+    return 1;
+}
+/* ---- end R23 low-memory streaming section ---- */
 
 h3_video_vae_decoder *h3_video_vae_decoder_load(
                         const char *weight_directory,
@@ -998,8 +1278,12 @@ int h3_video_vae_decoder_decode_stream(h3_video_vae_decoder *decoder,
     for (int chunk = 0; chunk < chunks && ok; chunk++) {
         h3_video_frames decoded;
         memset(&decoded, 0, sizeof(decoded));
-        ok = decoder_decode_chunk(decoder, normalized_latent, latent_time,
-                                  chunk, -1, &decoded, error, error_size);
+        ok = h3_vae_lowmem_enabled()
+            ? decoder_decode_chunk_streamed(decoder, normalized_latent,
+                                            latent_time, chunk, &decoded,
+                                            error, error_size)
+            : decoder_decode_chunk(decoder, normalized_latent, latent_time,
+                                   chunk, -1, &decoded, error, error_size);
         if (!ok) break;
         if (chunk) for (int frame = 0; frame < 5; frame++) {
             float alpha = (float)frame / 5.0f;
@@ -1175,7 +1459,7 @@ static int decode_chunked(const char *weight_directory,
             }
         h3_video_frames decoded;
         memset(&decoded, 0, sizeof(decoded));
-        if (ok) ok = stitch_tiles(tiles, &y_axis, &x_axis,
+        if (ok) ok = h3_vae_stitch_tiles(tiles, &y_axis, &x_axis,
                                   FIRST_CHUNK_FRAMES, &decoded,
                                   error, error_size);
         for (int index = 0; index < tile_count; index++) free(tiles[index]);
