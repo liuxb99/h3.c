@@ -13,8 +13,8 @@ mkdir -p "$EV/frames"
 LOG="$EV/driver.log"
 MODEL=/Volumes/SSD2T/models/MiniMax-H3-h3c-built
 GGUF=/Volumes/SSD2T/models/MiniMax-H3-gguf/minimax_h3_fl2va_pruned-IQ1_S.gguf
-COND=/Users/cyliu99/AI/evidence/r18_first_mp4_0059/r18_cond24_seed7.cond
-P="A pair of human hands in white chef gloves holds up a fluffy round cake sprinkled with powdered sugar against a bright bakery kitchen background"
+COND=/Users/cyliu99/AI/h3c_mac_20261125/h3c/docs/evidence/h3_r06_te_gguf/r06_te_q5_k_m_full64.cond
+P="小橋流水人家"
 # knots t=[1000,750,500,250,100,40] shifted through sigma=12b/(1+11b) (UT-pinned contract)
 CSV_KNOTS="1,0.972972973,0.923076923,0.8,0.571428571,0.333333333"
 DEADLINE=$(( $(date +%s) + 3 * 3600 ))
