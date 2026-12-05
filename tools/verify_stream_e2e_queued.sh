@@ -85,10 +85,7 @@ run_variant() {
       H3_AUDIO_INJECT_START_S=0.0 H3_AUDIO_INJECT_GAIN=1.0 \
       H3_VIDEO_OUTPUT_PATH="/Users/cyliu99/AI/h3c_mac_20261125/h3c/$out" \
       $extra_env "$(basename "$binary")" image-to-video \
-        -d /Volumes/SSD2T/models/h3c_native/MiniMax-H3-DiT-flux2va-bf16.gguf \
-        -t /Volumes/SSD2T/models/h3c_native/MiniMax-H3-Text-Encoder-Gemma2-bf16.gguf \
-        --vae /Volumes/SSD2T/models/h3c_native/MiniMax-H3-Video-VAE-FLUX2-vae-bf16.gguf \
-        --audio-vae /Volumes/SSD2T/models/h3c_native/MiniMax-H3-Audio-VAE-bf16.gguf \
+        -d /Volumes/SSD2T/models/MiniMax-H3-h3c-built \
         --ref-image /Users/cyliu99/AI/h3c_mac_20261125/h3c/scratch/accepted/r02_first_frame_512x288.png \
         --prompt "a golden sunset over a quiet lake" --steps 2 --euler-cpu \
         --width 512 --height 288 --duration 8.0 --frame-batch 2 --seed 42 \

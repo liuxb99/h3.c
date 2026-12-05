@@ -142,6 +142,39 @@ static void print_info(const h3_ctx *ctx) {
     print_component("audio VAE", &model->audio_vae);
 }
 
+/* Budget ledger (R16 P0): machine-readable, FACT-only. Every number here is
+ * either a file-inventory byte count measured at header scan or a device
+ * reading. Resident/stream estimates are filled by tier launchers only after
+ * in-process measurement; the ledger never invents them. */
+static void print_budget_ledger(const h3_ctx *ctx) {
+    const h3_device_info *device = h3_device(ctx);
+    const h3_model_info *model = h3_model(ctx);
+    const struct {
+        const char *name;
+        const h3_component_info *info;
+    } parts[] = {
+        {"text_encoder", &model->text_encoder},
+        {"fl2va_transformer", &model->fl2va_transformer},
+        {"ref2va_transformer", &model->ref2va_transformer},
+        {"video_vae", &model->video_vae},
+        {"audio_vae", &model->audio_vae},
+    };
+    printf("{\"schema\":\"h3-budget/1\",\"device\":{\"physical_memory_bytes\":"
+           "%llu,\"unified_memory\":%s},\"components\":[",
+           (unsigned long long)device->physical_memory,
+           device->unified_memory ? "true" : "false");
+    for (size_t i = 0; i < sizeof(parts) / sizeof(parts[0]); i++) {
+        printf("%s{\"name\":\"%s\",\"files\":%zu,\"bytes\":%llu,"
+               "\"tensors\":%zu,\"present\":%s}",
+               i ? "," : "", parts[i].name, parts[i].info->files,
+               (unsigned long long)parts[i].info->bytes, parts[i].info->tensors,
+               parts[i].info->bytes ? "true" : "false");
+    }
+    printf("],\"measured\":null,\"note\":\"measured tier peaks are filled by "
+           "the low-memory launcher after Governor-admitted in-process "
+           "measurement; unmeasured claims stay null\"}\n");
+}
+
 typedef struct {
     char phase[64];
     int active;
@@ -251,7 +284,7 @@ int main(int argc, char **argv) {
            OPT_FIRST, OPT_LAST, OPT_REF_IMAGE, OPT_REF_IMAGE_SIZE,
            OPT_REF_VIDEO, OPT_REF_SILENT_VIDEO, OPT_REF_VIDEO_AUDIO,
            OPT_REF_AUDIO, OPT_FRAMES_DIR, OPT_SHOW, OPT_ZOOM,
-           OPT_PROFILE, OPT_INFO };
+           OPT_PROFILE, OPT_INFO, OPT_PRINT_BUDGET };
     static const struct option options[] = {
         {"model-dir", required_argument, NULL, 'd'},
         {"prompt", required_argument, NULL, 'p'},
@@ -304,6 +337,7 @@ int main(int argc, char **argv) {
         {"zoom", required_argument, NULL, OPT_ZOOM},
         {"profile", no_argument, NULL, OPT_PROFILE},
         {"info", no_argument, NULL, OPT_INFO},
+        {"print-budget", no_argument, NULL, OPT_PRINT_BUDGET},
         {"help", no_argument, NULL, 'h'},
         {NULL, 0, NULL, 0}
     };
@@ -317,6 +351,7 @@ int main(int argc, char **argv) {
     int show = 0;
     int profile = 0;
     int info = 0;
+    int print_budget = 0;
     int frames_given = 0;
     int seconds_given = 0;
     int seed_given = 0;
@@ -461,6 +496,7 @@ int main(int argc, char **argv) {
                 break;
             case OPT_PROFILE: profile = 1; break;
             case OPT_INFO: info = 1; break;
+            case OPT_PRINT_BUDGET: print_budget = 1; break;
             default: usage(argv[0]); return 2;
         }
     }
@@ -493,6 +529,11 @@ int main(int argc, char **argv) {
         return 1;
     }
     if (info) print_info(ctx);
+    if (print_budget) {
+        print_budget_ledger(ctx);
+        h3_free(ctx);
+        return 0;
+    }
     if (prompt) {
         params.output_path = output;
         params.on_progress = cli_progress;
