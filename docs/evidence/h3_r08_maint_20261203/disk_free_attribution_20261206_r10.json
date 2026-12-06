@@ -1,0 +1,42 @@
+{
+  "round": "r10",
+  "date_cst": "2026-12-06 18:54-19:25",
+  "trigger": "monitor diff #10: sole changed line FREE5GB 95520 -> 72670 (all other lines byte-identical to r6-r9 incl. P4F_DONE=1 P4F_FAIL=3, P4G_DONE=1 P4H_DONE=1, AUDIT=AUDIT_PASS, REVERT=tmp_gone)",
+  "verdict": "NO new failure signal; monitor diff = STALE-SAMPLE CATCH-UP of the burst already byte-closed in r9 (FACT); post-r9 SSD2T growth fully attributed (-8704KB exact ledger); root-volume delta dominant-attributed with <=6.7GiB honest residual; Strata/comfyx zero-ops; no gate violations",
+  "stale_sample_catchup": {
+    "mechanism_FACT": "monitor 'previous' stored sample 95520 was the ~17:56 mid-burst value (r9 ledger); r9 closed the burst with FOUR flat post-completion df points: 74427904KB@18:01, 74427904@18:02, 74427392@18:07, 74427392@18:10, which correspond to monitor-scale FREE5GB 72680 -> 72680; the monitor ticker never re-sampled between 17:56 and 18:54:27, so its first post-burst tick (18:54) reported the true post-burst value 72670 as a diff vs the stale mid-burst 95520",
+    "unit_calibration": "FREE5GB = avail_KiB/1024 floored to 5 (r7 calibration reconfirmed: now avail 74418688KB = 72674.4MB -> 72670; at r9-final 74427392KB = 72683.0 -> 72680)",
+    "continuity_FACT": "r9-final 74427392KB (18:10) vs now 74418688KB (19:1x) differ by only -8704KB across the whole 18:13-19:1x window => no hidden burst; the apparent -22850MB is entirely the already-closed r9 burst"
+  },
+  "post_r9_ssd2t_ledger": {
+    "delta": "74427392KB (18:10) -> 74418688KB (19:1x) = -8704KB",
+    "attributed_FACT": "NEW dir /Volumes/SSD2T/models/MiniMax-H3-h3c-built-lean/ (symlink farm: FL2VA/transformer/model_index.json + scheduler/video_vae symlinks + dummy.safetensors 82B; dir birth 18:41:49-18:42) du 7168KB; residual -1536KB = pikaflex GGUF same-size rewrite (mtime 18:00:48 -> 18:26:33, size unchanged 40225714208B) APFS CoW extent churn + mds granularity (INFERENCE, 17.6% of delta, <2MiB)",
+    "blind_spot_audit": "full-volume find -newermt '2026-12-06 18:13' = exactly 2 files (pikaflex gguf + dummy.safetensors 82B); tmutil listlocalsnapshots /Volumes/SSD2T = none and / = none; no snapshot concealment",
+    "disk_gate": "SSD2T 72.67GB free >> 5GB hard-stop (14.5x margin) — unchanged class from r9"
+  },
+  "mainline_activity_causal_chain": {
+    "commit_FACT": "wt-h3c-lead c18f85d @18:11:44 'lead R51 engine: mixed-type GGUF dispatch (type 0=F16 read-only, 1=F16 folded) + convrot de-rotation + tensor-info emit; first folded run completed rc=0 end-to-end'",
+    "uncommitted_patch_FACT": "wt-h3c-lead build_flex_gguf.py working-copy diff adds unrotate_convrot(delta) folding (value-level de-rotation, geometry/names/byte-size invariant)",
+    "same_size_rewrite_FACT": "pikaflex GGUF rewritten in place 18:26:33 at IDENTICAL 40225714208B and identical header (this round read-only probe: mag GGUF, ver 3, n_tensors 532, n_kv 0 == r9 tables; tensor-0 name still stores trailing 0x00 => r9 NUL-in-name flag STILL ACTIVE on the 18:26 artifact)",
+    "link_INFERENCE": "patch + re-run of build_flex_gguf.py ~18:2x produced the new de-rotated fold: second scratch h3r51_fold_zr2dkkw9 (dir mtime 18:25) + artifact rewrite 18:26:33; then folded-GGUF engine runs flexfold3 18:31 / flexfold4 18:37 / flexfold5 18:43 (root-volume dumps) + lean symlink farm 18:41-42",
+    "no_process_leak": "ps: no live build/fold/h3 processes at 19:1x (only Strata trio); runs completed"
+  },
+  "root_volume_ledger": {
+    "delta": "190.6GiB (r9 @18:1x) -> 122.56GiB (19:2x) = -68.0GiB; live drift during watchdog round ~0.7GiB/10min",
+    "dominant_FACT": "second full fold scratch h3r51_fold_zr2dkkw9 du 78274564KB = 74.64GiB (born after r9; first scratch v5mw4q94 78274564KB already in r9 ledger; scratch count r9 4 dirs -> now 5, all retained, script never rmtree's)",
+    "contributors_FACT": "Strata-data/conversation-spill (Strata's own runtime session spill, dir du 31.3GiB total; conv-1985..1989 each >50MB written after 19:03 = explains live drift; watchdog read-only, zero-ops) + flexfold dump dirs (r51 14.2MB, r05 98MB, root volume)",
+    "residual_UNKNOWN": "expected -74.64GiB (scratch) vs observed -68.0GiB -> ~+6.6GiB release/measurement-timing slack (r9's 190.6GiB point may predate v5mw4q94 final metering; APFS compression variance on value-level rewrites) — honestly unattributed, 9.7% of delta, no gate pressure (122.6GiB free), carried to r11",
+    "root_gate": "no alarm: 122.6GiB free; cleanup of fold scratch remains mainline's call (r9 flag unchanged)"
+  },
+  "governance": {
+    "gate_events_since_1813_cst": "governor state/events.jsonl epoch>=1796551980 (18:13 CST): 12 events, ALL kind=heartbeat_ok, ZERO admit/deny/evict/kill => second fold re-run + flexfold3/4/5 engine runs again left NO gate record (FACT, continuation of r5-r9 ungated-observation streak; watchdog observes only, zero interruption)",
+    "head_emu_probe": "NOT sent: swap used 40693MB > 25GB hard gate (sysctl vm.swapusage; rose from r9 38639MB, below 10:39 hard event 51.4GB) — re-sending would only reproduce same-type DENY noise; head-emu remains honest BLOCKED_RESOURCE (unchanged)",
+    "emu_arm": "no live chain_timeshare process (ps empty); R08B_CHAIN_DONE blocks 0..49 on record -> NOT restarted per directive"
+  },
+  "health_gates": {
+    "strata": "ZERO-ops: pids 55912/55853/55889 identical to r6-r9 (etime 2d17h18m @19:14 consistent with wall clock), /v1/models dynamically checked = qwen3.8-flash-next-gsq-rco-iq3_xxs loaded, max_context 262144 unchanged; its own conversation-spill writes on root volume are Strata production behavior, watchdog touched nothing",
+    "comfyx_director": "pid 10424 runtime alive, elapsed 5d12h07m, zero interruption",
+    "monitor_silence": "all monitor lines except FREE5GB byte-identical to r6-r9 incl. P4H_DONE=1 and AUDIT_PASS => no new failure signals",
+    "watchdog_footprint": "this round: read-only probes + evidence files on root volume; SSD2T zero writes; no Strata/comfyx interference"
+  }
+}
