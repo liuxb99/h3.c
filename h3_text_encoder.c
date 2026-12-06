@@ -26,7 +26,9 @@ enum {
     TEXT_QUERY_DIM = TEXT_QUERY_HEADS * TEXT_HEAD_DIM,
     TEXT_KV_DIM = TEXT_KV_HEADS * TEXT_HEAD_DIM,
     TEXT_ROPE_HALF = TEXT_HEAD_DIM / 2,
-    TEXT_DEFERRED_WEIGHTS = 1 + TEXT_LAYERS * 11
+    /* +2 = embedding + final model.language_model.norm (R64L final-norm
+     * fix 2026-12-06; per-layer weights are 11 each, retired per layer). */
+    TEXT_DEFERRED_WEIGHTS = 2 + TEXT_LAYERS * 11
 };
 
 static const float TEXT_RMS_EPSILON = 1e-6f;
@@ -771,12 +773,41 @@ static int text_encode_bf16_impl(
         }
     }
 
+    /* R64L final RMSNorm (root-cause fix, 2026-12-06): sd.cpp's QWEN3_VL
+     * config applies model.norm after the last layer for the 64-layer
+     * variant (llm.hpp: "config.final_norm = false" ONLY for the 50-layer
+     * H3 companion trim; default true otherwise — the r02 oracle runs
+     * 64 layers normed).  The pre-extension engine matched the 50-layer
+     * semantics and read the raw last-layer residual; the 50->64 extension
+     * kept that extraction, so every 64-layer cond fed the DiT un-normalized
+     * while the reference oracle fed normed hidden states — the TE-GGUF
+     * adapter already maps output_norm.weight into this exact store name
+     * (h3_te_gguf.c) and the native shard 14 carries the tensor, but
+     * nothing consumed it.  Restore the normed extraction here. */
+    {
+        h3_gpu_tensor *final_norm = load_1d(
+            &load, "model.language_model.norm.weight", TEXT_HIDDEN);
+        if (!final_norm) goto cleanup;
+        if (!gpu_operation(gpu, h3_gpu_begin(gpu), error, error_size,
+                           "final norm stream begin", -1) ||
+            !gpu_operation(
+                gpu, h3_gpu_rms_norm_bf16(gpu, norm, hidden, final_norm,
+                                          tokens, TEXT_HIDDEN,
+                                          TEXT_RMS_EPSILON),
+                error, error_size, "final RMSNorm", -1) ||
+            !gpu_operation(gpu, h3_gpu_submit(gpu), error, error_size,
+                           "final norm submit", -1)) {
+            goto cleanup;
+        }
+        retire_deferred(&load);
+    }
+
     output->values = malloc(hidden_count * sizeof(*output->values));
     if (!output->values) {
         fail(error, error_size, "out of memory reading Qwen output");
         goto cleanup;
     }
-    if (!h3_gpu_tensor_read_bf16(hidden, output->values, hidden_count) ||
+    if (!h3_gpu_tensor_read_bf16(norm, output->values, hidden_count) ||
         !h3_gpu_get_stats(gpu, &output->gpu_stats)) {
         h3_text_embedding_free(output);
         fail(error, error_size, "cannot read completed Qwen output");
