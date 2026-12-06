@@ -83,6 +83,14 @@ struct h3_gguf_metal_weight {
     id<MTLBuffer> buffer;     /* noCopy buffer over a mmap page span (+1) */
 };
 
+/* Not in this SDK's Metal headers (macOS 27.x): declare an optional-protocol
+   shim so the guarded reclaim call below compiles warning-free.  MTLDevice is
+   a protocol, not a class, so we cannot category it — the call site casts to
+   id and guards with respondsToSelector (no-op if the driver lacks it). */
+@protocol H3MTLDeviceReclaim
+- (void)reclaim;
+@end
+
 struct h3_gguf_metal_ctx {
     id<MTLDevice> device;
     id<MTLCommandQueue> queue;
@@ -92,6 +100,14 @@ struct h3_gguf_metal_ctx {
     id<MTLBuffer> grid_buffer;  /* iq1s codebook, constant buffer 4 (+1) */
     id<MTLBuffer> out_buffer;   /* grow cache for matmul outputs (+1/nil) */
     uint64_t out_capacity;      /* floats */
+    id<MTLBuffer> act_buffer;   /* grow cache for activation inputs (+1/nil)
+                                   R19 low-mem: per-dispatch newBufferWithBytes
+                                   churn grew the IOAccelerator pool ~5GB on
+                                   top of the 3.64GiB packed weights (region
+                                   dump attribution 2026-12-06); a stable
+                                   grow-only buffer keeps driver scratch flat. */
+    uint64_t act_capacity;      /* bytes */
+    uint64_t dispatch_seq;      /* reclaim cadence counter */
     h3_mmap_region *regions;
     size_t region_count, region_cap;
     h3_gguf_metal_weight **weights;   /* stable pointers across growth */
@@ -204,6 +220,7 @@ void h3_gguf_metal_ctx_destroy(h3_gguf_metal_ctx *ctx) {
         /* noCopy buffers carry deallocator:nil — release them first, then
            drop every mmap in one place. */
         [ctx->out_buffer release];
+        [ctx->act_buffer release];
         for (size_t i = 0; i < ctx->weight_count; ++i) {
             [ctx->weights[i]->buffer release];
             free(ctx->weights[i]);
@@ -560,14 +577,25 @@ int h3_dit_mm_gguf(h3_gguf_metal_ctx *ctx,
         id<MTLComputeCommandEncoder> enc = nil;
         float *tmp_expand = NULL;
 
-        act_buffer = [ctx->device newBufferWithBytes:activations
-                             length:(NSUInteger)((uint64_t)tokens * k *
-                                                  sizeof(float)) options:0];
-        if (!act_buffer) {
-            h3_gm_err(error, error_size, "activation upload failed (tokens=%d k=%d)",
-                      tokens, k);
-            goto cleanup;
+        /* R19 low-mem grow-cache (see ctx field notes): one reused activation
+           buffer instead of per-dispatch newBufferWithBytes churn. */
+        const uint64_t act_bytes = (uint64_t)tokens * k * sizeof(float);
+        if (ctx->act_capacity < act_bytes) {
+            [ctx->act_buffer release];
+            ctx->act_buffer = nil;
+            ctx->act_buffer = [ctx->device newBufferWithLength:
+                        (NSUInteger)act_bytes options:0];
+            if (!ctx->act_buffer) {
+                ctx->act_capacity = 0;
+                h3_gm_err(error, error_size,
+                          "activation upload failed (tokens=%d k=%d)",
+                          tokens, k);
+                goto cleanup;
+            }
+            ctx->act_capacity = act_bytes;
         }
+        memcpy(ctx->act_buffer.contents, activations, (size_t)act_bytes);
+        act_buffer = ctx->act_buffer;   /* borrowed: never released here */
 
         if (oracle) {
             /* F32/F16/Q8_0 oracle slot: copy the packed payload off the
@@ -666,10 +694,20 @@ int h3_dit_mm_gguf(h3_gguf_metal_ctx *ctx,
         if (dst)
             memcpy(dst, ctx->out_buffer.contents,
                    (size_t)(out_floats * sizeof(float)));
+        /* R19 low-mem: region-dump attribution (2026-12-06) showed peak
+           8758MB with 8679MB in IOAccelerator — the driver coalesces freed
+           dispatch scratch into a private pool far slower than we churn it.
+           Ask the device to reclaim every 8 dispatches (stability > speed);
+           H3_METAL_RECLAIM=off disables for perf experiments. */
+        if (++ctx->dispatch_seq % 8 == 0 &&
+            (!getenv("H3_METAL_RECLAIM") ||
+             strcmp(getenv("H3_METAL_RECLAIM"), "off") != 0) &&
+            [ctx->device respondsToSelector:@selector(reclaim)])
+            [(id)ctx->device reclaim];
         ok = 1;
     cleanup:
         [wbuf_used release];
-        [act_buffer release];
+        /* act_buffer is the ctx grow-cache — deliberately not released */
         if (tmp_expand) free(tmp_expand);
         return ok;
     }
