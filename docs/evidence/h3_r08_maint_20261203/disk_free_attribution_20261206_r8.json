@@ -1,0 +1,31 @@
+{
+  "round": "2026-12-06 r8 watchdog (monitor-change #8)",
+  "monitor": {
+    "prev": 111665,
+    "last": 111045,
+    "unit_calibration": "MiB = floor(avail_KiB/1024) — re-anchored from r7: avail 114,344,960 KiB @14:32:16 = 111,665.0 MiB = monitor 111665; current sample 113,711,104 KiB @15:23:03 = 111,045.99 MiB = monitor 111045 exact match",
+    "sample_point": "~15:23 CST",
+    "other_lines": "byte-identical to r6/r7 (P4F/P4G/P4H/JOB historical, already root-caused 2026-11-28)"
+  },
+  "df_samples_kib": {
+    "baseline_r7": 114344960,
+    "now": 113711104,
+    "ts": "15:23:03 and 15:35:38 CST (flat across 12 min — stable, no runaway)"
+  },
+  "verdict": "MONITOR_CHANGE_ATTRIBUTED — sole writers since 14:32:16 = mainline h3-lead wt-h3c-lead R41 qkvfix AB sequence; arithmetic closed at +613.04 MiB measured new writes vs -619.00 MiB observed, residual +6.0 MiB = APFS metadata + mds/Spotlight indexing of ~70 rewritten/new files + not-yet-freed CoW old extents at sample time (same mechanism accepted in r5/r6/r7).",
+  "facts": {
+    "writer": "mainline run_ab.sh qkvfix_448_6step_knots (bash wrapper pid 52498 + ./h3 -d /Volumes/SSD2T/models/MiniMax-H3-h3c-built pid 52504, RSS ~1.0GB, native h3c engine — NOT Strata, NOT ComfyX, NOT watchdog); wrapper lives in /Users/cyliu99/AI/wt-h3c-lead/docs/evidence/h3_lead_r05_20261206; run exited ~15:25; follow-on phases ab_qkvfix_256_2step (15:19), ab_qkvfix_448_2step (15:32), ab_prod_contract_q5 (15:34) active (pids 80253-80264, 4GB RSS) — writes continue",
+    "sequence_mtime": "14:46:09 weights video_patch_proj new (2,085,888B); 14:54:25-47 oracle_bprime full 33-file same-name/same-size rewrite (2nd bprime pass of pid 82690, still alive at 15:24 sample; du unchanged 156,672 KiB vs r7 -> net 0; exited by 15:35, corroborated by swap 42.0GB->40.9GB release); 15:06:18-15:07:07 weights blocks_0_* DiT dequant f32 NEW set (qkv 462,422,016 + out 154,140,672 + adaln_w 3,096,576 + bias 387,072 + norms 43,008 + qk_norm 1,024 = 620,289,280B) + adaln_t_table 32,800 + token_refiner b0 qkv/out/norm same-size rewrite; 15:09:06-07 engine_a2 e1/e3/rb0/rb1 taps full same-size rewrite (sizes match r6/r7 morning ledger item-by-item); 15:13:20-15:14:54 engine_a2 NEW b0_s0_*/b0_rope_*/b0_layout/s0_model_raw Metal step-0 tap batch logical +21,225,888B (du +22,016 KiB vs r7 166,400 KiB = block padding match) + manifest.tsv 167,364B",
+    "ledger_pair_now": "83 files 3,991,623,187 B (engine_a2 52 = 176,367,676B, weights 31 = 3,815,255,511B)",
+    "ledger_pair_baseline": "64 files 3,348,526,848B (r6, mtime 10:22-11:11 >= find cutoff 10:41) + inj79872 319,488B (r7) = 3,348,846,336B @14:32:16",
+    "delta": "+642,776,851 B = +613.04 MiB new logical",
+    "blind_spot_audit": "all 13 surviving morning files mtime 11:10:04-11:11:01 >= r6 find cutoff 10:41 -> r6 ledger fully covers 14:32 state; 4 morning weights names deleted in window (65+23-83=4, candidates token_refiner b0 norms/adaln small files) — deletions only free space, already netted in delta",
+    "bprime": "33 files, du 156,672 KiB identical to r7; 14:54 rewrite = CoW same-size, net 0",
+    "completeness": "find /Volumes/SSD2T -newermt 14:32:16 excluding h3_r41* = 0 files; governor gate events since 14:32:16 = 0 non-heartbeat (mainline Metal AB runs ungated as in r5-r7, observation only)",
+    "disk_headroom": "113,711,104 KiB = 111.04 GB free >> 5 GB monitor line (~22x margin)"
+  },
+  "inference": "monitor dip = 613 MiB permanent new dumps + transient CoW churn not yet released at sample instant; post-run release confirmed by swap shrink and df flat 15:23-15:35",
+  "unknowns": "exact identity of 4 deleted weights names (mainline-internal, netted in delta); monitor scheduler run time between 15:23-15:35 window",
+  "gates": "Strata zero-ops verified: pids 55912/55853/55889 unchanged (etime 2d13h57m), /health ok, /v1/models = qwen3.8-flash-next-gsq-rco-iq3_xxs loaded 262144 ctx; ComfyX untouched; head-emu probe not fired (swap used 39.3GB > 25GB hard gate -> re-probe would only reproduce DENY; BLOCKED_RESOURCE continues); watchdog wrote evidence on internal disk only, zero SSD2T writes",
+  "verdict_monitor_lines": "PASS — no new failure signal (JOB historical lines unchanged)"
+}
