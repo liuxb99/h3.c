@@ -1,0 +1,71 @@
+[V] version: stable-diffusion.cpp version unknown, commit e239e4b --- main.cpp:694
+[V] System Info: 
+   NEON = 1 |    ARM_FMA = 1 |    FP16_VA = 1 |    MATMUL_INT8 = 1 |    DOTPROD = 1 |    SME = 1 |    SME2 = 1 |    ACCELERATE = 1 |    REPACK = 1 |  --- main.cpp:695
+[V] using 6 threads for model loading --- model_loader.cpp:190
+[I] loading diffusion model from '/Volumes/SSD2T/models/MiniMax-H3-gguf/minimax_h3_fl2va_pruned-IQ1_S.gguf' --- diffusion_engine.cpp:735
+[I] load /Volumes/SSD2T/models/MiniMax-H3-gguf/minimax_h3_fl2va_pruned-IQ1_S.gguf using gguf format --- model_loader.cpp:216
+[V] init from '/Volumes/SSD2T/models/MiniMax-H3-gguf/minimax_h3_fl2va_pruned-IQ1_S.gguf' --- model_loader.cpp:262
+[V] GGUF v3, tensor_count=532, metadata_kv_count=0 --- gguf_reader_ext.h:225
+[I] loading llm from '/Volumes/SSD2T/models/Comfy-Org-MiniMax-H3-bf16/text_encoders/qwen3vl_32b_minimax_h3_bf16.safetensors' --- diffusion_engine.cpp:792
+[I] load /Volumes/SSD2T/models/Comfy-Org-MiniMax-H3-bf16/text_encoders/qwen3vl_32b_minimax_h3_bf16.safetensors using safetensors format --- model_loader.cpp:222
+[V] init from '/Volumes/SSD2T/models/Comfy-Org-MiniMax-H3-bf16/text_encoders/qwen3vl_32b_minimax_h3_bf16.safetensors', prefix = 'text_encoders.llm.' --- model_loader.cpp:290
+[I] loading vae from '/Volumes/SSD2T/models/Comfy-Org-MiniMax-H3-bf16/vae/minimax_h3_video_vae_fp16.safetensors' --- diffusion_engine.cpp:806
+[I] load /Volumes/SSD2T/models/Comfy-Org-MiniMax-H3-bf16/vae/minimax_h3_video_vae_fp16.safetensors using safetensors format --- model_loader.cpp:222
+[V] init from '/Volumes/SSD2T/models/Comfy-Org-MiniMax-H3-bf16/vae/minimax_h3_video_vae_fp16.safetensors', prefix = 'vae.' --- model_loader.cpp:290
+[I] Version: MiniMax-H3  --- diffusion_engine.cpp:1018
+[I] auto-fit plan: --- backend_fit.cpp:323
+[I]   devices: --- backend_fit.cpp:324
+[I]     MTL0         Apple M5 Max                     free 110100 MiB, budget 109588 MiB --- backend_fit.cpp:328
+[I]     RAM          free  44059 MiB, params budget  39653 MiB --- backend_fit.cpp:334
+[I]   compute-device weight cache priority: diffusion > te > vae --- backend_fit.cpp:336
+[I]   components (params: compute device -> RAM -> other GPU -> disk): --- backend_fit.cpp:337
+[I]     DiT          params   3874 MiB, compute reserve  2048 MiB -> compute MTL0, params MTL0 --- backend_fit.cpp:348
+[I]     Conditioner  params  49120 MiB, compute reserve  2048 MiB -> compute MTL0, params MTL0 --- backend_fit.cpp:348
+[I]     VAE          params   4966 MiB, compute reserve  1024 MiB -> compute MTL0, params MTL0 --- backend_fit.cpp:348
+[I] auto-fit: --backend "diffusion=MTL0,te=MTL0,vae=MTL0" --- backend_fit.cpp:477
+[V] Initializing backend: MTL0 --- ggml_extend_backend.cpp:420
+[I] ggml: ggml_metal_init: allocating
+[I] ggml: ggml_metal_init: found device: Apple M5 Max
+[I] ggml: ggml_metal_init: picking default device: Apple M5 Max
+[I] ggml: ggml_metal_init: use fusion         = true
+[I] ggml: ggml_metal_init: use concurrency    = true
+[I] ggml: ggml_metal_init: use graph optimize = true
+[V] using 6 threads for model loading --- model_loader.cpp:190
+[I] Weight type stat:                      f32: 10   |     f16: 664  |   iq1_s: 208  |    bf16: 1114  --- diffusion_engine.cpp:1591
+[I] Conditioner weight type stat:         bf16: 902   --- diffusion_engine.cpp:1592
+[I] Diffusion model weight type stat:      f32: 10   |     f16: 102  |   iq1_s: 208  |    bf16: 212   --- diffusion_engine.cpp:1593
+[I] VAE weight type stat:                  f16: 562   --- diffusion_engine.cpp:1594
+[V] llm: num_layers = 50, vocab_size = 151936, hidden_size = 5120, intermediate_size = 25600 --- llm.hpp:446
+[V] enable llm vision --- llm.hpp:2435
+[V] minimax_h3: layers=50, hidden=5376, heads=56, head_dim=128, ffn=14336, adaln_curve=1025 --- minimax_h3.hpp:145
+[I] using VAE for encoding / decoding --- model_builders.cpp:210
+[V] ggml: ggml_metal_library_compile_pipeline: compiling pipeline: base = 'kernel_cpy_f32_f32', name = 'kernel_cpy_f32_f32'
+[V] ggml: ggml_metal_library_compile_pipeline: loaded kernel_cpy_f32_f32                            0x1072109f0 | th_max = 1024 | th_width =   32
+[V] ggml: ggml_metal_library_compile_pipeline: compiling pipeline: base = 'kernel_mul_mm_f32_f32', name = 'kernel_mul_mm_f32_f32_bci=0_bco=0_ne12=4_ne13=1_r2=1_r3=1'
+[V] ggml: ggml_metal_library_compile_pipeline: loaded kernel_mul_mm_f32_f32_bci=0_bco=0_ne12=4_ne13=1_r2=1_r3=1      0x107211c70 | th_max = 1024 | th_width =   32
+[V] ggml: ggml_metal_library_compile_pipeline: compiling pipeline: base = 'kernel_unary_f32_f32_4', name = 'kernel_unary_f32_f32_4_op=10_cnt=0'
+[V] ggml: ggml_metal_library_compile_pipeline: loaded kernel_unary_f32_f32_4_op=10_cnt=0            0x107213b30 | th_max = 1024 | th_width =   32
+[V] ggml: ggml_metal_library_compile_pipeline: compiling pipeline: base = 'kernel_soft_max_f32_4', name = 'kernel_soft_max_f32_4'
+[V] ggml: ggml_metal_library_compile_pipeline: loaded kernel_soft_max_f32_4                         0x107213eb0 | th_max = 1024 | th_width =   32
+[V] ggml: ggml_metal_library_compile_pipeline: compiling pipeline: base = 'kernel_cpy_f32_f16', name = 'kernel_cpy_f32_f16'
+[V] ggml: ggml_metal_library_compile_pipeline: loaded kernel_cpy_f32_f16                           0x7586674700 | th_max = 1024 | th_width =   32
+[V] ggml: ggml_metal_library_compile_pipeline: compiling pipeline: base = 'kernel_flash_attn_ext_f16_dk64_dv64', name = 'kernel_flash_attn_ext_f16_dk64_dv64_mask=0_sinks=0_bias=0_scap=0_kvpad=0_bcm=0_ns10=64_ns20=64_nsg=4'
+[V] ggml: ggml_metal_library_compile_pipeline: loaded kernel_flash_attn_ext_f16_dk64_dv64_mask=0_sinks=0_bias=0_scap=0_kvpad=0_bcm=0_ns10=64_ns20=64_nsg=4     0x7586674a80 | th_max = 1024 | th_width =   32
+[V] ggml: ggml_metal_library_compile_pipeline: compiling pipeline: base = 'kernel_flash_attn_ext_tensor_f16_dk128_dv128', name = 'kernel_flash_attn_ext_tensor_f16_dk128_dv128_mask=0_sinks=0_bias=0_scap=0'
+[V] ggml: ggml_metal_library_compile_pipeline: loaded kernel_flash_attn_ext_tensor_f16_dk128_dv128_mask=0_sinks=0_bias=0_scap=0     0x7586674e00 | th_max = 1024 | th_width =   32
+[I] flash attention auto: MTL0 -> on (probe: normal 0.856 ms, flash 0.688 ms) --- flash_attn.cpp:95
+[I] conv2d direct auto: MTL0 -> off (no implicit GEMM path) --- conv_direct.cpp:90
+[I] conv3d direct auto: MTL0 -> off (no implicit GEMM path) --- conv_direct.cpp:90
+[V] validating model metadata --- diffusion_engine.cpp:1350
+[V] model metadata validated; weights will be prepared lazily --- diffusion_engine.cpp:1420
+[I] total params memory size = 58061.98MB (VRAM 58061.98MB, RAM 0.00MB): text_encoders 49122.02MB(VRAM), diffusion_model 3958.97MB(VRAM), vae 4980.99MB(VRAM), controlnet 0.00MB(N/A), extensions 0.00MB(N/A) --- diffusion_engine.cpp:1481
+[I] running in MiniMax H3 AV FLOW mode --- diffusion_engine.cpp:1536
+[W] align video frames from 25 to 39 for MiniMax-H3 --- request.cpp:201
+[V] using 6 threads for model loading --- model_loader.cpp:190
+[I] get_sigmas with discrete scheduler --- denoiser.hpp:1129
+[I] sampling using Euler method --- request.cpp:477
+[V] parse 'A small wooden bridge over a clear stream, white houses beside it, watercolor painting style, soft morning light' to [['A small wooden bridge over a clear stream, white houses beside it, watercolor painting style, soft morning light', 1], ] --- conditioner.hpp:2181
+[V] split prompt "A small wooden bridge over a clear stream, white houses beside it, watercolor painting style, soft morning light" to 22 tokens ["A", "Ġsmall", "Ġwooden", "Ġbridge", "Ġover", "Ġa", "Ġclear", "Ġstream", ",", "Ġwhite", "Ġhouses", "Ġbeside", "Ġit", ",", "Ġwater", "color", "Ġpainting", "Ġstyle", ",", "Ġsoft", "Ġmorning", "Ġlight", ] --- bpe_tokenizer.cpp:245
+[I] qwen3vl build cached graph cut plan done (taking 1 ms) --- ggml_graph_cut.cpp:1042
+[V] loading 551/902 tensors from /Volumes/SSD2T/models/Comfy-Org-MiniMax-H3-bf16/text_encoders/qwen3vl_32b_minimax_h3_bf16.safetensors --- model_loader.cpp:1155
+  |#                                                 |  11/551 -  49.85MB/s[K  |#                                                 |  11/551 -  24.68MB/s[K  |##                                                |  12/551 - 136.39MB/s[K  |##                                                |  12/551 - 103.95MB/s[K  |##                                                |  15/551 - 168.10MB/s[K  |##                                                |  15/551 - 141.53MB/s[K

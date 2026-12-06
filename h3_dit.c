@@ -1127,7 +1127,16 @@ static int run_refiner_block(h3_dit *dit, const h3_dit_block *weight,
     } else OP(h3_gpu_linear_bf16(dit->gpu, qkv, norm, weight->qkv, NULL, rows,
                            HIDDEN, INNER * 3), "refiner QKV");
     SUBTAP(qkv, "qkv");
-    OP(h3_gpu_grouped_qkv_rope_bf16(
+    /* R41 ROOT-CAUSE FIX (2026-12-06): the token refiner's fused qkv tensor
+     * is PLAIN-THIRDS layout [q|k|v] — validated by a numpy replay of
+     * sd.cpp's view(0/1/2) thirds on the same GGUF weights, which
+     * reproduces the oracle's refined_text at cos 0.9993 (the engine's own
+     * grouped-path output diverged to cos 0.29).  The previous call used
+     * the GROUPED per-head splitter (the main-DiT convention, grouped=1),
+     * which permutes thirds into per-head groups — q/k/v became wrong-row
+     * mixes.  Switch to the plain-thirds splitter (grouped=0; head-rmsnorm
+     * kept; rope_half=0 keeps rope a no-op as before). */
+    OP(h3_gpu_qkv_rope_bf16(
                              dit->gpu, query, key, value, qkv, weight->q_norm,
                              weight->k_norm, weight->q_norm, weight->q_norm,
                              rows, HEADS, HEAD_DIM, 0, 1e-5f),
@@ -4251,6 +4260,11 @@ int h3_dit_denoise_euler_preview(
         dit_dump_raw(dit, video_latent, video_count * sizeof(*video_latent),
                      "step0_denoise_input_latents",
                      (uint32_t)video_count, 1, "f32");
+        /* R41 controlled comparison: the audio init participates in the
+         * joint attention, so the oracle injection needs it too. */
+        dit_dump_raw(dit, audio_latent, audio_count * sizeof(*audio_latent),
+                     "step0_denoise_input_audio",
+                     (uint32_t)audio_count, 1, "f32");
         char cpu_meta[512];
         snprintf(cpu_meta, sizeof(cpu_meta), "%s/meta.txt", h3_dump_dir());
         FILE *cpu_meta_file = fopen(cpu_meta, "wb");

@@ -1,0 +1,7 @@
+
+[h3-layout mode=1 te_files=14 te_bytes=66714912872 dit_files=2]
+[h3] TE GGUF adapter armed: /Volumes/SSD2T/models/MiniMax-H3-gguf/TE/minimax_h3_te_qwen3vl-f16.gguf (707 tensors); text_encoder dir -> /Volumes/SSD2T/models/MiniMax-H3-gguf/TE
+[h3] TE GGUF chunked loader attached: 707 weights, 64 TE layers, 16k-element chunks (mmap, MADV_RANDOM)
+tokenizer                    0/1   tokenizer                    1/1   
+text encoder                 0/50  h3: cond extraction: Qwen forward capped at layer 50 (raw hidden, sd.cpp out_layers={50}); layers 50..63 skipped
+text encoder                 1/64  text encoder                 2/64  text encoder                 3/64  text encoder                 4/64  text encoder                 5/64  text encoder                 6/64  text encoder                 7/64  text encoder                 8/64  text encoder                 9/64  text encoder                10/64  
