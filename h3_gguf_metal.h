@@ -87,6 +87,16 @@ int h3_dit_mm_gguf(h3_gguf_metal_ctx *ctx,
    copy-back).  NULL if no dispatch has run. */
 const float *h3_gguf_metal_last_output(const h3_gguf_metal_ctx *ctx);
 
+/* R21 low-mem scratch purge (MI-04), for DiT chunk boundaries: marks the
+   grow-cache activation/output buffers MTLPurgeableStateEmpty so the system
+   may reclaim their dirty pages while they are idle.  Safe because the
+   buffers are always fully rewritten before anything reads them again
+   (activations are memcpy'd in fresh; outputs are fully kernel-written and
+   read back only after waitUntilCompleted).  Weight residency is never
+   touched.  NULL ctx is a no-op; H3_METAL_PURGE=off disables entirely
+   (A/B kill-switch, mirrors H3_METAL_RECLAIM). */
+void h3_gguf_metal_scratch_purge(h3_gguf_metal_ctx *ctx);
+
 /* Cumulative GPU bytes bound so far (packed quant payloads only) and the
    number of bound weights — used for the residency accounting. */
 double h3_gguf_metal_weight_bytes(const h3_gguf_metal_ctx *ctx);

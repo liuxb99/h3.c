@@ -445,6 +445,27 @@ int main(int argc, char **argv) {
                 continue;
             }
 
+            /* R21 purge leg: mark grow-cache scratch purgeable (pages may be
+               discarded at once), re-dispatch the same inputs — outputs must
+               be bit-identical (scratch rewritten before any read). */
+            {
+                float *mine2 = malloc(out_count * sizeof(float));
+                int purge_leg_ok = mine2 != NULL;
+                if (purge_leg_ok) {
+                    h3_gguf_metal_scratch_purge(NULL);   /* NULL ctx no-op */
+                    h3_gguf_metal_scratch_purge(ctx);
+                    purge_leg_ok =
+                        h3_dit_mm_gguf(ctx, w, act, tokens, mine2,
+                                       merr, sizeof(merr)) &&
+                        memcmp(mine, mine2, out_count * sizeof(float)) == 0;
+                }
+                if (!purge_leg_ok) {
+                    printf("[3way] purge-redispatch mismatch %s\n", t->name);
+                    failures++;
+                }
+                free(mine2);
+            }
+
             /* leg 2: sd.cpp oracles (from oracle program files) */
             char opath[900];
             snprintf(opath, sizeof(opath), "%s/oracle_metal_%s.bin",

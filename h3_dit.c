@@ -3515,12 +3515,18 @@ static int encode_forward(h3_dit *dit, int step, int begin, int submit,
             completed_blocks++;
             if (command_blocks &&
                 completed_blocks < dit->active_block_count &&
-                completed_blocks % command_blocks == 0)
+                completed_blocks % command_blocks == 0) {
                 OP(h3_gpu_continue(dit->gpu), "continue DiT command chain");
+                /* R21 MI-04 chunk-boundary scratch purge: every gguf matmul
+                   so far has dispatched sync and copied back, so the
+                   grow-cache is idle until the next matmul rewrites it. */
+                h3_gguf_metal_scratch_purge(dit->gguf_metal);
+            }
             if (stream_started) {
                 int gpu_ok = gpu_op(dit, h3_gpu_submit(dit->gpu),
                                     error, error_size,
                                     "submit streamed DiT block");
+                h3_gguf_metal_scratch_purge(dit->gguf_metal);
                 double wait_started = stream_now();
                 int join_error = pthread_join(stream_thread, NULL);
                 dit->stream_wait_seconds += stream_now() - wait_started;
@@ -4056,6 +4062,7 @@ static int denoise_euler_gpu(h3_dit *dit, float *video_latent,
                         error, error_size,
                         finish ? "submit GPU Euler window"
                                : "continue GPU Euler command chain");
+            if (ok) h3_gguf_metal_scratch_purge(dit->gguf_metal);
             if (ok && finish) {
                 command_active = 0;
                 pending_evaluations = 0;

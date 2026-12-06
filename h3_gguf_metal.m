@@ -108,6 +108,8 @@ struct h3_gguf_metal_ctx {
                                    grow-only buffer keeps driver scratch flat. */
     uint64_t act_capacity;      /* bytes */
     uint64_t dispatch_seq;      /* reclaim cadence counter */
+    uint64_t purge_calls;       /* R21 scratch-purge stats (H3_MEM_LOG) */
+    uint64_t purge_bytes;
     h3_mmap_region *regions;
     size_t region_count, region_cap;
     h3_gguf_metal_weight **weights;   /* stable pointers across growth */
@@ -724,4 +726,43 @@ double h3_gguf_metal_weight_bytes(const h3_gguf_metal_ctx *ctx) {
 
 size_t h3_gguf_metal_weight_count(const h3_gguf_metal_ctx *ctx) {
     return ctx ? ctx->weight_count : 0;
+}
+
+/* R21 low-mem scratch purge (MI-04), called by the engine at DiT chunk
+   boundaries (h3_gpu_continue / streamed-block submit sites in h3_dit.c).
+   Between matmul dispatches the grow-cache act/out buffers sit idle at
+   their grow-high capacity; their contents are always fully rewritten
+   before anything reads them again (activations are memcpy'd in fresh;
+   outputs are kernel-written in full and read back only after
+   waitUntilCompleted), so marking them MTLPurgeableStateEmpty is safe even
+   if the system discards the pages at once — the next write faults fresh
+   ones.  The 3.64 GiB packed weight residency buffers are never marked.
+   H3_METAL_PURGE=off disables the call (A/B kill-switch); a driver without
+   purgeable support degrades to a no-op via the respondsToSelector guard. */
+void h3_gguf_metal_scratch_purge(h3_gguf_metal_ctx *ctx) {
+    if (!ctx) return;                        /* non-GGUF engine: no-op */
+    const char *purge_env = getenv("H3_METAL_PURGE");
+    if (purge_env && strcmp(purge_env, "off") == 0) return;
+    uint64_t marked = 0;
+    @autoreleasepool {
+        id<MTLBuffer> scratch[2];
+        scratch[0] = ctx->act_buffer;        /* borrowed refs: ctx owns */
+        scratch[1] = ctx->out_buffer;
+        for (int i = 0; i < 2; i++) {
+            id<MTLBuffer> buf = scratch[i];
+            if (!buf) continue;
+            if (![buf respondsToSelector:@selector(setPurgeableState:)])
+                continue;                    /* driver lacks purgeable */
+            if ([buf setPurgeableState:MTLPurgeableStateEmpty] ==
+                    MTLPurgeableStateEmpty)
+                marked += (uint64_t)[buf length];
+        }
+    }
+    ctx->purge_calls++;
+    ctx->purge_bytes += marked;
+    if (getenv("H3_MEM_LOG"))
+        fprintf(stderr, "[gguf_scratch_purge] call=%llu marked=%" PRIu64
+                        " MiB cumulative=%" PRIu64 " MiB\n",
+                (unsigned long long)ctx->purge_calls,
+                marked >> 20ULL, ctx->purge_bytes >> 20ULL);
 }
