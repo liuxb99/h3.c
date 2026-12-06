@@ -324,7 +324,7 @@ clean:
 
 # Explicit rule: implicit rule pulled SDKSettings.json + headers into $^ via
 # the generated .d file, breaking the link (2026-11-28). Keep prerequisites .o-only.
-probe_sidecar: probe_sidecar.o h3_weights.o h3_safetensors.o h3_gpu.o
+probe_sidecar: probe_sidecar.o h3_weights.o h3_safetensors.o h3_gpu.o h3_te_gguf.o h3_gguf.o h3_dit_gguf.o h3_gguf_metal.o scripts/iq1s_cpu_ref_lib.o
 	$(CC) -o $@ $^ $(LDLIBS)
 
 # R10-iter: TE-free conditioning synthesizer (.o-only prerequisites, same
