@@ -1,0 +1,25 @@
+{
+  "id": "disk_free_attribution_20261206_r6",
+  "ts": "2026-12-06T11:35:00+08:00",
+  "round": "R08-watchdog r6 (monitor-diff close)",
+  "monitor_delta": {
+    "field": "FREE5GB (df -k avail, /Volumes/SSD2T, 5MB buckets)",
+    "from": 115180,
+    "to": 111815,
+    "delta_mb": -3365,
+    "exact_check": "df -k exact avail: r5-close re-measure basis 115185 (r5 json) vs now 111819 => drop 3366 MB; monitor bucket 3365 within 5MB bucketing"
+  },
+  "verdict": "CLOSED: sole writer on SSD2T since r5 sample (10:41) = mainline h3-lead R41 engine-a2 tap dump + token_refiner dequant weight dumps, dirs /Volumes/SSD2T/tmp/h3_r41_engine_a2 + /Volumes/SSD2T/tmp/h3_r41_weights (64 files, 3,348,526,848 B = 3193.68 MB, mtime 10:22-11:11, dump completed 11:11:05, no writer process alive at scan). Not Strata, not ComfyX, not watchdog. Residual 146 MB = APFS metadata for 64 new files + Spotlight index growth (analogous mechanism to r5 'mds index allocation'), within measurement granularity.",
+  "facts": {
+    "writer_process": "mainline h3-lead R41 engine-a2 run (successor of r41 b0-oracle pid 19716 documented in r5 json). meta.txt = engine-a2 tap manifest: steps 2, latent c24/t12/h16/w16, tap_order unpatched_c_t_h_w, per-step sigma ladder (step1 video 0.9230769/audio 0.7500001, step2 ->0) == r5 velocity-convention ladder. h3_r41_weights = token_refiner blocks 0-1 dequantized f32 weight dump + condition_proj, manifest.tsv present.",
+    "byte_ledger": "sum over find -newermt '2026-12-06 10:41' = 64 files 3193.68 MB. Top items: token_refiner_blocks{0,1}_mlp_fc1 f32 616,562,688 B each; _attn_qkv_proj 462,422,016 B each; _mlp_fc2 308,281,344 B each; _attn_out_proj 154,140,672 B each; condition_proj_weight 110,100,480 B; engine a2: heads.bin 39,567,360, e3_condition_w_gpu bf16 55,050,240, e0_hidden_packed_920x5376 bf16 9,891,840, q/k/v.bin 13,189,120 each, plus small taps.",
+    "geometry_selfcheck": "CPU-light arithmetic: dims == tensor byte counts in every sampled item (fc1 5376x28672x4; qkv 16128x7168x4 = q14336+kv2x512 head-dim 128; out 7168x5376x4; fc2 28672x5376x4; condition 5120x5376x4; hidden 920x5376x2; condition_w_gpu 22x5376x2) => dumps internally consistent, not garbage.",
+    "completeness": "find -newermt 11:11 on full volume: only tail files of h3_r41_engine_a2 (manifest.tsv/meta.txt, same writer). No deletions or rewrites elsewhere; r41 dump finished, no vid_gen/quantize/convert writer alive at 11:31 scan.",
+    "prior_state": "P4F/P4G/P4H monitor lines byte-identical to previous sample (r5 full output on record): p4h_544_girl + 1280-ladder rc=1 failures are historical 11-28 events already root-caused (convrot_audit_20261128/autonomous_research_log.md: 1280x720 violates multiples-of-32 geometry contract; girl/1280 transient InterruptedError on SSD2T volume class). No new failure signal this round."
+  },
+  "governance_finding": {
+    "r41_engine_a2_ungated": "FACT (repeat of r5 finding): same mainline R41 line again never requested /admit for its Metal/GPU phase; watchdog observes only, zero interruption (belongs to mainline session).",
+    "swap_state_observation": "FACT (read-only): vm.swapusage 38791.56/39936 MB used, single active swapfile (recovered from 10:08-10:39 spike to 51.4GB/cnt51 documented in r5 swap_hard_event json). No watchdog allocation attempted this round: no runnable in-scope item without gate (head-emu input ready but pressure high) -> no probe, no QUEUE noise, per standing rule."
+  },
+  "strata_impact": "ZERO ops: pids 55912/55853/55889(+55891/55914) alive unchanged; /health ok; /v1/models served qwen3.8-flash-next-gsq-rco-iq3_xxs loaded 262144 ctx (dynamic check == main model unchanged); monitor PRODSHA line unchanged (done). ComfyX/director untouched."
+}
