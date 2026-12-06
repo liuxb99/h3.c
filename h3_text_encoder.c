@@ -26,9 +26,11 @@ enum {
     TEXT_QUERY_DIM = TEXT_QUERY_HEADS * TEXT_HEAD_DIM,
     TEXT_KV_DIM = TEXT_KV_HEADS * TEXT_HEAD_DIM,
     TEXT_ROPE_HALF = TEXT_HEAD_DIM / 2,
-    /* +2 = embedding + final model.language_model.norm (R64L final-norm
-     * fix 2026-12-06; per-layer weights are 11 each, retired per layer). */
-    TEXT_DEFERRED_WEIGHTS = 2 + TEXT_LAYERS * 11
+    /* +2 = embedding + final model.language_model.norm (kept for the
+     * interim normed-64L experiment; the H3 cond contract reads the raw
+     * layer-50 hidden instead — see H3_COND_EXTRACTION_LAYER). */
+    TEXT_DEFERRED_WEIGHTS = 2 + TEXT_LAYERS * 11,
+    H3_COND_EXTRACTION_LAYER = 50
 };
 
 static const float TEXT_RMS_EPSILON = 1e-6f;
@@ -505,6 +507,20 @@ static int text_encode_bf16_impl(
                         h3_text_embedding *output,
                         char *error, size_t error_size) {
     if (output) memset(output, 0, sizeof(*output));
+    /* COND CONTRACT FIX #2 (2026-12-06): sd.cpp's H3 conditioner reads the
+     * RAW hidden right after the 50th layer (conditioner.hpp:2460
+     * out_layers = {50}; llm.hpp pushes pre-final-norm x at i+1==50).
+     * Cap the forward here so the cond extraction can never observe layers
+     * past 50 — the r06 50->64 TE extension and the interim final-norm fix
+     * both violated this contract and degraded every cond since. */
+    if (layer_count > H3_COND_EXTRACTION_LAYER) {
+        fprintf(stderr, "h3: cond extraction: Qwen forward capped at layer "
+                        "%d (raw hidden, sd.cpp out_layers={50}); layers "
+                        "%d..%d skipped\n",
+                H3_COND_EXTRACTION_LAYER, H3_COND_EXTRACTION_LAYER,
+                layer_count - 1);
+        layer_count = H3_COND_EXTRACTION_LAYER;
+    }
     if (!weight_directory || !shader_source_path || !token_ids || !token_count ||
         !output || token_count > UINT32_MAX ||
         layer_count < 1 || layer_count > TEXT_LAYERS ||
@@ -773,41 +789,16 @@ static int text_encode_bf16_impl(
         }
     }
 
-    /* R64L final RMSNorm (root-cause fix, 2026-12-06): sd.cpp's QWEN3_VL
-     * config applies model.norm after the last layer for the 64-layer
-     * variant (llm.hpp: "config.final_norm = false" ONLY for the 50-layer
-     * H3 companion trim; default true otherwise — the r02 oracle runs
-     * 64 layers normed).  The pre-extension engine matched the 50-layer
-     * semantics and read the raw last-layer residual; the 50->64 extension
-     * kept that extraction, so every 64-layer cond fed the DiT un-normalized
-     * while the reference oracle fed normed hidden states — the TE-GGUF
-     * adapter already maps output_norm.weight into this exact store name
-     * (h3_te_gguf.c) and the native shard 14 carries the tensor, but
-     * nothing consumed it.  Restore the normed extraction here. */
-    {
-        h3_gpu_tensor *final_norm = load_1d(
-            &load, "model.language_model.norm.weight", TEXT_HIDDEN);
-        if (!final_norm) goto cleanup;
-        if (!gpu_operation(gpu, h3_gpu_begin(gpu), error, error_size,
-                           "final norm stream begin", -1) ||
-            !gpu_operation(
-                gpu, h3_gpu_rms_norm_bf16(gpu, norm, hidden, final_norm,
-                                          tokens, TEXT_HIDDEN,
-                                          TEXT_RMS_EPSILON),
-                error, error_size, "final RMSNorm", -1) ||
-            !gpu_operation(gpu, h3_gpu_submit(gpu), error, error_size,
-                           "final norm submit", -1)) {
-            goto cleanup;
-        }
-        retire_deferred(&load);
-    }
+    /* (COND CONTRACT FIX #2 is applied at the impl entry: layer_count is
+     * capped at H3_COND_EXTRACTION_LAYER before the loop, so the raw
+     * post-layer-50 hidden is what reaches the read below.) */
 
     output->values = malloc(hidden_count * sizeof(*output->values));
     if (!output->values) {
         fail(error, error_size, "out of memory reading Qwen output");
         goto cleanup;
     }
-    if (!h3_gpu_tensor_read_bf16(norm, output->values, hidden_count) ||
+    if (!h3_gpu_tensor_read_bf16(hidden, output->values, hidden_count) ||
         !h3_gpu_get_stats(gpu, &output->gpu_stats)) {
         h3_text_embedding_free(output);
         fail(error, error_size, "cannot read completed Qwen output");

@@ -184,6 +184,29 @@ int h3_serving_schedule_build(int evaluations, h3_sigma_schedule *schedule) {
         memset(schedule, 0, sizeof(*schedule));
         return 0;
     }
+    /* Audio row follows the (possibly recipe-overridden) video row:
+     * sd.cpp derives every per-step audio sigma from the video sigma via
+     * time_shift_sigma(sigma_v, video_shift, audio_shift)
+     *   base = sigma_v / (video_shift + sigma_v * (1 - video_shift));
+     *   sigma_a = audio_shift * base / (1 + (audio_shift-1) * base);
+     * (minimax_h3.hpp:150-153, fed from the sampler's sigma — recipes
+     * included).  The engine previously built the audio row from the raw
+     * base grid, which only coincides with the reference when the video
+     * row is the default shift-12 grid; with H3_SIGMA_VIDEO_CSV recipes
+     * the audio schedule silently diverged and the joint video+audio
+     * trajectory was contaminated over multi-step runs.  For the default
+     * grid the derivation below is algebraically identical (base inverts
+     * the shift-12 map exactly), so only recipe rows change. */
+    for (int index = 0; index <= evaluations; index++) {
+        float sigma_v = schedule->video[index];
+        if (!(sigma_v > 0.0f && sigma_v <= 1.0f)) continue; /* terminal 0 */
+        float base = sigma_v /
+            ((float)H3_VIDEO_SIGMA_SHIFT +
+             sigma_v * (1.0f - (float)H3_VIDEO_SIGMA_SHIFT));
+        schedule->audio[index] = (float)H3_AUDIO_SIGMA_SHIFT * base /
+            (1.0f + ((float)H3_AUDIO_SIGMA_SHIFT - 1.0f) * base);
+    }
+    schedule->audio[evaluations] = 0.0f;
     return 1;
 }
 
