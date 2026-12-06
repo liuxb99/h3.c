@@ -16,7 +16,11 @@ mkdir -p "$EV" /Volumes/SSD2T/tmp
 LOG="$EV/driver.log"; ADM="$EV/admit_responses.jsonl"
 GGUF=/Volumes/SSD2T/models/MiniMax-H3-gguf/minimax_h3_fl2va_pruned-IQ1_S.gguf
 COND=docs/evidence/h3_r06_te_gguf/r06_te_q5_k_m_full64.cond
-PROMPT='a serene mountain landscape'
+# cond 內嵌 prompt 鍵 FACT（h3_cond_io.c:677 strcmp）：r06_te_q5_k_m_full64.cond
+# dump 時 prompt='小橋流水人家'（python 直接讀 cond meta 實證；lead A/B 腳本默認
+# AB_PROMPT 同值）。任務書「a serene mountain landscape」出自 mi02_drive.sh，與此
+# cond 檔不符——以 cond 內嵌值為準，不得 synthetic 換 cond。
+PROMPT='小橋流水人家'
 DEADLINE=$(( $(date +%s) + 3*3600 ))
 GGUF_GB=$(du -g "$GGUF" | cut -f1)
 say(){ echo "$(date '+%F %T') $*" | tee -a "$LOG"; }
@@ -88,7 +92,7 @@ run_phase() { # name steps out [knots-csv]
     done > "$EV/mem_$name.csv" 2>&1 ) &
   local WATCH=$!
   /usr/bin/time -l env TMPDIR=/Volumes/SSD2T/tmp H3_RUNS=1 H3_VAE_LOW_MEM=1 \
-    H3_STREAM_RGB=1 ${knots:+H3_DIT_KNOTS_VIDEO=$knots} \
+    H3_R17_IDENTITY=off H3_STREAM_RGB=1 ${knots:+H3_DIT_KNOTS_VIDEO=$knots} \
     ./h3 -d /Volumes/SSD2T/models/MiniMax-H3-h3c-built -p "$PROMPT" \
     --gguf "$GGUF" --cond-file "$COND" \
     --width 384 --height 224 --frames 22 --steps "$steps" --seed 7 \
