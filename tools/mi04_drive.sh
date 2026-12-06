@@ -72,7 +72,7 @@ wait_admit() { # small-class admission (gate deadlock fixed 2026-12-06, small la
 }
 
 run_phase() { # name steps out [knots-csv]
-  local name=$1 steps=$2 out=$3 knots=$4
+  local name=$1 steps=$2 out=$3 knots=${4:-}
   strata_check
   wait_admit || return 2
   say "phase $name start (steps=$steps)"
