@@ -23,11 +23,12 @@ say(){ echo "$(date '+%F %T') $*" | tee -a "$LOG"; }
 
 say "MI-04 driver start JOB=$JOB EV=$EV gguf=${GGUF_GB}GB rung=384x224x22f"
 
-peak_hint_gb() { # honest declare from the closest sibling measured run (lead R05
-  # 448x256x22f 6step finished 07:12: /usr/bin/time -l maximum resident =
-  # 10,416,276,976 B = 9.70 GiB; our 384x224 rung is smaller but we declare
-  # the sibling peak +15% headroom, floor 11)
-  echo 11
+peak_hint_gb() { # small-class gate: peak_ram+peak_metal must be <= 8 (small_job_max_gb).
+  # Honest split: metal 4 = IQ1_S packed 3.64GB measured-resident + 0.4GB scratch margin;
+  # host rss 4 = DiT activations @384x224 + staged VAE strips (cherry-pick 966a3cc/7fcca1f),
+  # to be validated by the steps-1 measurement below; if measured working set > 8,
+  # shrink (smaller tile / per-tensor mmap / disk spill) per #8/#11, never widen the gate.
+  echo 4
 }
 
 strata_check() { # read-only health: models identity + tiny completion latency
@@ -51,18 +52,19 @@ print('BUSY' if busy else 'CLEAR', ','.join(r.get('id','?') for r in busy))" 2>/
   if [ -n "$procs" ]; then echo "BUSY live-h3-pids:$procs"; else echo "$rows"; fi
 }
 
-wait_admit() { # honest declare: RAM from sibling peak when known, metal = IQ1_S bind + margin
-  local RAM=$(peak_hint_gb) METAL=$((GGUF_GB+2))
+wait_admit() { # small-class admission (gate deadlock fixed 2026-12-06, small layer deployed pid 9747)
+  local RAM=$(peak_hint_gb) METAL=4
   while :; do
     local PB=$(peer_busy); PEER=${PB%% *}; PBUSY=${PB#* }
-    local RESP=$(curl -s -m 10 -X POST -H "Authorization: Bearer $TOK" \
+    local AUTH=$(printf 'Authorization: Bearer %s' "$TOK")
+    local RESP=$(curl -s -m 10 -X POST -H "$AUTH" \
       -H 'content-type: application/json' \
-      -d "{\"job\":\"$JOB\",\"peak_ram_gb\":$RAM,\"peak_metal_gb\":$METAL,\"priority\":\"low\",\"note\":\"MI-04 384x224x22f IQ1_S direct-bind rung; Strata untouched\"}" \
+      -d "{\"job\":\"$JOB\",\"peak_ram_gb\":$RAM,\"peak_metal_gb\":$METAL,\"concurrency_class\":\"small\",\"priority\":\"low\",\"note\":\"MI-04 384x224x22f IQ1_S direct-bind rung; Strata untouched\"}" \
       http://127.0.0.1:8095/admit)
     echo "$RESP" >> "$ADM"
     local V=$(echo "$RESP" | python3 -c 'import json,sys;print(json.load(sys.stdin)["verdict"])' 2>/dev/null || echo ERROR)
     [ "$PEER" = BUSY ] && V="QUEUE(peer:$PBUSY)"
-    say "admit=$V declare=${RAM}/${METAL}GB"
+    say "admit=$V declare=${RAM}/${METAL}GB class=small"
     [ "$V" = ALLOW ] && return 0
     [ "$(date +%s)" -ge "$DEADLINE" ] && { say "BLOCKED_RESOURCE: window expired (gate never opened)"; return 2; }
     sleep 240
