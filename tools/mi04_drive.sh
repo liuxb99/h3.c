@@ -67,12 +67,12 @@ wait_admit() { # small-class admission (gate deadlock fixed 2026-12-06, small la
     say "admit=$V declare=${RAM}/${METAL}GB class=small"
     [ "$V" = ALLOW ] && return 0
     [ "$(date +%s)" -ge "$DEADLINE" ] && { say "BLOCKED_RESOURCE: window expired (gate never opened)"; return 2; }
-    sleep 240
+    sleep 45
   done
 }
 
-run_phase() { # name steps out
-  local name=$1 steps=$2 out=$3
+run_phase() { # name steps out [knots-csv]
+  local name=$1 steps=$2 out=$3 knots=$4
   strata_check
   wait_admit || return 2
   say "phase $name start (steps=$steps)"
@@ -88,7 +88,7 @@ run_phase() { # name steps out
     done > "$EV/mem_$name.csv" 2>&1 ) &
   local WATCH=$!
   /usr/bin/time -l env TMPDIR=/Volumes/SSD2T/tmp H3_RUNS=1 H3_VAE_LOW_MEM=1 \
-    H3_STREAM_RGB=1 H3_DIT_KNOTS_VIDEO=1000,750,500,250,100,40 \
+    H3_STREAM_RGB=1 ${knots:+H3_DIT_KNOTS_VIDEO=$knots} \
     ./h3 -d /Volumes/SSD2T/models/MiniMax-H3-h3c-built -p "$PROMPT" \
     --gguf "$GGUF" --cond-file "$COND" \
     --width 384 --height 224 --frames 22 --steps "$steps" --seed 7 \
@@ -122,13 +122,14 @@ cd "$WT"
 RC1=1
 for try in 1 2; do
   say "== attempt $try"
-  run_phase p1_probe 1 "$EV/p1.mp4" && { RC1=0; break; }
+  # engine floor is 2 steps (h3.c:622 [2,1000]) -> pipeline probe uses 2
+  run_phase p1_probe 2 "$EV/p1_probe.mp4" && { RC1=0; break; }
   say "attempt $try pipeline fail (see run_p1_probe.log tail)"; tail -12 "$EV/run_p1_probe.log" 2>/dev/null | tee -a "$LOG"; tail -6 "$EV/run_p1_probe_time.log" 2>/dev/null | tee -a "$LOG"
   [ "$(date +%s)" -ge "$DEADLINE" ] && break
 done
 if [ $RC1 = 0 ]; then
   for try in 1 2; do
-    run_phase six_step 6 "$EV/six_step.mp4" && { say "MI-04 FIRST REAL MP4: $EV/six_step.mp4"; break; }
+    run_phase six_step 6 "$EV/six_step.mp4" "1000,750,500,250,100,40" && { say "MI-04 FIRST REAL MP4: $EV/six_step.mp4"; break; }
     say "six-step attempt $try fail"; tail -12 "$EV/run_six_step.log" 2>/dev/null | tee -a "$LOG"
     [ "$(date +%s)" -ge "$DEADLINE" ] && { say "BLOCKED: window expired mid-phase2"; break; }
   done
