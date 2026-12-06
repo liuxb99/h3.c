@@ -43,8 +43,26 @@
 - cond loader 要求 `negative_prompt` 非空 vs writer 明文「空=無」→ reader 修正。
 - （歷史，已由 R08 定案）256×256 rope 0.5 縮放：本輪 448×256 跑 1.0，與 oracle 同語義。
 
-## 待驗證（進行中）
+## 修復後實測（2026-12-06 08:2x–08:4x CST，全部同 seed/prompt 可對照）
 
-- F-fixed（native 路徑、256×256×2步、seed42、English）→ 與 51–159 對比；
-- 448×256×22f 六步 knots 合約跑（修復後 cond）→ 對比 7–47 糊圖；
-- 修復後 cond 需重新傾印（r06 舊 cond 檔為 un-normed 值，重播時不會被本修復追溯改正）。
+| 跑法 | 幾何 | 步數 | rope | cond | lapvar (min/med/max 口徑見各 dir) |
+|---|---|---|---|---|---|
+| F-fixed native | 256×256 | 2 | 0.5 | normed (native TE) | **65.6–233.3**（修復前 51–159）→ 實質改善 ~1.4×，range 50–208 |
+| fixed_448_6step（knots 合約） | 448×256 | 6 | 1.0 | normed (GGUF q5) | 23.9–37.6（修復前 22–47）→ 六步仍塌 |
+| fixed_448_2step | 448×256 | 2 | 1.0 | normed | 30.7–79.8 → 448 幾何本身偏軟 |
+| （進行中）refrope_256_2step | 256×256 | 2 | **1.0** | normed | — |
+
+## Oracle 數據勘誤（重要，2026-12-06 08:4x 複核）
+
+r06c 表中「oracle 2129」的實際檔案 = `h3_r07_2x2_20261130/oracle_dump.mp4`
+（`r07_matrix.sh:19` 由 `r02_oracle_sdcli.mp4` 搬入；lapvar_cmp.py 復測 min/med/max = 1827/2129/3063 ✓）。
+r02 目錄殘留的 `r02_oracle_sdcli.mp4.avi`（12-01 重跑、注射實驗時代產物）lapvar 只有 26.9 —
+**不是**當年對比的 oracle。故「oracle 六步/二步皆銳利(2129)」成立，引擎-vs-oracle 差距是真差距。
+另測 `r02_oracle_instr.mp4.avi` = 2244（同樣銳利）。
+
+## 六步塌陷仍開放（目前證據）
+
+- 六步在 knots 與 default grid 下皆塌（23–38 / 7.6–8.6），二步可見內容（65–233@256）。
+- VAE 路徑已排除（bit-identical）；cond norm 已修；rope 於 448 兩邊同為 1.0。
+- 下一步隔離：256×256 六步（步數效應 at 256）＋ refrope 二步（rope 效應 at 256）；
+  若六步在 256 也塌 → per-step velocity 系統誤差（與 R08b audit 的 norm 1.257×/cos 0.84 一致方向）。

@@ -1,0 +1,9 @@
+07:04:04 swap=total = 21504.00M  used = 20929.50M  free = 574.50M  (encrypted) | strata={"status": "ok", "max_context": 262144, "model": "qwen3.8-flash-next-gsq-rco-iq3 | free=System-wide memory free percentage: 35%
+07:05:27 swap=total = 21504.00M  used = 20929.50M  free = 574.50M  (encrypted) | strata={"status": "ok", "max_context": 262144, "model": "qwen3.8-flash-next-gsq-rco-iq3 | free=System-wide memory free percentage: 34%
+07:06:27 swap=total = 21504.00M  used = 20929.50M  free = 574.50M  (encrypted) | strata={"status": "ok", "max_context": 262144, "model": "qwen3.8-flash-next-gsq-rco-iq3 | free=System-wide memory free percentage: 35%
+07:07:27 swap=total = 21504.00M  used = 20929.50M  free = 574.50M  (encrypted) | strata={"status": "ok", "max_context": 262144, "model": "qwen3.8-flash-next-gsq-rco-iq3 | free=System-wide memory free percentage: 36%
+07:08:27 swap=total = 21504.00M  used = 20929.50M  free = 574.50M  (encrypted) | strata={"status": "ok", "max_context": 262144, "model": "qwen3.8-flash-next-gsq-rco-iq3 | free=System-wide memory free percentage: 38%
+07:09:06 swap=total = 21504.00M  used = 20929.50M  free = 574.50M  (encrypted) | strata={"status": "ok", "max_context": 262144, "model": "qwen3.8-flash-next-gsq-rco-iq3 | free=System-wide memory free percentage: 36%
+07:10:06 swap=total = 21504.00M  used = 20929.50M  free = 574.50M  (encrypted) | strata={"status": "ok", "max_context": 262144, "model": "qwen3.8-flash-next-gsq-rco-iq3 | free=System-wide memory free percentage: 33%
+07:11:06 swap=total = 21504.00M  used = 20929.50M  free = 574.50M  (encrypted) | strata={"status": "ok", "max_context": 262144, "model": "qwen3.8-flash-next-gsq-rco-iq3 | free=System-wide memory free percentage: 32%
+07:12:06 swap=total = 21504.00M  used = 20921.50M  free = 582.50M  (encrypted) | strata={"status": "ok", "max_context": 262144, "model": "qwen3.8-flash-next-gsq-rco-iq3 | free=System-wide memory free percentage: 36%

@@ -1,0 +1,1 @@
+{"status": "ok", "max_context": 262144, "model": "qwen3.8-flash-next-gsq-rco-iq3_xxs", "family": null, "images": true, "api_key": false, "image_generation": false, "loaded": true, "service": "strata"}

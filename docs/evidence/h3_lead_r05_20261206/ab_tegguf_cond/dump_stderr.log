@@ -1,0 +1,30 @@
+
+[h3-layout mode=1 te_files=14 te_bytes=66714912872 dit_files=2]
+[h3] TE GGUF adapter armed: /Volumes/SSD2T/models/MiniMax-H3-gguf/TE/minimax_h3_te_qwen3vl-q5_k_m.gguf (322 tensors); text_encoder dir -> /Volumes/SSD2T/models/MiniMax-H3-gguf/TE
+[h3] TE GGUF chunked loader attached: 707 weights, 64 TE layers, 16k-element chunks (mmap, MADV_RANDOM)
+tokenizer                    0/1   tokenizer                    1/1   
+text encoder                 0/50  text encoder                 1/64  text encoder                 2/64  text encoder                 3/64  text encoder                 4/64  text encoder                 5/64  text encoder                 6/64  text encoder                 7/64  text encoder                 8/64  text encoder                 9/64  text encoder                10/64  text encoder                11/64  text encoder                12/64  text encoder                13/64  text encoder                14/64  text encoder                15/64  text encoder                16/64  text encoder                17/64  text encoder                18/64  text encoder                19/64  text encoder                20/64  text encoder                21/64  text encoder                22/64  text encoder                23/64  text encoder                24/64  text encoder                25/64  text encoder                26/64  text encoder                27/64  text encoder                28/64  text encoder                29/64  text encoder                30/64  text encoder                31/64  text encoder                32/64  text encoder                33/64  text encoder                34/64  text encoder                35/64  text encoder                36/64  text encoder                37/64  text encoder                38/64  text encoder                39/64  text encoder                40/64  text encoder                41/64  text encoder                42/64  text encoder                43/64  text encoder                44/64  text encoder                45/64  text encoder                46/64  text encoder                47/64  text encoder                48/64  text encoder                49/64  text encoder                50/64  text encoder                51/64  text encoder                52/64  text encoder                53/64  text encoder                54/64  text encoder                55/64  text encoder                56/64  text encoder                57/64  text encoder                58/64  text encoder                59/64  text encoder                60/64  text encoder                61/64  text encoder                62/64  text encoder                63/64  text encoder                64/64  
+h3: cond-dump: docs/evidence/h3_lead_r05_20261206/ab_tegguf_cond/tegguf_q5_cond.cond: 2 tensors, 226544 payload bytes, SHA256 39964a79ff32ead0e4d60313a4072f3d138bcf59a76e242ad9fca09c60cd54ae
+h3: sigma schedule steps=2 video_shift=12.0 audio_shift=3.0 csv=off
+h3:   sigma[0] video=1 audio=1
+h3:   sigma[1] video=0.923076928 audio=0.75
+h3:   sigma[2] video=0 audio=0
+h3: 1: No such file or directory
+      113.65 real         9.88 user        42.53 sys
+         21106229248  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+             3922601  page reclaims
+             1377885  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                 175  voluntary context switches
+             1568034  involuntary context switches
+        353555900749  instructions retired
+        221196369896  cycles elapsed
+          3228479008  peak memory footprint

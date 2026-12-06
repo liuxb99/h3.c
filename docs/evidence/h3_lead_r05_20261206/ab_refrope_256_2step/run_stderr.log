@@ -1,0 +1,15 @@
+h3: note: --cond-file + explicit frame count (R10-iter); files that actually carry frame conditioning rows are refused inside the engine
+
+[h3-layout mode=1 te_files=14 te_bytes=66714912872 dit_files=2]
+tokenizer                    0/1   tokenizer                    1/1   
+h3: cond-file: text conditioning replayed from docs/evidence/h3_lead_r05_20261206/ab_tegguf_cond/tegguf_q5_cond.cond (22 tokens, width 5120); tokenizer verified; TE re-hash skipped (H3_R17_IDENTITY=off)
+h3: sigma schedule steps=2 video_shift=12.0 audio_shift=3.0 csv=off
+h3:   sigma[0] video=1 audio=1
+h3:   sigma[1] video=0.923076928 audio=0.75
+h3:   sigma[2] video=0 audio=0
+h3 gguf: qkv layout=identity
+
+[H3_GGUF_MODEL] /Volumes/SSD2T/models/MiniMax-H3-gguf/minimax_h3_fl2va_pruned-IQ1_S.gguf: 532 tensors mapped, 208 IQ1_S weights resident (3.64 GiB packed), 102 adaln-table basis rows; DiT forward routed through GGUF Metal matmul (R01)
+refine text                  0/1   Failed to import MPS module
+refine text                  1/1   
+precompute AdaLN             1/50  precompute AdaLN             2/50  precompute AdaLN             3/50  precompute AdaLN             4/50  precompute AdaLN             5/50  precompute AdaLN             6/50  precompute AdaLN             7/50  precompute AdaLN             8/50  precompute AdaLN             9/50  precompute AdaLN            10/50  precompute AdaLN            11/50  precompute AdaLN            12/50  precompute AdaLN            13/50  precompute AdaLN            14/50  precompute AdaLN            15/50  precompute AdaLN            16/50  precompute AdaLN            17/50  precompute AdaLN            18/50  precompute AdaLN            19/50  

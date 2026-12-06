@@ -1,0 +1,1 @@
+1c88c94314f2939e690c5044e4fbc2a69cfc5021bf06e4a0cc6d12ba8ef3e67a  docs/evidence/h3_r06_te_gguf/r06_te_q5_k_m_full64.cond
