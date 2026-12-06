@@ -696,12 +696,26 @@ int h3_dit_mm_gguf(h3_gguf_metal_ctx *ctx,
         if (dst)
             memcpy(dst, ctx->out_buffer.contents,
                    (size_t)(out_floats * sizeof(float)));
+        /* R22 A/B FACT: per-matmul purge here is neutral-negative (7120MB vs
+           6911MB engine-site-only, same day) — discard->rewrite churn costs
+           more than it frees at this granularity. Purge stays at engine
+           command-window boundaries (h3_dit.c sites), where buffers are idle
+           until the next window. */
         /* R19 low-mem: region-dump attribution (2026-12-06) showed peak
            8758MB with 8679MB in IOAccelerator — the driver coalesces freed
            dispatch scratch into a private pool far slower than we churn it.
            Ask the device to reclaim every 8 dispatches (stability > speed);
-           H3_METAL_RECLAIM=off disables for perf experiments. */
-        if (++ctx->dispatch_seq % 8 == 0 &&
+           H3_METAL_RECLAIM=off disables for perf experiments;
+           H3_METAL_RECLAIM_N=<n> retunes the cadence (default 8). */
+        uint64_t reclaim_cadence = 8;
+        {
+            const char *rn = getenv("H3_METAL_RECLAIM_N");
+            if (rn) {
+                long v = strtol(rn, NULL, 10);
+                if (v >= 1) reclaim_cadence = (uint64_t)v;
+            }
+        }
+        if (++ctx->dispatch_seq % reclaim_cadence == 0 &&
             (!getenv("H3_METAL_RECLAIM") ||
              strcmp(getenv("H3_METAL_RECLAIM"), "off") != 0) &&
             [ctx->device respondsToSelector:@selector(reclaim)])
