@@ -56,3 +56,44 @@ joint audio-token 污染（sd.cpp 的 packed-carrier + 解析速度轉換 minima
 
 22f ✓（多跑）；39f（對應任務單 33f）、73f（65f）、107f、124f 逐級實測中（對齊格 5+17k）；
 每級記錄 wall/峰值/swap/ffprobe/幀位於 `ab_ladder_*`。9f 非法（22f 訓練解碼器下限）→ 以 22f 為最小真實輸出。
+
+## 七、Ladder + 穩定性實測（會話收尾，448×256×2步×l50 cond）
+
+| rung | 峰值 footprint | wall | swap Δ | Strata |
+|---|---|---|---|---|
+| 39f | 8.26 GB | 252s | 0 | health SAME |
+| 73f | 6.48 GB | 279s | +12 MB | health SAME |
+| 124f | 7.74 GB | 307s | +798 MB | health SAME |
+| 連跑×3（22f 同配置） | 8.63 / 12.05 / 8.57 GB | 105–244s | run2→run3 持平 27040.75MB（零增長） | health SAME |
+
+- 全部 MP4 為真實 DiT 推理 + VAE + h264/aac（ffprobe 見各 dir）。
+- 視覺 QC（Strata vision）：仍為「均勻紋理、無可辨識物體」——品質根因（denoise 側殘差）未閉，
+  下一輪入口 = 修復後重測 velocity 對拍（見 §四）。
+- 會話期間系統 swap 18.9→27.0GB（全系統頁累積，含其他服務）；引擎連跑零增長；
+  Strata 全程 ok（TTFT 0.69→1.49s，壓力下退化但服務正常，未受任何操作）。
+
+## 八、Strata 保護記錄
+
+全程零操作（未停/未重啟/未改參數/未動模型）；每輪生成前後 /health 比對全部 SAME；
+本會話所有引擎運行皆為 one-shot 進程（退出即釋放），峰值 6.5–12GB、
+未觸及 Strata 之 wired/pinned 記憶體池。
+
+## 九、可重現命令（lead_r40）
+
+```bash
+cd ~/AI/wt-h3c-lead
+# cond（TE q5_k_m GGUF → 50 層 raw 契約）：
+H3_R17_IDENTITY=off H3_COND_MANIFEST_HASH=off \
+H3_TE_GGUF_DIR=/Volumes/SSD2T/models/MiniMax-H3-gguf/TE/minimax_h3_te_qwen3vl-q5_k_m.gguf \
+H3_GGUF_MODEL=1 ./h3 -d /Volumes/SSD2T/models/MiniMax-H3-h3c-built \
+  -p "A small wooden bridge over a clear stream, white houses beside it, watercolor painting style, soft morning light" \
+  --width 256 --height 256 --frames 22 --steps 2 --seed 42 \
+  --dump-cond docs/evidence/h3_lead_r05_20261206/ab_tegguf_cond/tegguf_q5_cond.cond
+# 影片（22f 六步 knots 合約）：
+H3_R17_IDENTITY=off H3_VAE_LOW_MEM=1 \
+H3_SIGMA_VIDEO_CSV=1,0.972972973,0.923076923,0.8,0.571428571,0.333333333 \
+./h3 -d /Volumes/SSD2T/models/MiniMax-H3-h3c-built \
+  -p "<同上>" --gguf /Volumes/SSD2T/models/MiniMax-H3-gguf/minimax_h3_fl2va_pruned-IQ1_S.gguf \
+  --cond-file docs/evidence/h3_lead_r05_20261206/ab_tegguf_cond/tegguf_q5_cond.cond \
+  --width 448 --height 256 --frames 22 --steps 6 --seed 7 -o out.mp4
+```
