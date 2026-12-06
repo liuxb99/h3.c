@@ -172,6 +172,14 @@ def main():
             A = bf16_np(A_raw).reshape(A_shape)
             B = bf16_np(B_raw).reshape(B_shape)
             delta = (B @ A) * STRENGTH
+            # R51 convrot un-rotation: the Pika LoRA was trained against the
+            # convrot checkpoints whose stored weights are W_rot = W @ H_eff^T
+            # with H_eff = kron^4(h4)/16 over 256-column groups (ComfyX
+            # walsh, h4[a][b] = -1 iff a XOR b == 3; NOT Sylvester — verified
+            # against h3_dequant_convrot_rows semantics in h3_shaders.metal).
+            # Un-rotate the delta to the plain basis before adding it to the
+            # unrotated IQ1_S dequant: delta_true = delta_stored @ H_eff.
+            delta = unrotate_convrot(delta)
             folded_vals = (base_f32.reshape(delta.shape) + delta).astype(np.float32)
             f16 = folded_vals.astype(np.float16)
             out.write(f16.tobytes())
@@ -189,6 +197,38 @@ def main():
     out.close()
     src.close()
     print(f"WROTE {GGUF_OUT} ({os.path.getsize(GGUF_OUT)/1e9:.1f}GB), folded {done}")
+
+def h4_matrix():
+    import numpy as np
+    m = np.ones((4,4))
+    for a in range(4):
+        for b in range(4):
+            if (a ^ b) == 3:
+                m[a][b] = -1
+    return m
+
+_H_EFF = None
+def hadamard_eff():
+    global _H_EFF
+    import numpy as np
+    if _H_EFF is None:
+        h = h4_matrix()
+        H = h
+        for _ in range(3):
+            H = np.kron(H, h)
+        _H_EFF = H / 16.0
+    return _H_EFF
+
+def unrotate_convrot(delta):
+    """delta_stored [out, in] -> delta_true [out, in], per 256-col group."""
+    import numpy as np
+    out, inn = delta.shape
+    assert inn % 256 == 0, inn
+    H = hadamard_eff()
+    d = delta.reshape(out, inn // 256, 256)
+    # delta_stored = delta_true @ H^T  =>  delta_true = delta_stored @ H
+    d2 = np.einsum("ogk,kl->ogl", d, H)
+    return d2.reshape(out, inn)
 
 def safe_name(name):
     return name.replace(".", "_")

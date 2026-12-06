@@ -123,9 +123,15 @@ static h3_gpu_tensor *gguf_fallback_tensor(const char *name, h3_gpu *gpu,
     size_t elements = (size_t)rows * (size_t)columns;
     /* The TE adapter also answers token_embd (151936 x 5120 = 778M
        elements): widening it costs ~3.4 GB host f32 + 1.6 GB bf16
-       transiently; keep that headroom only for the TE binding. */
-    if (elements > (binding == g_te_gguf_fallback ? (820u << 20)
-                                                  : (64u << 20))) {
+       transiently; keep that headroom only for the TE binding.
+       R51 mixed-type GGUFs (LoRA folds): the 4 block linears can be stored
+       F16 (21504 x 5376 = 115M elements, ~0.5 GB f32 + 0.25 GB bf16 per
+       tensor, streamed one tensor at a time by the loader) — allow the DiT
+       binding the same headroom as the TE.  Memory stays bounded: the
+       transient host buffers are freed immediately after upload. */
+    if (elements > (binding == g_te_gguf_fallback || binding == g_gguf_fallback
+                       ? (820u << 20)
+                       : (64u << 20))) {
         fail(error, error_size, "GGUF fallback tensor %s too large (%zu)",
              name, elements);
         return NULL;
