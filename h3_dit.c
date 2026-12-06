@@ -2978,7 +2978,20 @@ static int run_block(h3_dit *dit, unsigned index, int step,
         if (!dit_gguf_stage(dit, gname, dit->mod_attention, dit->qkv,
                             rows, error, error_size, "DiT GGUF QKV"))
             return 0;
-        OP(h3_gpu_grouped_qkv_rope_bf16(
+        /* R41 ROOT-CAUSE FIX #2 (2026-12-06): the GGUF's fused qkv tensors are
+         * PLAIN-THIRDS [q|k|v] layout (same convention as sd.cpp's
+         * view(0/1/2)), validated twice by controlled replay against the
+         * oracle on the same weights: the token refiner (refined_text
+         * cos 0.29 -> 0.9992 after fix #1) and the MAIN DiT blocks (a numpy
+         * replay of sd.cpp's block-0 attention with plain-thirds + the
+         * engine's own adaln/rope reproduces the oracle's block0_attn_out
+         * at cos 0.987, while the engine's grouped-reader output sat at
+         * cos 0.186).  The previous grouped per-head reader permuted the
+         * thirds into per-head groups in all 50 blocks.  The r06-era
+         * "identity beats gather" verdict compared two WRONG pairings
+         * (grouped reader x {identity, gathered} rows) and never tried the
+         * plain-thirds reader. */
+        OP(h3_gpu_qkv_rope_bf16(
             dit->gpu, dit->query, dit->key, dit->value, dit->qkv,
             weight->q_norm, weight->k_norm, rope_cos, rope_sin,
             rows, HEADS, HEAD_DIM, ROPE_HALF, 1e-5f),

@@ -235,21 +235,21 @@ h3 dump: shape mismatch for b0_mlp_adaln_in (39567360 bytes)
 Failed to import MPS module
 FFmpeg                       0/39  FFmpeg                      39/39  
 h3: wrote docs/evidence/h3_lead_r05_20261206/r41/a2_engine.mp4
-      350.61 real        57.66 user         6.25 sys
-         22591275008  maximum resident set size
+      379.51 real        57.36 user         5.82 sys
+         23733682176  maximum resident set size
                    0  average shared memory size
                    0  average unshared data size
                    0  average unshared stack size
-             2204620  page reclaims
-                4315  page faults
+             2208394  page reclaims
+                 661  page faults
                    0  swaps
                    0  block input operations
                    0  block output operations
                    0  messages sent
                    0  messages received
                    0  signals received
-                8466  voluntary context switches
-              106997  involuntary context switches
-        648006549798  instructions retired
-        272165574322  cycles elapsed
-         10358785928  peak memory footprint
+                8493  voluntary context switches
+               84436  involuntary context switches
+        646184022085  instructions retired
+        269067195100  cycles elapsed
+         10357917600  peak memory footprint

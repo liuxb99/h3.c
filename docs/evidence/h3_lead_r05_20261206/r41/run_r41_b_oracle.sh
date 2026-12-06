@@ -12,7 +12,7 @@ curl -s -m 3 http://127.0.0.1:8080/health > "$EV/strata_bp_before.json"
 ( while :; do echo "$(date +%H:%M:%S) swap=$(sysctl -n vm.swapusage) strata=$(curl -s -m 2 http://127.0.0.1:8080/health | head -c 50)"; sleep 90; done ) > "$EV/bp_monitor.log" 2>&1 &
 MON=$!
 SD_TENSOR_DUMP_DIR="$D" \
-SD_INIT_LATENT_FILE=/Volumes/SSD2T/tmp/h3_r41_engine_a2/inj79872_r41.raw \
+SD_INIT_LATENT_FILE=/Volumes/SSD2T/tmp/h3_r41_engine_a2/inj79872_direct.raw \
 /Users/cyliu99/tools/stable-diffusion.cpp/build/bin/sd-cli -M vid_gen \
   --diffusion-model /Volumes/SSD2T/models/MiniMax-H3-gguf/minimax_h3_fl2va_pruned-IQ1_S.gguf \
   --vae /Volumes/SSD2T/models/Comfy-Org-MiniMax-H3-bf16/vae/minimax_h3_video_vae_fp16.safetensors \

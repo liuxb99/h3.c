@@ -1,1 +1,5 @@
-14:13:17 swap=total = 38912.00M  used = 38069.81M  free = 842.19M  (encrypted) strata={"status": "ok", "max_context": 262144, "model": "
+14:47:56 swap=total = 41984.00M  used = 40620.44M  free = 1363.56M  (encrypted) strata={"status": "ok", "max_context": 262144, "model": "
+14:49:26 swap=total = 50176.00M  used = 49035.25M  free = 1140.75M  (encrypted) strata={"status": "ok", "max_context": 262144, "model": "
+14:50:56 swap=total = 50176.00M  used = 48903.56M  free = 1272.44M  (encrypted) strata={"status": "ok", "max_context": 262144, "model": "
+14:52:26 swap=total = 50176.00M  used = 49150.81M  free = 1025.19M  (encrypted) strata={"status": "ok", "max_context": 262144, "model": "
+14:53:56 swap=total = 63488.00M  used = 63029.12M  free = 458.88M  (encrypted) strata={"status": "ok", "max_context": 262144, "model": "

@@ -1,0 +1,1 @@
+vm.swapusage: total = 53248.00M  used = 51123.81M  free = 2124.19M  (encrypted)
