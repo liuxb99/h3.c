@@ -1,0 +1,24 @@
+{
+  "id": "disk_free_attribution_20261206_r7",
+  "ts": "2026-12-06T14:35:00+08:00",
+  "round": "R08-watchdog r7 (monitor-diff close)",
+  "monitor_delta": {
+    "field": "FREE5GB (df -k avail, /Volumes/SSD2T, 5MB buckets)",
+    "from": 111815,
+    "to": 111665,
+    "delta_mb": -150,
+    "note": "monitor diff shows this as the ONLY changed line; P4F/P4G/P4H/JOB(9 lines)/REVERT/AUDIT/BUILDER/PRODSHA byte-identical to r6 sample = no new failure signal (history already root-caused in convrot_audit_20261128)."
+  },
+  "verdict": "CLOSED: sole SSD2T writers since r6 close (11:35, exact avail 111819 MB) = mainline h3-lead R41 afternoon dump activity, two phases: (a) engine-a2 tap-set REWRITE 14:03:49-14:13:17 (same filenames as morning, incl. new inj79872_r41.raw 319,488 B), (b) NEW live b-oracle tap dump dir /Volumes/SSD2T/tmp/h3_r41_oracle_bprime, writer sd-cli vid_gen pid 82690 (started 14:26) writing 33 files 156,672 KB ~= 153.0 MB at 14:26-14:32 and still growing at scan. Byte ledger closes: exact avail 111819 (r6) -> 111665.0 (114,344,960 KB @14:32:16) = -154 MB == bprime 153.0 MB + new tap files 0.4 MB + ~1 MB residual (APFS metadata + Spotlight index, same mechanism as r5/r6). Not Strata, not ComfyX, not watchdog.",
+  "facts": {
+    "writer_bprime": "ps FACT: pid 82690 /Users/cyliu99/tools/stable-diffusion.cpp/build/bin/sd-cli -M vid_gen --diffusion-model minimax_h3_fl2va_pruned-IQ1_S.gguf --vae minimax_h3_video_vae_fp16 --llm qwen3vl_32b_minimax_h3_bf16 -W 256 -H 256 --video-frames 25 --fps 24 --steps 2 --seed 42 --rng cpu -o docs/evidence/h3_lead_r05_20261126/r41/bp_oracle.mp4; wrapper bash run_r41_b_oracle.sh pid 82677/82689; RSS ~1.9 GB. Tap dir /Volumes/SSD2T/tmp/h3_r41_oracle_bprime: 33 files, du 156,672 KB, mtime 14:26:xx-14:32:15 (mid_step1 block0/last out 19,783,680 B each, final_norm 16,515,072 B, init/final latent taps 319,488 B), manifest.txt lists init_x_t / mid_step1_block0_* / final_x0_pre_norm+latentout 16x16x12x26.",
+    "writer_engine_a2_rewrite": "FACT: /Volumes/SSD2T/tmp/h3_r41_engine_a2 files rewritten 14:03:49-14:13:17 with same names/sizes as the 11:11 morning dump (e3_condition_w_gpu 55,050,240; heads.bin 39,567,360; q/k/v.bin 13,189,120 x3; e0_hidden_packed_920x5376 9,891,840; rb0/rb1_* refiner taps 946,176/315,392) + one new tap inj79872_r41.raw 319,488 B @14:13:17; dir du now 166,400 KB. Copy-on-write rewrite transiently double-counts extents -> explains 111665@14:23 dip captured by monitor; old-extent release -> 111815 at 14:30 re-measure; bprime 14:31-14:32 burst (~60 MB taps) -> back to 111665 at 14:32. Oscillation 111665<->111815 = live-dump writer cadence, not anomaly.",
+    "geometry_selfcheck": "CPU-light arithmetic: 319,488 B == 16*16*12*26*1*4 (init_x_t / final_x0 taps, == inj79872 = 79,872 elems x4); 19,783,680 == 5376*920*4; 16,515,072 == 5376*768*4; morning baseline dirs unchanged (h3_r41_weights du 3,124,224 KB, mtimes still 11:11) => dumps internally consistent, no deletions/rewrites elsewhere.",
+    "strata_impact": "ZERO ops: pids 55912/55853/55889 (+watchers 55891/55914) identical to r6; /v1/models dynamic check = qwen3.8-flash-next-gsq-rco-iq3_xxs loaded, 262144 ctx == main model unchanged. ComfyX/director (pid 10424 runtime etc.) alive, untouched. Watchdog made zero allocations/probes this round (no runnable in-scope item; no QUEUE noise manufactured)."
+  },
+  "governance_finding": {
+    "r41_bprime_line_ungated": "FACT (continuation of r5/r6 finding): same mainline R41 lineage again running its Metal vid_gen without observable admission; wrapper script docs/evidence/h3_lead_r05_20261126/r41/run_r41_b_oracle.sh is NOT present in this watchdog checkout (mainline works in another worktree), so no admit-call inspection possible from here — 'ungated' label rests on process-cmdline evidence + r5/r6 precedent (FACT for lineage pattern; INFER for this specific wrapper). Watchdog observes only, zero interruption (belongs to mainline session).",
+    "swap_observation": "FACT (read-only): vm.swapusage used 42,004/43,008 MB (rising with bprime bf16 TE load; still below the 10:08-10:39 hard-event level 51.4 GB documented in r5). No new hard event.",
+    "emulation_arm": "No live timeshare/refrope process (ps scan); R08B_CHAIN_DONE blocks=0..49 remains on record (r6) -> no remount per rule. GPU-class work not requested this round; disk gate: SSD2T avail 111.7 GB >> 15 GB hard-stop line."
+  }
+}
