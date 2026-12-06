@@ -1120,8 +1120,8 @@ static int run_refiner_block(h3_dit *dit, const h3_dit_block *weight,
     OP(h3_gpu_rms_norm_bf16(dit->gpu, norm, hidden, weight->norm1, rows,
                              HIDDEN, 1e-5f), "refiner attention norm");
     SUBTAP(norm, "norm1");
-    if (dit->gguf) {
-        snprintf(gname, sizeof gname, "%sattn.qkv_proj.weight", npfx);
+    snprintf(gname, sizeof gname, "%sattn.qkv_proj.weight", npfx);
+    if (dit->gguf && h3_dit_gguf_stage_is_metal(dit->gguf, gname)) {
         if (!dit_gguf_stage(dit, gname, norm, qkv, rows, error, error_size,
                             "refiner GGUF QKV")) return 0;
     } else OP(h3_gpu_linear_bf16(dit->gpu, qkv, norm, weight->qkv, NULL, rows,
@@ -1146,8 +1146,8 @@ static int run_refiner_block(h3_dit *dit, const h3_dit_block *weight,
                          HEAD_DIM, 1.0f / sqrtf((float)HEAD_DIM)),
        "refiner attention");
     SUBTAP(heads, "sdpa");
-    if (dit->gguf) {
-        snprintf(gname, sizeof gname, "%sattn.out_proj.weight", npfx);
+    snprintf(gname, sizeof gname, "%sattn.out_proj.weight", npfx);
+    if (dit->gguf && h3_dit_gguf_stage_is_metal(dit->gguf, gname)) {
         if (!dit_gguf_stage(dit, gname, heads, branch, rows, error,
                             error_size, "refiner GGUF attention output"))
             return 0;
@@ -1159,16 +1159,16 @@ static int run_refiner_block(h3_dit *dit, const h3_dit_block *weight,
     SUBTAP(hidden, "resid");
     OP(h3_gpu_rms_norm_bf16(dit->gpu, norm, hidden, weight->norm2, rows,
                              HIDDEN, 1e-5f), "refiner MLP norm");
-    if (dit->gguf) {
-        snprintf(gname, sizeof gname, "%smlp.fc1.weight", npfx);
+    snprintf(gname, sizeof gname, "%smlp.fc1.weight", npfx);
+    if (dit->gguf && h3_dit_gguf_stage_is_metal(dit->gguf, gname)) {
         if (!dit_gguf_stage(dit, gname, norm, fc1, rows, error, error_size,
                             "refiner GGUF MLP input")) return 0;
     } else OP(h3_gpu_linear_bf16(dit->gpu, fc1, norm, weight->fc1, NULL, rows,
                            HIDDEN, FFN * 2), "refiner MLP input");
     OP(h3_gpu_swiglu_bf16(dit->gpu, activated, fc1, rows, FFN),
        "refiner SwiGLU");
-    if (dit->gguf) {
-        snprintf(gname, sizeof gname, "%smlp.fc2.weight", npfx);
+    snprintf(gname, sizeof gname, "%smlp.fc2.weight", npfx);
+    if (dit->gguf && h3_dit_gguf_stage_is_metal(dit->gguf, gname)) {
         if (!dit_gguf_stage(dit, gname, activated, branch, rows, error,
                             error_size, "refiner GGUF MLP output")) return 0;
     } else OP(h3_gpu_linear_bf16(dit->gpu, branch, activated, weight->fc2, NULL,
@@ -2975,9 +2975,19 @@ static int run_block(h3_dit *dit, unsigned index, int step,
         char gname[160];
         snprintf(gname, sizeof gname,
                  "blocks.%u.attn.qkv_proj.weight", index);
-        if (!dit_gguf_stage(dit, gname, dit->mod_attention, dit->qkv,
-                            rows, error, error_size, "DiT GGUF QKV"))
-            return 0;
+        /* R51 mixed-type routing: packed Metal kernel only when the GGUF
+         * stores this tensor as IQ1_S; F16/BF16 folds widened through the
+         * weight store use the normal linear (weight->qkv is resident). */
+        if (h3_dit_gguf_stage_is_metal(dit->gguf, gname)) {
+            if (!dit_gguf_stage(dit, gname, dit->mod_attention, dit->qkv,
+                                rows, error, error_size, "DiT GGUF QKV"))
+                return 0;
+        } else {
+            OP(h3_gpu_linear_bf16(dit->gpu, dit->qkv, dit->mod_attention,
+                                  weight->qkv, NULL, rows, HIDDEN,
+                                  3u * INNER),
+               "DiT bf16 QKV projection");
+        }
         /* R41 ROOT-CAUSE FIX #2 (2026-12-06): the GGUF's fused qkv tensors are
          * PLAIN-THIRDS [q|k|v] layout (same convention as sd.cpp's
          * view(0/1/2)), validated twice by controlled replay against the
@@ -3118,10 +3128,17 @@ static int run_block(h3_dit *dit, unsigned index, int step,
                 dit->use_slower_uncached_int8_scales),
                "DiT int8 attention output");
     } else if (dit->gguf) {
+        /* R51 mixed-type routing: packed Metal kernel only for IQ1_S-stored
+         * tensors; F16/BF16 folds widen through the weight store and use
+         * the normal linear (weight->out is resident). */
         char gname[160];
         snprintf(gname, sizeof gname, "blocks.%u.attn.out_proj.weight",
                  index);
-        if (!dit_gguf_stage(dit, gname, dit->attention_heads,
+        if (!h3_dit_gguf_stage_is_metal(dit->gguf, gname)) {
+            OP(h3_gpu_linear_bf16(dit->gpu, dit->attention_output,
+                dit->attention_heads, weight->out, NULL, rows, INNER,
+                HIDDEN), "DiT bf16 attention output");
+        } else if (!dit_gguf_stage(dit, gname, dit->attention_heads,
                             dit->attention_output, rows, error, error_size,
                             "DiT GGUF attention output"))
             return 0;
@@ -3180,15 +3197,24 @@ static int run_block(h3_dit *dit, unsigned index, int step,
     h3_gpu_tensor *mlp_output = dit->activation_aliases ?
         dit->attention_output : dit->mlp_output;
     if (dit->gguf) {
+        /* R51 mixed-type routing (same predicate as QKV/out_proj). */
         char gname[160];
         snprintf(gname, sizeof gname, "blocks.%u.mlp.fc1.weight", index);
-        if (!dit_gguf_stage(dit, gname, dit->mod_mlp, dit->fc1, rows,
+        if (!h3_dit_gguf_stage_is_metal(dit->gguf, gname)) {
+            OP(h3_gpu_linear_bf16(dit->gpu, dit->fc1, dit->mod_mlp,
+                weight->fc1, NULL, rows, HIDDEN, FFN * 2),
+               "DiT bf16 MLP input");
+        } else if (!dit_gguf_stage(dit, gname, dit->mod_mlp, dit->fc1, rows,
                             error, error_size, "DiT GGUF MLP input"))
             return 0;
         OP(h3_gpu_swiglu_bf16(dit->gpu, dit->activated, dit->fc1, rows, FFN),
            "DiT SwiGLU");
         snprintf(gname, sizeof gname, "blocks.%u.mlp.fc2.weight", index);
-        if (!dit_gguf_stage(dit, gname, dit->activated, mlp_output, rows,
+        if (!h3_dit_gguf_stage_is_metal(dit->gguf, gname)) {
+            OP(h3_gpu_linear_bf16(dit->gpu, mlp_output, dit->activated,
+                weight->fc2, NULL, rows, FFN, HIDDEN),
+               "DiT bf16 MLP output");
+        } else if (!dit_gguf_stage(dit, gname, dit->activated, mlp_output, rows,
                             error, error_size, "DiT GGUF MLP output"))
             return 0;
     } else if (dit->native_int8 && weight->fc2_int8) {

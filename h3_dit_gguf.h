@@ -78,6 +78,10 @@ const h3_dit_gguf_entry *h3_dit_gguf_entry_at(const h3_dit_gguf *g,
                                               size_t index);
 const h3_dit_gguf_entry *h3_dit_gguf_find(const h3_dit_gguf *g,
                                           const char *engine_name);
+/* R51 mixed-type routing: 1 iff this engine weight is stored as IQ1_S in the
+ * bound GGUF and must run through the packed Metal kernel; F16/BF16-stored
+ * tensors widened through the weight store and use the normal linear. */
+int h3_dit_gguf_stage_is_metal(const h3_dit_gguf *g, const char *engine_name);
 size_t h3_dit_gguf_disposition_count(const h3_dit_gguf *g,
                                      h3_dit_gguf_disposition disp);
 uint64_t h3_dit_gguf_disposition_bytes(const h3_dit_gguf *g,

@@ -218,11 +218,32 @@ h3_dit_gguf *h3_dit_gguf_scan(const char *gguf_path, char *error, size_t error_s
             return NULL;
         }
         if (t->ggml_type != want_type) {
-            fail_at(error, error_size,
-                    "tensor '%s' has type %u '%s', dispatcher expects type %u for the engine weight '%s'",
-                    t->name, t->ggml_type, t->type_name, want_type, engine_name);
-            h3_dit_gguf_free(g);
-            return NULL;
+            /* R51 mixed-type acceptance (2026-12-06): the standing design
+             * rule is GENERIC per-tensor GGUF dispatch ("mixed quant types
+             * in one model must work per-tensor").  IQ1_S Metal-kernel slots
+             * additionally accept F16/BF16 storage: the tensor then widens
+             * through the normal weight-store fallback (the same path the
+             * norm/bias tensors use) instead of staying packed on the GPU.
+             * This is what lets a LoRA-folded GGUF (fold targets re-emitted
+             * as F16, everything else IQ1_S untouched) load without
+             * re-quantizing the fold.  The forward routes on the entry's
+             * disposition (h3_dit_gguf_stage_is_metal).  Memory note: F16
+             * fold targets are resident-bf16 (~38 GiB for all 208) — for
+             * experiments, not for the low-memory tiers. */
+            int iq1s_slot = disp == H3_GGUF_DISP_IQ1S_METAL;
+            int widenable = t->ggml_type == GGML_T_F16 ||
+                            t->ggml_type == GGML_T_BF16;
+            if (iq1s_slot && widenable) {
+                disp = H3_GGUF_DISP_BF16_UPLOAD;
+            } else {
+                fail_at(error, error_size,
+                        "tensor '%s' has type %u '%s', dispatcher expects type %u "
+                        "for the engine weight '%s'",
+                        t->name, t->ggml_type, t->type_name, want_type,
+                        engine_name);
+                h3_dit_gguf_free(g);
+                return NULL;
+            }
         }
         if (t->elements != rows * cols) {
             fail_at(error, error_size,
@@ -253,7 +274,34 @@ h3_dit_gguf *h3_dit_gguf_scan(const char *gguf_path, char *error, size_t error_s
         [H3_GGUF_DISP_META_TTABLE]  = 1u,
         [H3_GGUF_DISP_META_ROPE]    = 1u,
     };
-    for (int d = 0; d < H3_GGUF_DISP_COUNT; d++) {
+    /* R51 mixed-type: the 4 linear weights per block (IQ1_S registry slots)
+     * may be stored F16/BF16 (LoRA-folded GGUFs) and widen through the
+     * weight store instead of the packed Metal kernel.  The census accepts
+     * any split between IQ1S_METAL and BF16_UPLOAD whose SUM matches the
+     * registry, and fails closed otherwise. */
+    if (g->disp_count[H3_GGUF_DISP_IQ1S_METAL] +
+            g->disp_count[H3_GGUF_DISP_BF16_UPLOAD] !=
+        expect[H3_GGUF_DISP_IQ1S_METAL] +
+            expect[H3_GGUF_DISP_BF16_UPLOAD]) {
+        fail_at(error, error_size,
+                "dispatcher census: Metal(%zu) + BF16-upload(%zu) = %zu, "
+                "registry expects %zu (mixed IQ1_S/F16 folds must keep the "
+                "full 208+212 linear/norm census)",
+                g->disp_count[H3_GGUF_DISP_IQ1S_METAL],
+                g->disp_count[H3_GGUF_DISP_BF16_UPLOAD],
+                g->disp_count[H3_GGUF_DISP_IQ1S_METAL] +
+                    g->disp_count[H3_GGUF_DISP_BF16_UPLOAD],
+                expect[H3_GGUF_DISP_IQ1S_METAL] +
+                    expect[H3_GGUF_DISP_BF16_UPLOAD]);
+        h3_dit_gguf_free(g);
+        return NULL;
+    }
+    static const int singles[] = {H3_GGUF_DISP_F32_UPLOAD,
+                                  H3_GGUF_DISP_ADALN_TABLE,
+                                  H3_GGUF_DISP_META_TTABLE,
+                                  H3_GGUF_DISP_META_ROPE};
+    for (size_t i = 0; i < sizeof(singles) / sizeof(singles[0]); i++) {
+        int d = singles[i];
         if (g->disp_count[d] != expect[d]) {
             fail_at(error, error_size,
                     "dispatcher census: disposition %d has %zu tensors, registry expects %zu",
@@ -348,6 +396,14 @@ const h3_dit_gguf_entry *h3_dit_gguf_find(const h3_dit_gguf *g, const char *engi
         if (strcmp(g->entries[i].engine_name, engine_name) == 0)
             return &g->entries[i];
     return NULL;
+}
+
+int h3_dit_gguf_stage_is_metal(const h3_dit_gguf *g, const char *engine_name) {
+    /* R51 mixed-type routing: only IQ1_S-disposition tensors go through the
+     * packed Metal GGUF kernel; F16/BF16-stored ones widened through the
+     * weight store and use the normal engine linear. NULL-safe. */
+    const h3_dit_gguf_entry *e = g ? h3_dit_gguf_find(g, engine_name) : NULL;
+    return e && e->disp == H3_GGUF_DISP_IQ1S_METAL;
 }
 
 size_t h3_dit_gguf_disposition_count(const h3_dit_gguf *g, h3_dit_gguf_disposition disp) {
