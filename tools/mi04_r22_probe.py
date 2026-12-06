@@ -65,7 +65,7 @@ cmd = ["./h3", "-d", "/Volumes/SSD2T/models/MiniMax-H3-h3c-built",
        "-p", "小橋流水人家",
        "--gguf", "/Volumes/SSD2T/models/MiniMax-H3-gguf/minimax_h3_fl2va_pruned-IQ1_S.gguf",
        "--cond-file", "docs/evidence/h3_r06_te_gguf/r06_te_q5_k_m_full64.cond",
-       "--width", "384", "--height", "224", "--frames", "22",
+       "--width", os.environ.get("H3_PROBE_W", "384"), "--height", os.environ.get("H3_PROBE_H", "224"), "--frames", "22",
        "--steps", STEPS, "--seed", os.environ.get("H3_PROBE_SEED", "7"),
        "-o", f"{D}/dry_{STEPS}s_{TAG}.mp4"]
 p = subprocess.Popen(cmd, cwd=REPO, env=env,
