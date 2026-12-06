@@ -1,0 +1,19 @@
+{
+  "id": "swap_hard_event_20261206_r5",
+  "ts": "2026-12-06T10:41:00+08:00",
+  "round": "R08-watchdog r5 (system-state observation, read-only)",
+  "verdict": "OBSERVED: swap escalated from plateau ~19-21GB (00:00-09:36) to 26.4GB @10:08 and 51.4GB @10:39 — swapfile_cnt 51, total 51GB: swap hard limit reached (governor DENYs on 'swap hard' from ~10:32). Escalation window coincides exactly with the ungated mainline r41 b0-oracle sd-cli run (TE bf16 62GB + DiT IQ1_S mmap load on top of Strata wired ~60-64GB + director 14.0GB + compressed 18-37GB). Root-cause EXCLUSIONS: not Strata growth-driven (pids stable, zero ops), not watchdog (no watchdog process between r4 commit 00:41 and this round; my only requests were 3 DENYs), not director (running since Dec 1 06:59, footprint plateau 13.9-14.0GB).",
+  "timeline_from_governor_metrics_m20261206": [
+    {"hhmm": "00:00", "swap_gb": 19.1, "free_gb": 1.50, "wired_gb": 60.2, "compressed_gb": 19.5},
+    {"hhmm": "07:28", "swap_gb": 20.8, "free_gb": 0.13, "wired_gb": 60.4, "compressed_gb": 21.5},
+    {"hhmm": "09:36", "swap_gb": 20.8, "free_gb": 0.18, "wired_gb": 61.5, "compressed_gb": 28.4},
+    {"hhmm": "10:08", "swap_gb": 26.4, "free_gb": 1.23, "wired_gb": 60.4, "compressed_gb": 11.8},
+    {"hhmm": "10:39", "swap_gb": 51.4, "free_gb": 1.85, "wired_gb": 62.0, "compressed_gb": 37.4}
+  ],
+  "gate_consequences": {
+    "head_emu_closure": "3 admit attempts 10:32:20/10:33:20/10:34:20 all DENY ['swap hard','pressure-proxy red (avail 6%)','WARN wired 48-51%'] -> R08b emulation-arm final step recorded BLOCKED_RESOURCE (honest, no queue-forever). Arm itself stays ALL_BLOCKS_DONE (50/50, Dec 4 07:44) — NOT relaunched.",
+    "emulation_input_freshness": "refchain/b49.npy mtime 2026-12-04 16:40 = post-rope-fix fullpass chain output; r09_refrope_chain.csv re-verified from disk this round: 650 data rows, 0 DIVERGE (post-fix state persisted)."
+  },
+  "headroom": "swapfile_cnt 51 < limit 100 and total 51GB still growing per-file; avail_frac 0.06 red but no panic event observed; Strata keeps resources by design (policy: never stop Strata to free memory).",
+  "actions_taken": "read-only: governor /status GET, 3 bounded /admit attempts, ps/df/find/tmutil/du observation. ZERO ops on Strata, director (ComfyX), sd-cli r41 run."
+}

@@ -1,0 +1,24 @@
+{
+  "id": "disk_free_attribution_20261206_r5",
+  "ts": "2026-12-06T10:41:00+08:00",
+  "round": "R08-watchdog r5 (monitor-diff close)",
+  "monitor_delta": {
+    "field": "FREE5GB (df -m available, /Volumes/SSD2T)",
+    "from": 115185,
+    "to": 115180,
+    "delta_mb": -5
+  },
+  "verdict": "CLOSED: sole writer on SSD2T since r4 sample (00:16:04) = mainline h3-lead R41 b0-oracle run tap dumps in /Volumes/SSD2T/tmp/h3_r41_oracle_b0. Cumulative drop 115185->115031 (154MB) matches directory allocation 153MB at 10:41 to 1MB granularity. Not Strata, not ComfyX, not watchdog.",
+  "facts": {
+    "find_newermt_2026-12-06_00:16_full_volume": "only /Volumes/SSD2T/tmp/h3_r41_oracle_b0/{init_x_t,init_sampling_latent,manifest} at mtime 2026-12-06 10:22:05 (0.64MB data / 2MB allocated) at scan time 10:26",
+    "writer_process": "sd-cli -M vid_gen (IQ1_S pruned DiT + qwen3vl-32b bf16 TE + fp16 VAE, 256x256x25f steps2 seed42) pid 19716 started 10:09:5x, script bash docs/evidence/h3_lead_r05_20261206/r41/run_r41_b0_oracle.sh (mainline parallel worktree; dump dir grows live: 33 files / 153MB at 10:41 incl. per-step cond/latent/velocity taps 319488B each)",
+    "monitor_sample_position": "the reported 115180 snapshot sat mid-stream of that same write sequence (directory was 2MB allocated at monitor sample; final 153MB) — per-diff magnitude 5MB consistent with in-flight dumps + Spotlight/mds index allocation for new files",
+    "cumulative_arithmetic": "115185 (r4 close sample 00:16:04) - 154 = 115031 == measured df -m at 10:41; directory du -m = 153; residual 1MB within measurement granularity",
+    "no_other_writers": "find over full volume newermt 00:16 returned zero files outside h3_r41_oracle_b0; no local snapshots on /Volumes/SSD2T (tmutil listlocalsnapshots: none); volume purgeable negligible (diskutil Volume Free 120.77GB == df MiB 115182->115031 self-consistent)"
+  },
+  "governance_finding": {
+    "r41_run_ungated": "FACT: governor events.jsonl has ZERO gate events for any job between 10:00 and my own 3 head-emu DENYs (10:32-10:34); the r41 Metal run therefore never asked /admit (precedent: r4 IMG-AUDIT 'ungated like history'). Watchdog observed only; did not touch the run (belongs to mainline session).",
+    "coincidence": "the same 10:08->10:39 window is when system swap escalated 26.4 -> 51.4 GB (see swap_hard_event_20261206_r5.json)"
+  },
+  "strata_impact": "ZERO ops: pids 55912/55853/55889 (+watchdogs 55891/55914) alive unchanged since r2-r4; /v1/models serving qwen3.8-flash-next-gsq-rco-iq3_xxs loaded, 262144 ctx; monitor PRODSHA line unchanged (done)."
+}
