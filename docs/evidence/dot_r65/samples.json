@@ -1,0 +1,251 @@
+{
+  "sample": {
+    "audio_patch_proj.weight": {
+      "shape": [
+        5376,
+        32
+      ],
+      "packed_type": "f32",
+      "packed_f32_sha256": "902248bff928268be54c81aa1550cdb74af2f8a6ee49de1981dad9648d3acec3",
+      "packed_vs_fl": {
+        "cos": 1.0,
+        "rel_l2": 0.0,
+        "exact_fraction": 1.0
+      },
+      "packed_vs_ref": {
+        "cos": 0.9997454559462299,
+        "rel_l2": 0.022561953118976474,
+        "exact_fraction": 0.0
+      },
+      "fl_vs_ref": {
+        "cos": 0.9997454559462299,
+        "rel_l2": 0.022561953118976474,
+        "exact_fraction": 0.0
+      }
+    },
+    "blocks.0.attn.q_norm.weight": {
+      "shape": [
+        128
+      ],
+      "packed_type": "bf16",
+      "packed_f32_sha256": "600c638ed8f7f1adb4c04a017ac1d626e4c45f51361e5eabb6d704c984842349",
+      "packed_vs_fl": {
+        "cos": 1.0,
+        "rel_l2": 0.0,
+        "exact_fraction": 1.0
+      },
+      "packed_vs_ref": {
+        "cos": 0.9999957502286959,
+        "rel_l2": 0.0029482222669041935,
+        "exact_fraction": 0.7265625
+      },
+      "fl_vs_ref": {
+        "cos": 0.9999957502286959,
+        "rel_l2": 0.0029482222669041935,
+        "exact_fraction": 0.7265625
+      }
+    },
+    "blocks.0.norm1.weight": {
+      "shape": [
+        5376
+      ],
+      "packed_type": "bf16",
+      "packed_f32_sha256": "d2cc01905c3c41d0639b9611e9553dfa01292523333cd4118b7cd2c348d6da1f",
+      "packed_vs_fl": {
+        "cos": 1.0,
+        "rel_l2": 0.0,
+        "exact_fraction": 1.0
+      },
+      "packed_vs_ref": {
+        "cos": 0.9999875336672337,
+        "rel_l2": 0.00499352586098907,
+        "exact_fraction": 0.43136160714285715
+      },
+      "fl_vs_ref": {
+        "cos": 0.9999875336672337,
+        "rel_l2": 0.00499352586098907,
+        "exact_fraction": 0.43136160714285715
+      }
+    },
+    "blocks.25.norm1.weight": {
+      "shape": [
+        5376
+      ],
+      "packed_type": "bf16",
+      "packed_f32_sha256": "0b3399ae77f83429a883c14b35e99443097f2ca10a9b24c29f0a3431e36aacf5",
+      "packed_vs_fl": {
+        "cos": 1.0,
+        "rel_l2": 0.0,
+        "exact_fraction": 1.0
+      },
+      "packed_vs_ref": {
+        "cos": 0.9999875102661915,
+        "rel_l2": 0.004998986012249037,
+        "exact_fraction": 0.5001860119047619
+      },
+      "fl_vs_ref": {
+        "cos": 0.9999875102661915,
+        "rel_l2": 0.004998986012249037,
+        "exact_fraction": 0.5001860119047619
+      }
+    },
+    "blocks.49.norm2.weight": {
+      "shape": [
+        5376
+      ],
+      "packed_type": "bf16",
+      "packed_f32_sha256": "2c637ba75c3dcd35b2920afc5d789e2500e4940dc699fac0051f61a18aecbc44",
+      "packed_vs_fl": {
+        "cos": 1.0,
+        "rel_l2": 0.0,
+        "exact_fraction": 1.0
+      },
+      "packed_vs_ref": {
+        "cos": 0.999978752758601,
+        "rel_l2": 0.006522659964467336,
+        "exact_fraction": 0.3671875
+      },
+      "fl_vs_ref": {
+        "cos": 0.999978752758601,
+        "rel_l2": 0.006522659964467336,
+        "exact_fraction": 0.3671875
+      }
+    },
+    "final_layer.norm.weight": {
+      "shape": [
+        5376
+      ],
+      "packed_type": "bf16",
+      "packed_f32_sha256": "bf785104491af3789803224db8ee01fe2ba8c8f8bf93fd7c6b8653698d92c3e5",
+      "packed_vs_fl": {
+        "cos": 1.0,
+        "rel_l2": 0.0,
+        "exact_fraction": 1.0
+      },
+      "packed_vs_ref": {
+        "cos": 0.9994558884853985,
+        "rel_l2": 0.03317967599361758,
+        "exact_fraction": 0.10900297619047619
+      },
+      "fl_vs_ref": {
+        "cos": 0.9994558884853985,
+        "rel_l2": 0.03317967599361758,
+        "exact_fraction": 0.10900297619047619
+      }
+    },
+    "token_refiner.blocks.0.attn.q_norm.weight": {
+      "shape": [
+        128
+      ],
+      "packed_type": "bf16",
+      "packed_f32_sha256": "4d6c9d6ef7b7a2579223e2ef6e409576a8b4bcc7a0fdcb9beed46e2bd2f0d83b",
+      "packed_vs_fl": {
+        "cos": 1.0,
+        "rel_l2": 0.0,
+        "exact_fraction": 1.0
+      },
+      "packed_vs_ref": {
+        "cos": 0.9999924205441137,
+        "rel_l2": 0.00403593545000981,
+        "exact_fraction": 0.53125
+      },
+      "fl_vs_ref": {
+        "cos": 0.9999924205441137,
+        "rel_l2": 0.00403593545000981,
+        "exact_fraction": 0.53125
+      }
+    },
+    "token_refiner.blocks.0.norm1.weight": {
+      "shape": [
+        5376
+      ],
+      "packed_type": "bf16",
+      "packed_f32_sha256": "82ddd716e4b1b4adb6aeb0dff080298e144ac0f7d8c09f43b06bffc5e776c4e1",
+      "packed_vs_fl": {
+        "cos": 1.0,
+        "rel_l2": 0.0,
+        "exact_fraction": 1.0
+      },
+      "packed_vs_ref": {
+        "cos": 0.9999871265333032,
+        "rel_l2": 0.005075539459018765,
+        "exact_fraction": 0.38076636904761907
+      },
+      "fl_vs_ref": {
+        "cos": 0.9999871265333032,
+        "rel_l2": 0.005075539459018765,
+        "exact_fraction": 0.38076636904761907
+      }
+    },
+    "video_patch_proj.weight": {
+      "shape": [
+        5376,
+        96
+      ],
+      "packed_type": "f32",
+      "packed_f32_sha256": "26ff2714f21c25539a4f80040735274cc72e3c4a9da82769925df6a1102a301d",
+      "packed_vs_fl": {
+        "cos": 1.0,
+        "rel_l2": 0.0,
+        "exact_fraction": 1.0
+      },
+      "packed_vs_ref": {
+        "cos": 0.9997659236387353,
+        "rel_l2": 0.021636467379112845,
+        "exact_fraction": 3.875248015873016e-06
+      },
+      "fl_vs_ref": {
+        "cos": 0.9997659236387353,
+        "rel_l2": 0.021636467379112845,
+        "exact_fraction": 3.875248015873016e-06
+      }
+    }
+  },
+  "shape_inventory": {
+    "blocks.0.adaln_proj.linear.weight": {
+      "packed": [
+        "f16",
+        "8x96768",
+        1548288
+      ],
+      "ref_dtype": "I8",
+      "ref_shape": [
+        96768,
+        2688
+      ]
+    },
+    "blocks.25.adaln_proj.linear.weight": {
+      "packed": [
+        "f16",
+        "8x96768",
+        1548288
+      ],
+      "ref_dtype": "I8",
+      "ref_shape": [
+        96768,
+        2688
+      ]
+    },
+    "blocks.49.adaln_proj.linear.weight": {
+      "packed": [
+        "f16",
+        "8x96768",
+        1548288
+      ],
+      "ref_dtype": "I8",
+      "ref_shape": [
+        96768,
+        2688
+      ]
+    },
+    "adaln_t_table": {
+      "packed": [
+        "f32",
+        "8x1025",
+        32800
+      ],
+      "ref_dtype": null,
+      "ref_shape": null
+    }
+  }
+}

@@ -1,0 +1,27 @@
+dumped audio_patch_proj.weight                                    5376 x 32 f32
+dumped blocks.0.attn.q_norm.weight                                128 x 1 bf16
+dumped blocks.0.norm1.weight                                      5376 x 1 bf16
+dumped blocks.25.norm1.weight                                     5376 x 1 bf16
+dumped blocks.49.norm2.weight                                     5376 x 1 bf16
+dumped final_layer.norm.weight                                    5376 x 1 bf16
+dumped token_refiner.blocks.0.attn.q_norm.weight                  128 x 1 bf16
+dumped token_refiner.blocks.0.norm1.weight                        5376 x 1 bf16
+dumped video_patch_proj.weight                                    5376 x 96 f32
+        0.59 real         0.39 user         0.01 sys
+            38191104  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+                5892  page reclaims
+                  51  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                  37  voluntary context switches
+                  75  involuntary context switches
+         10641221062  instructions retired
+          1771171371  cycles elapsed
+            27886024  peak memory footprint
