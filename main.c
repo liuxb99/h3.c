@@ -533,10 +533,13 @@ int main(int argc, char **argv) {
                         "--dump-cond would have nothing to export\n");
         return 2;
     }
+    /* Scripted sessions (stdin is a pipe) supply the prompt on the first
+       stdin line, so the conditioning flags are legitimate without -p. */
+    int scripted_stdin = !isatty(STDIN_FILENO);
     if ((params.dump_cond_path || params.cond_file_path ||
-         params.unload_te_after_encode) && !prompt) {
+         params.unload_te_after_encode) && !prompt && !scripted_stdin) {
         fprintf(stderr, "h3: --dump-cond/--cond-file/--unload-te-after-encode "
-                        "require -p PROMPT\n");
+                        "require -p PROMPT (or a piped prompt)\n");
         return 2;
     }
     if (params.cond_file_path && params.reference_count) {

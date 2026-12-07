@@ -1,0 +1,68 @@
+h3: note: --cond-file + explicit frame count (R10-iter); files that actually carry frame conditioning rows are refused inside the engine
+
+[h3-layout mode=1 te_files=14 te_bytes=66714912872 dit_files=2]
+H3 Interactive Mode
+Model: /Volumes/SSD2T/models/MiniMax-H3-h3c-built
+Outputs: /tmp/h3-Mwiu4T
+Type a prompt to generate video; !help lists commands.
+Size: 1344x768
+Frames: 124 requested, 124 generated (5.17 seconds)
+Steps: 6 | reuse: 1 | layers: 40 | core reuse: 1 | tokens: reduced | weights: resident | FC2: int8 grouped
+Spatial RoPE: native 256 adapted
+Seed: 20261207
+First: none
+Last: none
+References: 1 (use !refs to list)
+Show: off | open: off | output: /tmp/h3-Mwiu4T
+Seed: 20261207
+h3: cond-file: cond-file: prompt mismatch (file was dumped for a different prompt)
+Seed: 20261207
+h3: cond-file: cond-file: prompt mismatch (file was dumped for a different prompt)
+Seed: 20261207
+h3: cond-file: cond-file: prompt mismatch (file was dumped for a different prompt)
+Seed: 20261207
+h3: cond-file: cond-file: prompt mismatch (file was dumped for a different prompt)
+Seed: 20261207
+h3: cond-file: cond-file: prompt mismatch (file was dumped for a different prompt)
+Seed: 20261207
+h3: cond-file: cond-file: prompt mismatch (file was dumped for a different prompt)
+Seed: 20261207
+h3: cond-file: cond-file: prompt mismatch (file was dumped for a different prompt)
+Seed: 20261207
+h3: cond-file: cond-file: prompt mismatch (file was dumped for a different prompt)
+Seed: 20261207
+h3: cond-file: cond-file: prompt mismatch (file was dumped for a different prompt)
+Seed: 20261207
+h3: cond-file: cond-file: prompt mismatch (file was dumped for a different prompt)
+Seed: 20261207
+h3: cond-file: cond-file: prompt mismatch (file was dumped for a different prompt)
+Seed: 20261207
+h3: cond-file: cond-file: prompt mismatch (file was dumped for a different prompt)
+Seed: 20261207
+h3: cond-file: cond-file: prompt mismatch (file was dumped for a different prompt)
+Seed: 20261207
+h3: cond-file: cond-file: prompt mismatch (file was dumped for a different prompt)
+Seed: 20261207
+h3: cond-file: cond-file: prompt mismatch (file was dumped for a different prompt)
+Seed: 20261207
+h3: cond-file: cond-file: prompt mismatch (file was dumped for a different prompt)
+h3: no previous prompt
+Goodbye.
+        0.39 real         0.01 user         0.03 sys
+            86622208  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+                5528  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                  41  voluntary context switches
+                 100  involuntary context switches
+           232094633  instructions retired
+           113486509  cycles elapsed
+            78840552  peak memory footprint

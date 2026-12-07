@@ -1499,8 +1499,12 @@ int h3_video_vae_decoder_decode_stream(h3_video_vae_decoder *decoder,
                 decoded.rgb[base + index] = temporal_overlap[base + index] *
                     (1.0f - alpha) + decoded.rgb[base + index] * alpha;
         }
-        if (sink(sink_opaque, decoded.rgb, FIRST_CHUNK_FRAMES, pixel_h,
-                 pixel_w)) {
+        /* The canonical assembly writes 17 frames per chunk (its first 5 are
+           the blend-in frames) and the final tail of 5 at the end, i.e.
+           chunks*17+5 frames overall.  Emitting the full 22-frame window here
+           overran every consumer that sizes its buffer by chunks*17+5 (the
+           resident decoder path crashed with SIGSEGV in the frame collector). */
+        if (sink(sink_opaque, decoded.rgb, 17, pixel_h, pixel_w)) {
             h3_video_frames_free(&decoded);
             fail(error, error_size, "streaming video frame sink failed");
             ok = 0;

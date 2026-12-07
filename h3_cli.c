@@ -759,8 +759,26 @@ int h3_cli_run(h3_ctx *ctx, const char *model_dir,
     puts("Type a prompt to generate video; !help lists commands.");
     print_status(&state);
 
+    /* Scripted sessions (stdin is a pipe/file) cannot use linenoise, which
+       needs a terminal: fall back to plain line reads so batch drivers can
+       feed several prompts to one resident process. */
+    int scripted = !isatty(STDIN_FILENO);
     char *line;
-    while ((line = linenoise("h3> ")) != NULL) {
+    for (;;) {
+        if (scripted) {
+            char *buffer = NULL;
+            size_t capacity = 0;
+            ssize_t got = getline(&buffer, &capacity, stdin);
+            if (got < 0) {
+                free(buffer);
+                line = NULL;
+            } else {
+                line = buffer;
+            }
+        } else {
+            line = linenoise("h3> ");
+        }
+        if (line == NULL) break;
         trim_trailing(line);
         char *input = skip_spaces(line);
         if (*input) {

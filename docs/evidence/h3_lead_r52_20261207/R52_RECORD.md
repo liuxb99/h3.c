@@ -312,3 +312,34 @@ ffmpeg 封裝）在固定 seed 下是決定性的。這對生產重跑/驗收很
 第二鏡未被觸發（CLI 在該狀態下沒有吃掉 `!again`）。因此「常駐單鏡 226.8 s」目前是
 **逐階段實測相加**（去噪 156.8 + 解碼 69.4），不是單一 process 內兩鏡的 wall clock；
 要拿到後者需要修 CLI 的 stdin 驅動或直接用 API 連跑兩次。
+
+## 15. R57 — 真正的常駐單鏡實測：**199.87 s**（修掉一個 segfault）
+
+### 崩潰修復（真 bug）
+批次/互動模式第一次跑完去噪後在解碼階段 SIGSEGV。crash report：
+`EXC_BAD_ACCESS … _platform_memmove ← decoder_collect_window ← h3_video_vae_decoder_decode_stream`。
+根因：串流解碼器每個 chunk 都往 sink 送 **22 幀**（FIRST_CHUNK_FRAMES），但正規組裝
+（`h3_video_vae_decode`）每 chunk 只寫 **17 幀**、最後再補 5 幀尾巴，總數 = chunks*17+5；
+resigent 解碼器就用這個公式配置 host buffer → 每 chunk 多寫 5 幀、chunks=7 時多寫 35 幀
+（≈434 MB）直接踩爆 heap。修法：串流 sink 改送 17 幀，尾巴照舊。
+
+### 腳本化 session（新能力）
+* `h3_cli.c`：stdin 不是 tty 時改用 `getline`（linenoise 需要終端，pipe 進來會直接 EOF 結束）。
+* `main.c`：允許「無 `-p` + pipe 進 prompt」的 session 使用 `--cond-file` / `--unload-te-after-encode`。
+* 這兩項讓 `printf 'prompt\n!again\n!quit\n' | h3 …` 成為可用的批次驅動。
+
+### 實測（同一個 process 連跑兩鏡，1344×768×124、六步、tr 2:48、40 blocks、bf16 解碼）
+```
+Done -> /tmp/h3-…/video-0001.mp4 [939.95s]   # 冷啟：TE 編碼 + 34 GB 載入/折疊 + 去噪 + 解碼
+Done -> /tmp/h3-…/video-0002.mp4 [199.87s]   # 常駐：條件 cache hit、DiT 不重載
+```
+
+* **常駐單鏡 199.87 s**（≤300 s 目標達成，餘裕 1.5×）；兩支 MP4 SHA256 相同
+  （`a03c9c15…`）→ 決定性。
+* 第二鏡的 profile 顯示 `conditioning cache hit`、沒有第二次 `load`，證實 DiT 與
+  條件都常駐；解碼器 profile `submissions=210` = 兩次解碼。
+* 交付：`session_batch2/batch_clip2.mp4`（124 幀、1344×768）＋ `strip5.png`
+  （荒原／山谷，飛行員由遠走近至面罩特寫）。
+* 注意：`h3 profile` 的 `denoise wall` 在第二鏡量到 335.8 s（比第一鏡 156.7 s 大），
+  是 profile 標記把上一個階段的尾段也算進去的量測 artifact；**以 CLI 的 per-clip
+  `Done -> [199.87s]` 為準**。
