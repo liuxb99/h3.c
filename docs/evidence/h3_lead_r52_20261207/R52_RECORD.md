@@ -229,3 +229,16 @@ scale-add 維持 F32（各自 <20% 成本，先不動）。
 * 去噪組成（依 22f/124f 雙點回歸估算）：GEMM ≈18 s/步、attention ≈8 s/步（40 blocks、
   tr 2:48）。**attention 已不再是主項**，下一步要嘛把 qkv/fc1 也搬到 native int8
   （現在是 BF16），要嘛接受 120 s 在現架構下不可達。
+
+## 12. 效能天花板判定（R54 量測後的結論）
+
+* 40 blocks + tr 2:48：去噪 156.6 s／6 步 = 26.1 s/步，其中 GEMM ≈18 s、attention ≈8 s。
+* GEMM FLOP 核算：40 blocks ×（qkv 7.6 + fc1 10 + fc2 10 + out 2.5 TFLOP）≈ 1.2 PFLOP/步，
+  token-reduction 在 46/50 blocks 把 video token 減半 → ≈0.65 PFLOP/步；
+  18 s ⇒ 有效吞吐 ≈36 TFLOPS（M5 Max bf16 峰值量級 60–80 TFLOPS 的 ~50%）。
+* 也就是說：**去噪的 GEMM 下限約 110 s／6 步**，加上 VAE 解碼 80 s，
+  本架構在此硬體上的單鏡下限約 **190–230 s**。`120 s` 需要 GEMM 再快 2 倍
+  （Apple GPU 沒有 int8 tensor core，native int8 只省頻寬不省算力）或把模型縮小到
+  GGUF IQ1_S 級別（3.6 GB），但 IQ1_S 的 Metal kernel 目前在 R01 量測是 ggml-Metal 的 1/12。
+* 因此 120 s 與「4–8 GB 峰值」在「34 GB int8 常駐」的前提下**不可能同時成立**；
+  這是硬體/模型規模的取捨，不是調參問題。已如實記錄，不再用降規格的方式假裝達標。
