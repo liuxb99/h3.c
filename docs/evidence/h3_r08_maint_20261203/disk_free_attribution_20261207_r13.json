@@ -1,0 +1,35 @@
+{
+  "round": "r13",
+  "date_cst": "2026-12-07 10:30-10:49",
+  "epoch_ref": "date +%s at 2026-12-07 10:49:29 CST = 1796611769",
+  "trigger": "monitor diff #13: sole changed line FREE5GB 92470 -> 72285 (-20185 MiB); all other lines byte-identical to settled r6-r12 state (P4F_DONE=1 P4F_FAIL=3, P4G_DONE=1 P4H_DONE=1, JOB lines, REVERT=tmp_gone, AUDIT_PASS, BUILDER=report, PRODSHA=done)",
+  "verdict": "NO new failure signal; diff = mainline's 3rd fold cycle: trueplain GGUF (40.2GB, fixes the r12 tensor-info defect whose ROOT CAUSE is now identified in mainline's own code comment: original GGUF pads data section to 32B; old writer shifted raw copy 22B) + r51 tapfold dumps 382.5MiB, net of unrot deletion and fold_tmp2 cleanup; ledger closes with <=5% honest residual via unrot size cross-fit; disk 14.1x over hard-stop but 97% full; swap nearly full (1.6GB free) — probes withheld; Strata/ComfyX/director zero-ops verified",
+  "window_ledger_ssd2t": {
+    "delta_MiB": "92470 (@~09:22, r12 close) -> 72285 (@10:30 monitor) = -20185; live df now 74021376KB=72286.5MiB, FLAT across 50s double-sample (1796611295/1796611345) => no writer active at probe time",
+    "events_FACT": [
+      "09:41 probe_fold_unrot (root, mainline) — unrot fold completed ~40.2GB and was exercised",
+      "09:42:27 fold_tmp3 born; 09:42:33 trueplain gguf birth; build_flex_gguf.py mtime 09:42 (writer rewritten); MiniMax-H3-gguf dir mtime 09:42 = trueplain create + unrot rm",
+      "09:56:32-39 fold complete: trueplain final size 40225714208B (== byte-size invariant of pikaflex/unrot), fold_tmp3 manifest.tsv final mtime 09:56:32, du 1MiB (NEW stream behaviour: writer now os.remove()s each f32 dump immediately => staging ~0 vs fold_tmp2's 2941MiB)",
+      "10:00 probe_fold_trueplain (root): engine log '[H3_GGUF_MODEL] ...trueplain.gguf: 532 tensors mapped, 0 IQ1_S weights resident (0.00 GiB packed), 102 adaln-table basis rows; DiT forward routed through GGUF Metal matmul (R01)' + 'h3: wrote out.mp4' => fold end-to-end engine load PASS",
+      "10:01:57 tmp/h3_r51_tapfold born (du 391680KB=382.5MiB, last write 10:09:17) + fold_tmp2 deletion (tmp dir mtime 10:01; only manifest+fold_tmp+fold_tmp3 remain)",
+      "10:14 run_native_delivery.sh; 10:28:53 mainline launched ./h3 native 33f 640x352 10-step ssd-streaming run (pid 81906, RSS 1.5GB, writes root volume delivery_native_33f_m0/)"
+    ],
+    "closure": "consumed = unrot-completion (38361-U) + trueplain 38361 + tapfold 382.5 + fold_tmp3 1; freed = unrot-rm 38361 + fold_tmp2 2941; solve -> U (unrot size @09:22) = 15618 MiB; independent cross-fit: r12 growth-rate 1.5GiB/min x 9.5min since 09:13:05 => ~14.3GiB; gap ~1.0GiB (4.9% of window) = rate-fit/APFS-churn/staging-cycle slack, honestly unattributed",
+    "exclusivity_FACT": "dir-mtime sweep of all monitored trees (h3c_evidence_20261126/*, archive, AI, models/*, scratch_h3/*) newer 09:22 = EXACTLY MiniMax-H3-gguf(09:42:33); tmp tree enumerated (find newer 09:22 = trueplain + fold_tmp3 + tapfold files only); tmutil listlocalsnapshots = NONE on /Volumes/SSD2T and / ; .fseventsd mtime not signal",
+    "disk_gate": "72285 MiB free = 14.1x the 5GB hard-stop; volume 97% used; NOTE for mainline: each fold cycle needs ~38.4GiB transient while old artifact must be rm'd first (this cycle did: writer rm -f output before fold3); concurrent double-fold would exceed headroom"
+  },
+  "header_probe_experiment": {
+    "target": "minimax_h3_fl2va_pruned-IQ1_S_pikaflex_trueplain.gguf (CPU-light read of first 3MiB, zero SSD2T writes)",
+    "result_PASS": "mag GGUF ver 3, n_tensors 532, n_kv 0; STRICT ggufv3 parse (u64 name_len) = 532/532 infos clean, zero misalignment, dims/offsets sane => r12 'tensor-info entry-1 name_len=0x2C*2^32' DEFECT CLOSED on the new artifact",
+    "type_mix": "count: type0 x10 + type1 x310 + type30 x212; measured byte-gap closure sorted-by-offset: type0 5,581,408B + type1 40,163,859,456B + type30 56,227,328B = 40,225,668,192B = declared data section EXACTLY (residual 0, gap-free contiguous layout => tensor-info table consistent with data placement, corroborates engine '532 tensors mapped' log); data_start 46016 (padded 46014->46016)",
+    "flags": "NUL-in-name flag STILL ACTIVE (532/532 tensor names carry trailing 0x00, r9->r13 streak); n_kv=0 no general.architecture (loader relies on engine defaults, unchanged class from r11)",
+    "root_cause_FACT_from_mainline_diff": "wt-h3c-lead working-copy build_flex_gguf.py diff (git diff, mtime 09:42): parse_gguf now data_start=(data_start+31)&~31 with comment 'original file pads its data section to 32-byte alignment (header ends 45482, data starts 45504). Without this the raw-copy reads shift 22 bytes and every untouched tensor lands on neighbor bytes = garbage (folded norm1 vs base cos 0.0086 with the bug, 1.0000 after)'; plus FOLD_UNROTATE env gate (default ON) and stream-remove of f32 dumps"
+  },
+  "governance": {
+    "gate_events_since_r12": "governor state/events.jsonl epoch>=1796607241 (09:34:01): 14 events, ALL kind=heartbeat_ok, ZERO admit/deny/evict/kill => fold3 + probe_fold_trueplain + native 33f run (10:28) left NO gate record (ungated-observation streak continues; watchdog observes only, zero interruption)",
+    "swap": "vm.swapusage used 41728->41376MiB total 43008 => FREE only 1.28-1.63GB, near-full with Strata 24.8GB + mainline h3 run live; head-emu probe NOT sent (>25GB hard gate), BLOCKED_RESOURCE unchanged, no emu restart",
+    "emu_arm": "no live chain_timeshare process (ps empty); R08B blocks 0..49 complete on record -> NOT restarted per directive"
+  },
+  "strata_zero_op": "ZERO-ops: pids 55912/55853/55889 identical to r6-r12; /v1/models dynamically re-checked = qwen3.8-flash-next-gsq-rco-iq3_xxs loaded, max_context 262144 unchanged; director pid 10424 alive 6d03h42m; ComfyX untouched; watchdog footprint = read-only probes, evidence files on root volume only, SSD2T zero writes",
+  "methodology_note": "dir-mtime sweep + targeted find + growth-rate cross-fit replaces timed-out full-volume find (IO contention with mainline native run on same volume; sweep at directory granularity is sufficient since any new file changes its parent dir mtime)"
+}

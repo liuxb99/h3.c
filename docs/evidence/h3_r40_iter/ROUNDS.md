@@ -29,3 +29,4 @@ are not round outputs. Governor-admitted runs only; Strata 8080 untouched.
   6-step knots run → QA → LAST_GOOD_MP4. If neither catches an opening,
   next MI-02 round = first green 22f run + velocity recompute vs
   forward_dit_20261126 taps.
+gate watch stopped per user rule #2 (Metal path queued 89/97, proven declaration-independent)
