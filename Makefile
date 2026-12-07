@@ -65,6 +65,9 @@ tools/h3_adaln_fold_probe.o: tools/h3_adaln_fold_probe.c h3_dit_gguf.h
 h3_adaln_fold_probe: tools/h3_adaln_fold_probe.o $(LIB_OBJ)
 	$(CC) $(CFLAGS) $^ -o $@ $(LDLIBS)
 
+h3_iq1s_row_probe: tools/h3_iq1s_row_probe.c h3_gguf.o scripts/iq1s_cpu_ref_lib.o
+	$(CC) $(CFLAGS) -I. $^ -o $@ -lm
+
 scripts/r5b_block0_forward.o: scripts/r5b_block0_forward.cpp h3_gguf.h h3_dit_gguf.h
 	$(CXX) $(CXXFLAGS) -I. -I$(GGML_INC) -c $< -o $@
 
