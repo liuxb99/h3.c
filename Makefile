@@ -59,6 +59,12 @@ tools/h3_gguf_dump.o: tools/h3_gguf_dump.c h3_gguf.h h3_dit_gguf.h
 h3_gguf_dump: tools/h3_gguf_dump.o $(LIB_OBJ)
 	$(CC) $(CFLAGS) $^ -o $@ $(LDLIBS)
 
+tools/h3_adaln_fold_probe.o: tools/h3_adaln_fold_probe.c h3_dit_gguf.h
+	$(CC) $(CFLAGS) -I. -c $< -o $@
+
+h3_adaln_fold_probe: tools/h3_adaln_fold_probe.o $(LIB_OBJ)
+	$(CC) $(CFLAGS) $^ -o $@ $(LDLIBS)
+
 scripts/r5b_block0_forward.o: scripts/r5b_block0_forward.cpp h3_gguf.h h3_dit_gguf.h
 	$(CXX) $(CXXFLAGS) -I. -I$(GGML_INC) -c $< -o $@
 
