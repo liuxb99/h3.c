@@ -355,3 +355,7 @@ tools/te_gguf_ut.o: tools/te_gguf_ut.c h3_gguf.h h3_dit_gguf.h h3_te_gguf.h
 te_gguf_ut: tools/te_gguf_ut.o h3_te_gguf.o h3_dit_gguf.o h3_gguf.o \
 	h3_safetensors.o h3_gguf_metal.o h3_weights.o scripts/iq1s_cpu_ref_lib.o
 	$(CXX) -o $@ $^ -L$(GGML_GOLDEN) -lggml-base $(LDLIBS)
+
+# Bounded native real FL2VA image/latent roundtrip diagnostic.
+h3_dot_video_roundtrip: tests/test_dot_video_roundtrip.o $(LIB_OBJ)
+	$(CC) -o $@ $^ $(LDLIBS)

@@ -1,0 +1,31 @@
+anchor patchify/unpatchify exact; Q4 text/DiT bypassed; first latent max_abs=0 rel_L2=0
+Failed to import MPS module
+Failed to import MPS module
+real_5_frame_encoded frame=0 PSNR=34.23920 dB
+real_5_frame_encoded frame=1 PSNR=34.10838 dB
+real_5_frame_encoded frame=2 PSNR=34.29167 dB
+real_5_frame_encoded frame=3 PSNR=34.17149 dB
+real_5_frame_encoded frame=4 PSNR=34.36061 dB
+single_anchor_latent_repeated frame=0 PSNR=31.82354 dB
+single_anchor_latent_repeated frame=1 PSNR=20.54513 dB
+single_anchor_latent_repeated frame=2 PSNR=16.94579 dB
+single_anchor_latent_repeated frame=3 PSNR=17.10072 dB
+single_anchor_latent_repeated frame=4 PSNR=17.42483 dB
+        4.77 real         0.29 user         1.97 sys
+         20982874112  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+             1286932  page reclaims
+                 291  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                  65  voluntary context switches
+               16533  involuntary context switches
+         20341067744  instructions retired
+          9188720719  cycles elapsed
+          8875713272  peak memory footprint
