@@ -1,0 +1,8 @@
+#!/bin/bash
+set -euo pipefail
+cd "$HOME/AI/wt-dot-h3c-metal"
+export H3_R83_WIDTH=256 H3_R83_FRAMES=22 H3_R83_OUT="$PWD/.local-r89-anchor-audit-${1:-first}"
+export H3_PACKED_LORA_STAGE_REUSE=1 H3_PACKED_F32_STAGE_REUSE=1
+export H3_PACKED_METAL_TOKEN_PAIR=0 H3_PACKED_ANCHOR_AUDIT=1
+bash docs/evidence/dot_r83/replay.sh
+H3_R80_OUT="$H3_R83_OUT" bash docs/evidence/dot_r80/audit.sh

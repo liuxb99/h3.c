@@ -192,6 +192,7 @@ struct h3_dit {
     int audio_t;
     uint32_t text_rows;
     uint32_t video_condition_rows;
+    float *audit_condition_frame;
     uint32_t audio_condition_rows;
     uint32_t audio_rows;
     uint32_t video_rows;
@@ -2155,6 +2156,21 @@ static h3_dit *load_dit(const char *weight_directory,
              "condition row elements do not match the packed DiT layout");
         goto failed;
     }
+    /* Observe only a real, single-frame FL2VA condition. It remains
+       immutable and is never injected into the generated video. */
+    const char *audit_condition = getenv("H3_PACKED_ANCHOR_AUDIT");
+    const size_t frame_audit_n = (size_t)VIDEO_CHANNELS * dit->latent_h * dit->latent_w;
+    if (audit_condition && !strcmp(audit_condition,"1") &&
+        frame_audit_n && frame_audit_n <= 65536 &&
+        wanted_video_condition == frame_audit_n && !wanted_audio_condition) {
+        dit->audit_condition_frame = malloc(frame_audit_n*sizeof(float));
+        if (!dit->audit_condition_frame ||
+            !h3_dit_unpatchify_video(condition_video_rows,VIDEO_CHANNELS,1,
+                    dit->latent_h,dit->latent_w,dit->audit_condition_frame,frame_audit_n)) {
+            fail(error,error_size,"cannot prepare bounded anchor audit");
+            goto failed;
+        }
+    }
     dit->sigmas = *sigmas;
     dit->weights = h3_weight_store_open(weight_directory, error, error_size);
     if (!dit->weights) goto failed;
@@ -4089,6 +4105,10 @@ int h3_dit_reset_run(h3_dit *dit,
         fail(error, error_size, "cannot refresh prepared DiT conditions");
         return 0;
     }
+    /* A reused DiT may have new references. Do not report against the
+       immutable one-shot capture from the original preload. */
+    free(dit->audit_condition_frame);
+    dit->audit_condition_frame = NULL;
     dit->core_forward_count = 0;
     dit->core_residual_ready = 0;
     return 1;
@@ -4590,6 +4610,46 @@ int h3_dit_denoise(h3_dit *dit, float *video_latent, float *audio_latent,
     return ok;
 }
 
+/* Held-out spatial/frame controls use the same channel scale. This measures
+ * latent association, not identity or an absolute visual quality metric. */
+static void audit_predicted_anchor(const h3_dit *dit, int step,
+                                  const float *sample, const float *velocity) {
+    const size_t hw=(size_t)dit->latent_h*dit->latent_w;
+    const size_t tc=(size_t)dit->latent_t;
+    const size_t n=(size_t)VIDEO_CHANNELS*hw;
+    const float sigma=dit->sigmas.video[step];
+    const float *reference=dit->audit_condition_frame;
+    double rr=0, xx=0, vv=0, clean0=0, cleanlast=0;
+    double pre=0, post=0, last=0, shuffled=0;
+    size_t finite=0;
+    for (size_t c=0; c<(size_t)VIDEO_CHANNELS; ++c) {
+        for (size_t j=0; j<hw; ++j) {
+            const size_t first=c*tc*hw+j, end=first+(tc-1)*hw;
+            const double ref=reference[c*hw+j], s=sample[first], v=velocity[first];
+            const double x=s-sigma*v, z=sample[end]-sigma*velocity[end];
+            const double wrong=reference[c*hw+(j+hw/2)%hw];
+            if (!isfinite(x) || !isfinite(z) || !isfinite(ref)) continue;
+            ++finite;
+            rr+=ref*ref; xx+=s*s; vv+=v*v;
+            clean0+=x*x; cleanlast+=z*z;
+            pre+=s*ref; post+=x*ref; shuffled+=x*wrong; last+=z*ref;
+        }
+    }
+    if (finite!=n || rr<=0 || xx<=0 || clean0<=0 || cleanlast<=0) {
+        fprintf(stderr,"[h3-packed-anchor-audit] step=%d invalid finite=%zu total=%zu\n",
+                step,finite,n);
+        return;
+    }
+    fprintf(stderr,"[h3-packed-anchor-audit] step=%d sigma=%.9g n=%zu "
+            "rms_ref=%.9g rms_in=%.9g rms_velocity=%.9g rms_x0=%.9g "
+            "cos_input=%.9g cos_x0_first=%.9g cos_x0_shifted_ref=%.9g "
+            "cos_x0_last=%.9g rel_x0_l2=%.9g\n",
+            step,sigma,n,sqrt(rr/(double)n),sqrt(xx/(double)n),
+            sqrt(vv/(double)n),sqrt(clean0/(double)n),
+            pre/sqrt(xx*rr),post/sqrt(clean0*rr),shuffled/sqrt(clean0*rr),
+            last/sqrt(cleanlast*rr),sqrt(fmax(clean0+rr-2*post,0.0)/rr));
+}
+
 int h3_dit_denoise_flow_preview(
                          h3_dit *dit, float *video_latent,
                          float *audio_latent, int reuse_interval,
@@ -4764,6 +4824,8 @@ int h3_dit_denoise_flow_preview(
                          video_count * sizeof(*video_velocity),
                          tag, (uint32_t)video_count, 1, "f32");
         }
+        if (ok && renoise && dit->audit_condition_frame)
+            audit_predicted_anchor(dit,step,video_latent,video_velocity);
         if (ok) {
             ok = renoise ? (
                  h3_flow_renoise_step(video_latent, video_velocity, video_count,
@@ -4916,6 +4978,7 @@ void h3_dit_free(h3_dit *dit) {
     h3_gpu_free(dit->gpu);
     h3_weight_store_free(dit->weights);
     h3_layout_free(&dit->layout);
+    free(dit->audit_condition_frame);
     free(dit);
 }
 
