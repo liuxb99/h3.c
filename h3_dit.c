@@ -128,6 +128,7 @@ struct h3_dit {
     /* R52 runtime Pika Flex adapter fold (H3_LORA); NULL keeps the
        pre-R52 load path bit-identical. */
     h3_lora *lora;
+    h3_lora *packed_lora_probe;
     /* Cached +-1 Hadamard matrices (transposed storage) for convrot
        int8 weight dequantization, one slot per group size. */
     h3_gpu_tensor *had_tensors[4];
@@ -2160,6 +2161,20 @@ static h3_dit *load_dit(const char *weight_directory,
     if (!dit->gpu) goto failed;
     {
         const char *lora_path = getenv("H3_LORA");
+        const char *probe = getenv("H3_PACKED_LORA_FC2_PROBE");
+        if (probe && *probe) {
+            const char *packed = getenv("H3_GGUF_MODEL");
+            if ((lora_path && *lora_path) || !packed || !*packed) {
+                fail(error,error_size,"packed adapter probe requires GGUF and cannot use H3_LORA folding");
+                goto failed;
+            }
+            dit->packed_lora_probe = h3_lora_open(probe,error,error_size);
+            if (!dit->packed_lora_probe ||
+                !h3_lora_has(dit->packed_lora_probe,"blocks.0.mlp.fc2.weight")) {
+                fail(error,error_size,"packed adapter probe needs blocks.0.mlp.fc2.weight");
+                goto failed;
+            }
+        }
         if (lora_path != NULL && lora_path[0] != '\0') {
             dit->lora = h3_lora_open(lora_path, error, error_size);
             if (!dit->lora) goto failed;
@@ -3003,7 +3018,11 @@ static int dit_gguf_stage(h3_dit *dit, const char *engine_name,
              h3_gpu_error(dit->gpu));
         goto done;
     }
-    for (size_t index = 0; index < out_count; index++) {
+    if (dit->packed_lora_probe && strcmp(engine_name, "blocks.0.mlp.fc2.weight")==0) {
+        if (!h3_lora_add_activation_bf16(dit->packed_lora_probe,engine_name,act_f32,
+              out_f32,bf16,tokens,entry->rows,entry->cols,error,error_size))
+            goto done;
+    } else for (size_t index = 0; index < out_count; index++) {
         uint32_t bits;
         memcpy(&bits, &out_f32[index], sizeof bits);
         bits += 0x7fffu + ((bits >> 16) & 1u);  /* RNE, kernel parity */
@@ -4663,6 +4682,7 @@ void h3_dit_free(h3_dit *dit) {
                 dit->stream_wait_seconds);
     }
     h3_lora_free(dit->lora);
+    h3_lora_free(dit->packed_lora_probe);
     h3_gpu_free(dit->gpu);
     h3_weight_store_free(dit->weights);
     h3_layout_free(&dit->layout);

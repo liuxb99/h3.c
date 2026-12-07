@@ -1,0 +1,6 @@
+# R61: tested one real low-rank adapter on a packed IQ1_S weight
+Mac Studio example: 448x256, 22 decoded H.264 frames at 24 fps with AAC, six steps, seed 7, same prompt and Q4 TE condition as R59/R60. In all six denoising steps the real rank-128 Pika FC2 adapter modified activations of blocks.0.mlp.fc2.weight (delta RMS 0.83047 through 1.05878); the packed base still had 208 IQ1_S matrices. Low-rank update uses two tiled Accelerate products in F32, not a Metal LoRA kernel. Never forms dense B*A or expands packed model weights. Opt-in H3_PACKED_LORA_FC2_PROBE with existing adapter path; do not combine with the old H3_LORA fold.
+
+234.25 s real, peak physical footprint 10,445,358,936 bytes. First, middle and last frames are geometric noise, visual FAIL; this is one FC2 projection only, not usable Pika Flex, not a speed benchmark. Health response unchanged. Real output/trace archived.
+
+Repeat from R59 run_compact.sh using the exact same native GGUF, conditioning and schedule; set H3_PACKED_LORA_FC2_PROBE to existing pika_h3_flex_ref2va_comfy_bf16.safetensors and H3_LORA_STRENGTH=1, unset H3_LORA and H3_NATIVE_INT8. Confirm six nonzero rank-128 updates in the engine log, not just the adapter header count.

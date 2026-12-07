@@ -1,0 +1,6 @@
+[h3-packed-lora-probe] blocks.0.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.830473715 sec=0.0477
+[h3-packed-lora-probe] blocks.0.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.839162547 sec=0.0104
+[h3-packed-lora-probe] blocks.0.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.882901033 sec=0.0107
+[h3-packed-lora-probe] blocks.0.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.940228548 sec=0.0096
+[h3-packed-lora-probe] blocks.0.mlp.fc2.weight tokens=880 rank=128 delta_rms=1.00946461 sec=0.0099
+[h3-packed-lora-probe] blocks.0.mlp.fc2.weight tokens=880 rank=128 delta_rms=1.05877847 sec=0.0104

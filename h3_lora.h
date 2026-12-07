@@ -30,4 +30,10 @@ int h3_lora_apply(const h3_lora *lora, h3_gpu *gpu, h3_gpu_tensor *weight,
                   const char *weight_name, uint64_t rows, uint64_t cols,
                   char *error, size_t error_size);
 
+/* Pilot: one low-rank projection correction, without materializing B*A
+ * or expanding any packed base weights. The F32 base activation is read-only. */
+int h3_lora_add_activation_bf16(const h3_lora *lora, const char *weight_name,
+        const float *x, const float *base, uint16_t *out, size_t tokens,
+        uint64_t rows, uint64_t cols, char *error, size_t error_size);
+
 #endif

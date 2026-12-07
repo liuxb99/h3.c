@@ -1,3 +1,5 @@
+#include <limits.h>
+#include <math.h>
 #include "h3_lora.h"
 
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
@@ -303,5 +305,56 @@ int h3_lora_apply(const h3_lora *lora, h3_gpu *gpu, h3_gpu_tensor *weight,
                 weight_name, (unsigned long long)rows,
                 (unsigned long long)cols, (unsigned long long)rank, seconds);
     }
+    return 1;
+}
+
+int h3_lora_add_activation_bf16(const h3_lora *lora, const char *weight_name,
+        const float *x, const float *base, uint16_t *out, size_t tokens,
+        uint64_t rows, uint64_t cols, char *error, size_t error_size) {
+    const h3_lora_target *target = find_target(lora, weight_name);
+    if (!target || !x || !base || !out || !tokens || !rows || !cols ||
+        rows > INT_MAX || cols > INT_MAX || target->a->ndim != 2 || target->b->ndim != 2) {
+        fail(error,error_size,"%s: invalid packed adapter input",weight_name);
+        return 0;
+    }
+    const uint64_t rank=target->a->shape[0];
+    if (!rank || rank>1024 || target->a->shape[1]!=cols ||
+        target->b->shape[0]!=rows || target->b->shape[1]!=rank ||
+        rows+cols > (32u*1024u*1024u)/((size_t)rank*sizeof(float)) ||
+        !isfinite(lora->strength)) {
+        fail(error,error_size,"%s: unsupported packed adapter shape or budget",weight_name);
+        return 0;
+    }
+    const double t0=now_seconds();
+    float *a=read_f32(&lora->header,target->a,error,error_size);
+    float *b=read_f32(&lora->header,target->b,error,error_size);
+    enum { TILE=64 };
+    float *z=malloc(TILE*(size_t)rank*sizeof(float));
+    float *dy=malloc(TILE*(size_t)rows*sizeof(float));
+    if (!a || !b || !z || !dy) {
+        free(a);free(b);free(z);free(dy);
+        fail(error,error_size,"%s: cannot allocate bounded adapter staging",weight_name);
+        return 0;
+    }
+    double energy=0.0;
+    for (size_t pos=0;pos<tokens;pos+=TILE) {
+        const int m=(tokens-pos<TILE)?(int)(tokens-pos):TILE;
+        cblas_sgemm(CblasRowMajor,CblasNoTrans,CblasTrans,m,(int)rank,(int)cols,
+                    1.f,x+pos*cols,(int)cols,a,(int)cols,0.f,z,(int)rank);
+        cblas_sgemm(CblasRowMajor,CblasNoTrans,CblasTrans,m,(int)rows,(int)rank,
+                    lora->strength,z,(int)rank,b,(int)rank,0.f,dy,(int)rows);
+        for (size_t j=0;j<(size_t)m*rows;++j) {
+            if (!isfinite(dy[j])) {
+                free(a);free(b);free(z);free(dy);
+                fail(error,error_size,"%s: nonfinite adapter update",weight_name);
+                return 0;
+            }
+            energy+=(double)dy[j]*dy[j];
+            out[pos*rows+j]=from_f32(base[pos*rows+j]+dy[j]);
+        }
+    }
+    fprintf(stderr,"\n[h3-packed-lora-probe] %s tokens=%zu rank=%llu delta_rms=%.9g sec=%.4f\n",
+            weight_name,tokens,(unsigned long long)rank,sqrt(energy/((double)tokens*rows)),now_seconds()-t0);
+    free(a);free(b);free(z);free(dy);
     return 1;
 }
