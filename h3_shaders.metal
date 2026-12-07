@@ -380,6 +380,7 @@ struct gate_args {
     uint width;
     uint slots;
     uint gate_slot;
+    uint round_product;
 };
 
 kernel void h3_gate_f32(device const float *residual [[buffer(0)]],
@@ -3457,8 +3458,9 @@ kernel void h3_gate_bf16(device const ushort *residual [[buffer(0)]],
     uint base = row_map[row] * args.slots * args.width;
     float gate = h3_bf16_to_f32(modulation[base + args.gate_slot * args.width + column]);
     uint index = row * args.width + column;
-    float value = h3_bf16_to_f32(residual[index]) +
-                  h3_bf16_to_f32(branch[index]) * gate;
+    float product = h3_bf16_to_f32(branch[index]) * gate;
+    if (args.round_product) product = h3_bf16_to_f32(h3_f32_to_bf16(product));
+    float value = h3_bf16_to_f32(residual[index]) + product;
     output[index] = h3_f32_to_bf16(value);
 }
 
@@ -3470,6 +3472,7 @@ struct h3_gate_adaln_args {
     uint shift_slot;
     uint scale_slot;
     float epsilon;
+    uint round_product;
 };
 
 /* Preserve the gate's BF16 rounding boundary while retaining that rounded row
@@ -3500,9 +3503,9 @@ kernel void h3_gate_adaln_bf16(
         uint index = row * args.width + column;
         float gate = h3_bf16_to_f32(
             gate_modulation[base + args.gate_slot * args.width + column]);
-        ushort gated = h3_f32_to_bf16(
-            h3_bf16_to_f32(residual[index]) +
-            h3_bf16_to_f32(branch[index]) * gate);
+        float product = h3_bf16_to_f32(branch[index]) * gate;
+        if (args.round_product) product = h3_bf16_to_f32(h3_f32_to_bf16(product));
+        ushort gated = h3_f32_to_bf16(h3_bf16_to_f32(residual[index]) + product);
         gated_residual[index] = gated;
         gated_values[column] = gated;
         float value = h3_bf16_to_f32(gated);
@@ -3555,9 +3558,9 @@ kernel void h3_gate_adaln_bf16_exact_simd(
         uint index = row * args.width + column;
         float gate = h3_bf16_to_f32(
             gate_modulation[base + args.gate_slot * args.width + column]);
-        ushort gated = h3_f32_to_bf16(
-            h3_bf16_to_f32(residual[index]) +
-            h3_bf16_to_f32(branch[index]) * gate);
+        float product = h3_bf16_to_f32(branch[index]) * gate;
+        if (args.round_product) product = h3_bf16_to_f32(h3_f32_to_bf16(product));
+        ushort gated = h3_f32_to_bf16(h3_bf16_to_f32(residual[index]) + product);
         gated_residual[index] = gated;
         gated_values[column] = gated;
         float value = h3_bf16_to_f32(gated);

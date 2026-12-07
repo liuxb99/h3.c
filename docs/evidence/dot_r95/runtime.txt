@@ -1,0 +1,17 @@
+[H3_GGUF_MODEL] /Volumes/SSD2T/models/MiniMax-H3-gguf/minimax_h3_fl2va_pruned-IQ1_S.gguf: 532 tensors mapped, 208 IQ1_S weights resident (3.64 GiB packed), 102 adaln-table basis rows; DiT forward routed through GGUF Metal matmul (R01)
+[h3-packed-anchor-audit] step=0 sigma=1 n=6144 rms_ref=1.12870527 rms_in=0.991986563 rms_velocity=0.521944315 rms_x0=0.907266036 cos_input=-0.00487997396 cos_x0_first=0.0541341685 cos_x0_shifted_ref=0.0656380964 cos_x0_last=0.0467986666 rel_x0_l2=1.24863336
+[h3-packed-anchor-audit] step=1 sigma=0.972972989 n=6144 rms_ref=1.12870527 rms_in=0.98621946 rms_velocity=0.500730656 rms_x0=0.909018838 cos_input=0.0270105416 cos_x0_first=0.0759988783 cos_x0_shifted_ref=0.0695130926 cos_x0_last=0.0526827728 rel_x0_l2=1.23539385
+[h3-packed-anchor-audit] step=2 sigma=0.923076928 n=6144 rms_ref=1.12870527 rms_in=0.925040682 rms_velocity=0.474577834 rms_x0=0.857108733 cos_input=0.022006007 cos_x0_first=0.0601610262 cos_x0_shifted_ref=0.0486552227 cos_x0_last=0.0536225261 rel_x0_l2=1.21872005
+[h3-packed-anchor-audit] step=3 sigma=0.800000012 n=6144 rms_ref=1.12870527 rms_in=0.82759444 rms_velocity=0.442615253 rms_x0=0.813761362 cos_input=0.0308355931 cos_x0_first=0.0557427361 cos_x0_shifted_ref=0.049769369 cos_x0_last=0.0534385086 rel_x0_l2=1.19975771
+[h3-packed-anchor-audit] step=4 sigma=0.571428597 n=6144 rms_ref=1.12870527 rms_in=0.664175527 rms_velocity=0.41549539 rms_x0=0.704670689 cos_input=0.0251376505 cos_x0_first=0.0370317874 cos_x0_shifted_ref=0.0351475382 cos_x0_last=0.0447119564 rel_x0_l2=1.15910888
+[h3-packed-anchor-audit] step=5 sigma=0.333333343 n=6144 rms_ref=1.12870527 rms_in=0.577007806 rms_velocity=0.407786802 rms_x0=0.626584865 cos_input=0.0298388373 cos_x0_first=0.0328715142 cos_x0_shifted_ref=0.0281800934 cos_x0_last=0.0627099551 rel_x0_l2=1.12768772
+      305.03 real        33.84 user        12.91 sys
+         28037398528  maximum resident set size
+          8655235056  peak memory footprint
+1d1b327b203ceed482b37855ddd5b1fc594729041b604f46c53de90069dca6d3
+60d1ea54305fbf6035cf29d75b9d99f260cbbbbb6ae354deb3aab44dfe4f9096
+8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c  .local-r95-gate-product/health.before.json
+8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c  .local-r95-gate-product/health.after.json
+vm.swapusage: total = 66560.00M  used = 65482.06M  free = 1077.94M  (encrypted)
+vm.swapusage: total = 66560.00M  used = 65474.06M  free = 1085.94M  (encrypted)
+free guard minimum 94%

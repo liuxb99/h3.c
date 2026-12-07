@@ -1,0 +1,2 @@
+mode=0 CPU reference = standalone = fused SIMD = fused scalar for 512 lanes; alternative differs in 133
+mode=1 CPU reference = standalone = fused SIMD = fused scalar for 512 lanes; alternative differs in 133
