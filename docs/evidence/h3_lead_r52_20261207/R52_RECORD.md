@@ -274,3 +274,41 @@ scale-add 維持 F32（各自 <20% 成本，先不動）。
 | **R55（+ 解碼 SDPA/SwiGLU bf16）** | **421.2 s** | **226.8 s** |
 
 \* 該次載入量到 499 s（SSD page cache 被擠掉），非引擎計算。
+
+## 14. R56 — 可重現性與兩項負結果
+
+### 位元級可重現（FACT）
+同一命令重跑一次（同 seed／同 cond／同 flags）：
+
+```
+efba714acd8b419a0348bc8d41df114cf81afb129eefe8ba300f5e0ffea7be9d  delivery_final/r52_final_1344x768_124f.mp4
+efba714acd8b419a0348bc8d41df114cf81afb129eefe8ba300f5e0ffea7be9d  delivery_final/repeat/repeat.mp4
+```
+
+兩支 MP4 **SHA256 完全相同** → 整條鏈（LoRA 折疊、native convrot、knots 排程、bf16 解碼、
+ffmpeg 封裝）在固定 seed 下是決定性的。這對生產重跑/驗收很重要。
+
+### NVFP4 TE：語義未解，暫停（負結果）
+在盤的 `qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors`（15.7 GB）確實是 4-bit packed：
+`weight U8 [5120,12800]`（每 byte 兩個 E2M1 code，12800 bytes = 25600 code/列）、
+`weight_scale F8_E4M3 [5120,1600]`（block=16）、`weight_scale_2 F32 純量`、
+`pre_quant_scale BF16 [25600]`（AWQ 輸入縮放）。
+
+用 bf16 TE 的同名張量當 oracle，實測 dequant 假設：
+
+| 假設 | cos |
+|---|---:|
+| hi-nibble-first + plain scales | 0.802 |
+| low-nibble-first + plain scales | 0.00003 |
+| hi-first + cuBLAS blocked(128×4) scales | 0.805 |
+
+0.80 表示方向大致對但縮放/排列仍錯；尚未解出（可能是 blocked 排列的更外層 padding、
+或 scale 需取倒數、或 pre_quant_scale 必須併入）。**因為生產線用 cond 重播（TE 完全不載入），
+這條線目前零收益**，不再投入；要做的話必須先有官方 dequant 參考（ComfyUI 的
+`from_blocked` 實作在 `comfy_kitchen/backends/eager/quantization.py`，但檔案內的排列仍未對上）。
+
+### 常駐 session 驅動（半成功）
+用 FIFO + 輪詢日誌的方式驅動互動模式（`-p` 第一鏡、`!again` 第二鏡）：第一鏡正常產出，
+第二鏡未被觸發（CLI 在該狀態下沒有吃掉 `!again`）。因此「常駐單鏡 226.8 s」目前是
+**逐階段實測相加**（去噪 156.8 + 解碼 69.4），不是單一 process 內兩鏡的 wall clock；
+要拿到後者需要修 CLI 的 stdin 驅動或直接用 API 連跑兩次。
