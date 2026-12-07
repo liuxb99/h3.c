@@ -1913,6 +1913,21 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
     }
     }
     }
+    /* The text tensors and optional packed copies are owned by the
+       conditioning result.  Neither the diffusion transformer nor the
+       decoder needs either TE GGUF mapping.  In the explicit low-memory
+       path, drop both readers before allocating the DiT. */
+    if (params->unload_te_after_encode && g_h3_te_gguf_binding) {
+        const uint64_t before = h3_cond_io_resident_mib();
+        h3_weights_set_te_gguf_fallback(NULL);
+        h3_te_gguf_detach();
+        h3_dit_gguf_free(g_h3_te_gguf_binding);
+        g_h3_te_gguf_binding = NULL;
+        fprintf(stderr, "h3: TE Q4 mappings dropped before DiT; resident "
+                        "%llu -> %llu MiB\n",
+                (unsigned long long)before,
+                (unsigned long long)h3_cond_io_resident_mib());
+    }
     if (conditioned && !h3_augment_conditions(
             params, ref2va, render_width, render_height, layout_references,
             condition_video_rows, condition_video_elements,

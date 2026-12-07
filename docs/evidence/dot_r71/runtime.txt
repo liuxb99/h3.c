@@ -1,0 +1,14 @@
+h3 profile: video VAE encoder        total          wall=   0.381s encode=  0.070s wait=   0.230s root-gpu=  0.185s peak=  1.019GiB alloc=  1.971GiB submissions=18 direct=67 linear=0 conv=34 attention=0
+h3 profile: Qwen vision encoder      total          wall=   0.160s encode=  0.027s wait=   0.030s root-gpu=  0.010s peak=  0.097GiB alloc=  1.129GiB submissions=32 direct=171 linear=117 conv=0 attention=27
+h3: TE Q4 mappings dropped before DiT; resident 1140 -> 69 MiB
+[h3-packed-lora-all] validated 208 adapter pairs on resident IQ1_S, identity rows
+[H3_GGUF_MODEL] /Volumes/SSD2T/models/MiniMax-H3-gguf/minimax_h3_fl2va_pruned-IQ1_S.gguf: 532 tensors mapped, 208 IQ1_S weights resident (3.64 GiB packed), 102 adaln-table basis rows; DiT forward routed through GGUF Metal matmul (R01)
+h3 profile: H3 DiT                   load           wall=   3.969s encode=  0.040s wait=   2.598s root-gpu=  1.730s peak=  0.834GiB alloc= 36.806GiB submissions=113 direct=125 linear=1 conv=0 attention=2
+denoise                      6/6
+h3 profile: H3 DiT                   GPU Euler denoise wall=  81.770s encode= 22.971s wait=   0.999s root-gpu=  0.308s peak=  0.834GiB alloc=  0.000GiB submissions=1206 direct=1254 linear=0 conv=0 attention=300
+h3 profile: H3 DiT                   total          wall=  85.743s encode= 23.010s wait=   3.596s root-gpu=  2.038s peak=  0.834GiB alloc= 36.806GiB submissions=1319 direct=1379 linear=1 conv=0 attention=302
+h3 profile: audio VAE decoder        total          wall=   0.329s encode=  0.222s wait=   0.067s root-gpu=  0.050s peak=  0.282GiB alloc=  0.543GiB submissions=16 direct=340 linear=0 conv=136 attention=0
+h3 profile: video VAE decoder        total          wall=   1.639s encode=  0.031s wait=   0.851s root-gpu=  0.182s peak=  0.587GiB alloc=  9.365GiB submissions=38 direct=219 linear=145 conv=0 attention=36
+       92.54 real        29.63 user        10.26 sys
+         28093022208  maximum resident set size
+          8679843800  peak memory footprint
