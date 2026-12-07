@@ -1,0 +1,34 @@
+{
+    "programs": [
+
+    ],
+    "stream_groups": [
+
+    ],
+    "streams": [
+        {
+            "codec_name": "h264",
+            "width": 448,
+            "height": 256,
+            "avg_frame_rate": "24/1",
+            "nb_read_frames": "22"
+        },
+        {
+            "codec_name": "aac",
+            "avg_frame_rate": "0/0",
+            "nb_read_frames": "29"
+        }
+    ]
+}
+[h3-packed-token-tile] FC1 total=1137 tile=192 max_base_output=22020096 full_base_output=130400256 bytes
+[h3-packed-lora-reuse] FC1 loads=1 previous=6 tokens=1137 tile=192
+[h3-packed-f32-stage-reuse] FC1 allocations=1 previous=6 capacity_bytes=4128768
+      137.57 real        40.87 user        11.06 sys
+         28261761024  maximum resident set size
+         10738324456  peak memory footprint
+3a5c6f215fbd1929e01fd2d5d7523d6f88e00711b5b8d1713abb59d8faebdf2e  ref_pilot_profile.png
+e77966649e944c878d260da45a124667e587ff228ee3c627ae5a38039f207299  h3
+42e9dcdd31911092c66f62677927519f1930951a23a9bb474a35da3061251c40  matched.mp4
+ba380df71c041a5ec93d9e4d9c1806cbdb38da25b7827607169991bac2c0a9bd  strip.png
+Strata read-only health SHA256: 8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c
+12 operators, all six tiles sampled, packed vs CPU max relative L2=1.20936e-07, final BF16 exact=2304/2304

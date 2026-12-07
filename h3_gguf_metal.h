@@ -73,6 +73,7 @@ const h3_gguf_metal_weight *h3_gguf_metal_weight_bind_copy(
  * Commit via h3_dit_mm_gguf with the exact returned pointer and size, then
  * release after any CPU reader. No second upload or retained high-water cache. */
 float *h3_gguf_metal_stage_input(h3_gguf_metal_ctx *ctx, size_t elements);
+float *h3_gguf_metal_retarget_stage_input(h3_gguf_metal_ctx *ctx, size_t elements);
 void h3_gguf_metal_release_stage_input(h3_gguf_metal_ctx *ctx);
 
 /* The dispatcher: picks {kernel, pipeline} from the bound tensor's GGUF

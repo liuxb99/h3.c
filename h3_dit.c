@@ -3039,7 +3039,8 @@ static int h3_capture_packed_rows(const h3_dit *dit, const char *name,
 static int dit_gguf_stage_tile(h3_dit *dit, const char *engine_name,
                           const h3_gpu_tensor *act, h3_gpu_tensor *out,
                           uint32_t tokens, uint32_t first, uint32_t total,
-                          h3_lora_projection *prepared, char *error, size_t error_size,
+                          h3_lora_projection *prepared, int shared_projection_input,
+                          char *error, size_t error_size,
                           const char *label) {
     const h3_dit_gguf_entry *entry = h3_dit_gguf_find(dit->gguf, engine_name);
     if (!entry || entry->disp != H3_GGUF_DISP_IQ1S_METAL) {
@@ -3065,15 +3066,16 @@ static int dit_gguf_stage_tile(h3_dit *dit, const char *engine_name,
     uint16_t *bf16 = owned;
     const char *in_view = getenv("H3_PACKED_F32_UPLOAD_VIEW");
     const int stage_input = in_view && !strcmp(in_view, "1");
-    float *act_f32 = stage_input ?
+    float *act_f32 = shared_projection_input ?
+        h3_gguf_metal_retarget_stage_input(dit->gguf_metal, in_count) : stage_input ?
         h3_gguf_metal_stage_input(dit->gguf_metal, in_count) :
         malloc(in_count * sizeof *act_f32);
     if ((!direct && !owned) || !act_f32) {
         fail(error, error_size, "GGUF stage %s: out of memory", label);
         free(owned);
-        if (stage_input && act_f32)
+        if (!shared_projection_input && stage_input && act_f32)
             h3_gguf_metal_release_stage_input(dit->gguf_metal);
-        else if (!stage_input) free(act_f32);
+        else if (!shared_projection_input && !stage_input) free(act_f32);
         return 0;
     }
     int ok = 0;
@@ -3159,8 +3161,10 @@ static int dit_gguf_stage_tile(h3_dit *dit, const char *engine_name,
     ok = 1;
 done:
     free(owned);
-    if (stage_input) h3_gguf_metal_release_stage_input(dit->gguf_metal);
-    else free(act_f32);
+    if (!shared_projection_input) {
+        if (stage_input) h3_gguf_metal_release_stage_input(dit->gguf_metal);
+        else free(act_f32);
+    }
     return ok;
 }
 
@@ -3207,16 +3211,34 @@ static int dit_gguf_stage(h3_dit *dit, const char *engine_name,
             fprintf(stderr,"[h3-packed-lora-reuse] FC1 loads=1 previous=%u tokens=%u tile=%u\n",
                     1+(tokens-1)/tile,tokens,tile);
     }
+    const char *in_view = getenv("H3_PACKED_F32_UPLOAD_VIEW");
+    const char *reuse_in = getenv("H3_PACKED_F32_STAGE_REUSE");
+    const int shared_input = tile < tokens && reuse_in && !strcmp(reuse_in,"1")
+                                             && in_view && !strcmp(in_view,"1");
+    if (shared_input) {
+        const h3_dit_gguf_entry *entry = h3_dit_gguf_find(dit->gguf,engine_name);
+        if (!entry || entry->disp != H3_GGUF_DISP_IQ1S_METAL ||
+            entry->cols > SIZE_MAX/tile/sizeof(float) ||
+            !h3_gguf_metal_stage_input(dit->gguf_metal,(size_t)tile*entry->cols)) {
+            fail(error,error_size,"%s: cannot stage projection F32 input",label);
+            h3_lora_projection_free(prepared);
+            return 0;
+        }
+        if (dit->dump_step == 0 && !strcmp(engine_name,"blocks.0.mlp.fc1.weight"))
+            fprintf(stderr,"[h3-packed-f32-stage-reuse] FC1 allocations=1 previous=%u capacity_bytes=%zu\n",
+                    1+(tokens-1)/tile,(size_t)tile*entry->cols*sizeof(float));
+    }
     int ok = 1;
     for (uint32_t first = 0; first < tokens;) {
         const uint32_t n = tokens-first < tile ? tokens-first : tile;
         if (!dit_gguf_stage_tile(dit, engine_name, act, out, n, first, tokens,
-                                  prepared, error, error_size, label)) {
+                                  prepared, shared_input, error, error_size, label)) {
             ok = 0;
             break;
         }
         first += n;
     }
+    if (shared_input) h3_gguf_metal_release_stage_input(dit->gguf_metal);
     h3_lora_projection_free(prepared);
     return ok;
 }

@@ -215,6 +215,15 @@ float *h3_gguf_metal_stage_input(h3_gguf_metal_ctx *ctx, size_t elements) {
     return contents;
 }
 
+/* Capacity stays bounded by one projection tile. Call only after the
+   preceding matmul and its synchronous host consumer have both finished. */
+float *h3_gguf_metal_retarget_stage_input(h3_gguf_metal_ctx *ctx, size_t elements) {
+    if (!ctx || !ctx->stage_input || !elements ||
+        elements > ctx->stage_input.length/sizeof(float)) return NULL;
+    ctx->stage_input_count = elements;
+    return ctx->stage_input.contents;
+}
+
 void h3_gguf_metal_release_stage_input(h3_gguf_metal_ctx *ctx) {
     if (!ctx) return;
     [ctx->stage_input release];
