@@ -1,0 +1,27 @@
+subject_definitions:
+<Subject 1> is the single object defined exclusively by <Picture 1>: a large orbital space station with a broad domed upper hull, a cluster of cylindrical modules below, docking arms and antenna spires. The picture supplies identity and design only, not the target composition or action.
+
+summary:
+A ten-second photorealistic shot of <Subject 1> in low Earth orbit at dawn, slowly rotating while sunlight sweeps across its hull, with Earth's atmosphere glowing below.
+
+retention_analysis:
+<Subject 1> (appears throughout Shot 1): partially_preserved. Preserve the domed saucer hull, the cylindrical module cluster, the antenna spires and the white-grey panel detail. Do not reproduce the reference framing or the black star background.
+
+detailed_description:
+Photorealistic space cinematography. Low Earth orbit shortly after orbital sunrise. Hard sunlight rakes the station from the left; Earth below fills the lower frame with a thin blue atmospheric limb and cloud bands. Stars are faint, no lens flares, no text.
+
+[Shot 1] One continuous ten-second shot. The camera drifts slowly past the station at a respectful distance, keeping the domed hull and the module cluster fully in frame.
+
+From 00:00 to 00:03.000, <Subject 1> hangs in silence; the terminator line of sunlight moves across the white hull panels, revealing panel seams and radiator fins.
+
+From 00:03.000 to 00:07.000, the station rotates slowly around its long axis; the docking arms and antenna spires sweep through the light while the module cluster stays in shadow.
+
+From 00:07.000 to 00:10.000, the camera pushes in gently toward the domed hull as Earth's limb brightens below; the last rays catch the top of the dome and the shot settles.
+
+Exactly one station, one Earth, no other spacecraft. Realistic orbital motion, no cuts, no explosions, no text, no logos, no watermark.
+
+overall_soundscape:
+Deep pressurised hum inside the structure, occasional valve ticks, distant structural creaks. No dialogue.
+
+non_diegetic_music:
+None.

@@ -387,3 +387,20 @@ Done -> /tmp/h3-Og0ldw/video-0002.mp4 [278.43s]   # 常駐第二鏡
 * 交付：`production/clip2.mp4` ＋ `strip5.png`。
 * 踩到的坑（已修進腳本）：CLI 從 stdin 讀 prompt 會做 trailing whitespace 修剪，
   所以 `.cond` 內文必須是**去尾空白的單行**版本，否則 `prompt mismatch` 直接拒絕重播。
+
+## 18. R60 — 第二主體驗證（非人物，太空站）
+
+為確認整條線不是只對 pilot 肖像過擬合，用**另一張參考圖**（`ref_subject_station.png`，
+軌道太空站）與新的多段式 prompt 重跑完整流程：
+
+* cond dump：`dlivery_station/cond.cond`（3 tensors、15.6 MB、SHA256 `921cae55…`）
+* 生成：1344×768×124、六步、45 blocks、tr 2:48、bf16 解碼、seed 20261208
+* 階段：DiT 載入（含折疊）+ 去噪 **173.5 s** + 解碼 188.2 s（該次系統競爭，安靜時 ~65–70 s）
+  ／全程 788.1 s
+
+結果（`delivery_station/strip5.png`）：碟形上殼、下方圓柱模組叢集、地球雲層與大氣邊緣
+都在；鏡頭由遠推近，五格取樣主體一致、場景連貫。近距離幾格外殼細節偏塊狀，
+但主體/場景語意明確 → **同一條 LoRA + 六步 + knots 管線可跨主體類別運作**。
+
+教訓（已記入 Skills）：解碼時間在系統競爭下可從 65 s 膨到 188 s，量測時要同時記錄
+系統負載，否則會誤判成回歸。
