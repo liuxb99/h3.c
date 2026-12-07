@@ -404,3 +404,31 @@ Done -> /tmp/h3-Og0ldw/video-0002.mp4 [278.43s]   # 常駐第二鏡
 
 教訓（已記入 Skills）：解碼時間在系統競爭下可從 65 s 膨到 188 s，量測時要同時記錄
 系統負載，否則會誤判成回歸。
+
+## 19. R62 — NVFP4 TE 語義**已解**（先前 §14 的負結果推翻）
+
+先前用「plain / 天真 blocked」兩種 scale 排列只得到 cos 0.802 / 0.805，判定未解。
+本輪照 `comfy_kitchen/float_utils.py` 的 `to_blocked/from_blocked` 實作**精確的 cuBLAS
+128×4 tile 反排列**，並補上 AWQ 的 `pre_quant_scale`，語義完全對上：
+
+```
+W[r,c] = e2m1(code) * weight_scale_blocked[r, c//16] * weight_scale_2 * pre_quant_scale[c]
+```
+
+驗證（以 bf16 TE 同名張量為 oracle，`tools/probe_nvfp4_te.py`，rc=0）：
+
+| 張量 | plain scales | 天真 blocked | **精確 blocked（本輪）** |
+|---|---:|---:|---:|
+| `layers.0.mlp.down_proj`（有 pre_quant） | 0.802 | 0.805 | **0.994295** |
+| `layers.0.self_attn.q_proj`（無 pre_quant） | 0.893 | — | **0.985620** |
+| `layers.0.mlp.gate_proj`（無 pre_quant、離群多） | — | — | 0.956691 |
+
+形狀事實：`weight U8 [out, in/2]`（每 byte 兩個 E2M1，**高位 nibble 在前**）、
+`weight_scale F8_E4M3`（block=16，存 cuBLAS blocked 排列)、`weight_scale_2` F32 純量、
+`pre_quant_scale BF16 [in]`（AWQ 平滑係數）。**檔案存的是 `W/s`，乘回 `s` 即得可部署權重，
+所以不需要在推論時對輸入做縮放** —— 這點推翻了先前的假設。
+
+用途評估（誠實）：把 TE 從 bf16（62 GiB）換成 NVFP4（15.7 GiB）只省**讀取 I/O**，
+反量化後仍要上傳 62 GiB 的 bf16 權重，估計 cold-start 省 ~95 s（425→330 s）；
+而生產線用 cond 重播時 TE 根本不載入。因此**語義已解、但不值得現在改 loader**，
+留給需要「每個新 prompt 都要跑 TE」的情境。
