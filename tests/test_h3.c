@@ -98,8 +98,11 @@ static void test_schedule(void) {
     float base = 0.5f;
     CHECK(close_enough(schedule.video[25],
         12.0f * base / (1.0f + 11.0f * base), 1e-7));
+    /* The audio row is derived from the *video* sigma (sd.cpp parity, see
+       h3_serving_schedule_build), which is algebraically identical on the
+       default grid but not bit-identical in float — budget a couple of ulp. */
     CHECK(close_enough(schedule.audio[25],
-        3.0f * base / (1.0f + 2.0f * base), 1e-7));
+        3.0f * base / (1.0f + 2.0f * base), 1e-6));
     for (int index = 0; index < schedule.steps; index++) {
         CHECK(schedule.video[index] > schedule.video[index + 1]);
         CHECK(schedule.audio[index] > schedule.audio[index + 1]);
