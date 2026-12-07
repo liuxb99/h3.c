@@ -4418,11 +4418,12 @@ int h3_dit_denoise(h3_dit *dit, float *video_latent, float *audio_latent,
     return ok;
 }
 
-int h3_dit_denoise_euler_preview(
+int h3_dit_denoise_flow_preview(
                          h3_dit *dit, float *video_latent,
                          float *audio_latent, int reuse_interval,
                          h3_dit_progress progress, void *progress_opaque,
                          h3_dit_preview preview, void *preview_opaque,
+                         h3_rng *video_rng, h3_rng *audio_rng,
                          char *error, size_t error_size) {
     if (error && error_size) error[0] = '\0';
     if (!dit || !video_latent || !audio_latent || reuse_interval < 1 ||
@@ -4431,7 +4432,16 @@ int h3_dit_denoise_euler_preview(
         fail(error, error_size, "invalid Euler denoising arguments");
         return 0;
     }
-    if (gpu_sampler_requested(dit))
+    const int renoise = video_rng && audio_rng;
+    if ((video_rng != NULL) != (audio_rng != NULL) ||
+        (renoise && (reuse_interval != 1 || h3_pred_mode()))) {
+        fail(error, error_size, "Pika re-noising requires both RNGs, native velocity and all DiT evaluations");
+        return 0;
+    }
+    if (renoise)
+        fprintf(stderr, "h3: sampler=Pika flow re-noise, %d fresh intermediate draws per modality\n",
+                dit->sigmas.steps - 1);
+    if (!renoise && gpu_sampler_requested(dit))
         return denoise_euler_gpu(dit, video_latent, audio_latent,
                                  reuse_interval, progress, progress_opaque,
                                  preview, preview_opaque,
@@ -4583,19 +4593,24 @@ int h3_dit_denoise_euler_preview(
                          tag, (uint32_t)video_count, 1, "f32");
         }
         if (ok) {
-            ok = h3_euler_velocity_step(
+            ok = renoise ? (
+                 h3_flow_renoise_step(video_latent, video_velocity, video_count,
+                     dit->sigmas.video[step], dit->sigmas.video[step + 1], video_rng) &&
+                 h3_flow_renoise_step(audio_latent, audio_velocity, audio_count,
+                     dit->sigmas.audio[step], dit->sigmas.audio[step + 1], audio_rng)) :
+                 h3_euler_velocity_step(
                      video_latent, video_velocity, video_count,
                      dit->sigmas.video[step], dit->sigmas.video[step + 1]) &&
                  h3_euler_velocity_step(
                      audio_latent, audio_velocity, audio_count,
                      dit->sigmas.audio[step], dit->sigmas.audio[step + 1]);
             if (!ok) fail(error, error_size,
-                          "Euler solver rejected step %d", step);
+                          "%s solver rejected step %d", renoise ? "Pika" : "Euler", step);
         }
         if (ok && dit->dump_active && dit->dump_all) {
             /* Ladder tap 3: updated latent after the Euler step. */
             char tag[96];
-            snprintf(tag, sizeof(tag), "s%d_latent_after_euler_f32", step);
+            snprintf(tag, sizeof(tag), "s%d_latent_after_%s_f32", step, renoise ? "renoise" : "euler");
             dit_dump_raw(dit, video_latent,
                          video_count * sizeof(*video_latent),
                          tag, (uint32_t)video_count, 1, "f32");
@@ -4624,8 +4639,19 @@ int h3_dit_denoise_euler_preview(
     free(previous_video);
     free(last_audio);
     free(previous_audio);
-    h3_gpu_profile_mark(dit->gpu, "Euler denoise");
+    h3_gpu_profile_mark(dit->gpu, renoise ? "Pika renoise denoise" : "Euler denoise");
     return ok;
+}
+
+int h3_dit_denoise_euler_preview(
+                         h3_dit *dit, float *video_latent,
+                         float *audio_latent, int reuse_interval,
+                         h3_dit_progress progress, void *progress_opaque,
+                         h3_dit_preview preview, void *preview_opaque,
+                         char *error, size_t error_size) {
+    return h3_dit_denoise_flow_preview(dit, video_latent, audio_latent,
+            reuse_interval, progress, progress_opaque, preview, preview_opaque,
+            NULL, NULL, error, error_size);
 }
 
 int h3_dit_denoise_euler(h3_dit *dit, float *video_latent,

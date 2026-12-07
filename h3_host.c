@@ -197,7 +197,10 @@ int h3_serving_schedule_build(int evaluations, h3_sigma_schedule *schedule) {
      * trajectory was contaminated over multi-step runs.  For the default
      * grid the derivation below is algebraically identical (base inverts
      * the shift-12 map exactly), so only recipe rows change. */
-    for (int index = 0; index <= evaluations; index++) {
+    /* Keep the directly computed audio grid when no video override is
+     * present. Inverting the default rounded float adds unnecessary error. */
+    const char *video_override = getenv("H3_SIGMA_VIDEO_CSV");
+    for (int index = 0; video_override && *video_override && index <= evaluations; index++) {
         float sigma_v = schedule->video[index];
         if (!(sigma_v > 0.0f && sigma_v <= 1.0f)) continue; /* terminal 0 */
         float base = sigma_v /
@@ -678,6 +681,18 @@ int h3_res_step(float *output, const float *sample, const float *denoised,
     for (size_t index = 0; index < count; index++) {
         output[index] = (float)(decay * sample[index] + h *
             (b1 * denoised[index] + b2 * old_denoised[index]));
+    }
+    return 1;
+}
+
+int h3_flow_renoise_step(float *sample, const float *velocity, size_t count,
+                         float sigma, float sigma_next, h3_rng *rng) {
+    if (!sample || !velocity || !rng || !(sigma >= sigma_next) ||
+        !(sigma <= 1.0f) || !(sigma_next >= 0.0f)) return 0;
+    for (size_t i = 0; i < count; i++) {
+        const float clean = sample[i] - sigma * velocity[i];
+        sample[i] = sigma_next > 0.0f ?
+            (1.0f - sigma_next) * clean + sigma_next * h3_rng_normal(rng) : clean;
     }
     return 1;
 }

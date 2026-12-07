@@ -1,0 +1,6 @@
+h3: sampler=Pika flow re-noise, 5 fresh intermediate draws per modality
+       89.64 real        29.14 user        10.28 sys
+         28091351040  maximum resident set size
+          8674567576  peak memory footprint
+adapter invocations:     1208
+Strata 8080 health byte-identical

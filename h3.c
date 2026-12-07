@@ -2094,11 +2094,14 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
     else
         h3_rng_fill_normal(&audio_rng, audio, audio_count);
     h3_memlog("denoise begin");
-    if (!h3_dit_denoise_euler_preview(
+    const char *pika_renoise = getenv("H3_PIKA_RENOISE");
+    const int renoise = pika_renoise && !strcmp(pika_renoise, "1");
+    if (!h3_dit_denoise_flow_preview(
             dit, video, audio, params->denoise_reuse,
             h3_dit_progress_bridge, &progress,
             preview_decoder ? h3_deliver_denoise_preview : NULL,
             preview_decoder ? &live_preview : NULL,
+            renoise ? &video_rng : NULL, renoise ? &audio_rng : NULL,
             detail, sizeof(detail))) {
         if (!live_preview.failed) h3_set_error(ctx, "%s", detail);
         if (dit_is_cached) {

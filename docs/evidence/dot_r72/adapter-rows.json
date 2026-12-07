@@ -1,0 +1,80 @@
+{
+  "official_revision": "ca45d99f9b1d1859ffb9dc1cd6bfaaa994257f56",
+  "remote_bytes": 114824,
+  "local_asset": "pika_h3_flex_fl2va_v1_bf16.safetensors",
+  "samples": [
+    {
+      "key": "diffusion_model.blocks.0.mlp.fc1.lora_B.weight",
+      "first_sample_rows": [
+        901,
+        15237
+      ],
+      "rows_per_sample": 8,
+      "direct": {
+        "cos": 0.03169671337528843,
+        "local_to_official_rms": 0.999990830396499,
+        "rel_l2": 1.3916137450525168
+      },
+      "half_swapped": {
+        "cos": 0.9999984964359041,
+        "local_to_official_rms": 0.999990830396499,
+        "rel_l2": 0.001734123611289355
+      }
+    },
+    {
+      "key": "diffusion_model.blocks.25.mlp.fc1.lora_B.weight",
+      "first_sample_rows": [
+        901,
+        15237
+      ],
+      "rows_per_sample": 8,
+      "direct": {
+        "cos": 0.11661628959741217,
+        "local_to_official_rms": 1.0001473436280033,
+        "rel_l2": 1.3292959657040038
+      },
+      "half_swapped": {
+        "cos": 0.9999986119632102,
+        "local_to_official_rms": 1.0001473436280033,
+        "rel_l2": 0.001672779949849961
+      }
+    },
+    {
+      "key": "diffusion_model.blocks.49.mlp.fc1.lora_B.weight",
+      "first_sample_rows": [
+        901,
+        15237
+      ],
+      "rows_per_sample": 8,
+      "direct": {
+        "cos": -0.056604083462848766,
+        "local_to_official_rms": 0.9998470133993861,
+        "rel_l2": 1.453576588211557
+      },
+      "half_swapped": {
+        "cos": 0.9999984622089209,
+        "local_to_official_rms": 0.9998470133993861,
+        "rel_l2": 0.0017602603600303818
+      }
+    },
+    {
+      "key": "diffusion_model.token_refiner.blocks.0.mlp.fc1.lora_B.weight",
+      "first_sample_rows": [
+        901,
+        15237
+      ],
+      "rows_per_sample": 8,
+      "direct": {
+        "cos": 0.04511122086677821,
+        "local_to_official_rms": 0.9998476434549113,
+        "rel_l2": 1.3818417472229934
+      },
+      "half_swapped": {
+        "cos": 0.9999986446049216,
+        "local_to_official_rms": 0.9998476434549113,
+        "rel_l2": 0.001653357089994488
+      }
+    }
+  ],
+  "wall_seconds": 6.505783291999251
+}

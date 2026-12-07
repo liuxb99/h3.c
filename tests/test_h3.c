@@ -294,6 +294,28 @@ static void test_safetensors(void) {
     CHECK(unlink(path) == 0);
 }
 
+static void test_pika_flow_renoise(void) {
+    h3_rng r, oracle;
+    h3_rng_seed(&r, 48);
+    h3_rng_seed(&oracle, 48);
+    float x[] = {0.2f, -0.8f, 0.3f};
+    const float v[] = {1.0f, -2.0f, 0.1f};
+    const float original[] = {0.2f, -0.8f, 0.3f};
+    CHECK(h3_flow_renoise_step(x, v, 3, 1.0f, 0.75f, &r));
+    for (size_t i = 0; i < 3; i++) {
+        const float clean = original[i] - v[i];
+        const float ref = 0.25f * clean + 0.75f * h3_rng_normal(&oracle);
+        CHECK(close_enough(x[i], ref, 1e-6));
+    }
+    float final[3];
+    for (size_t i = 0; i < 3; i++) final[i] = x[i] - 0.75f * v[i];
+    CHECK(h3_flow_renoise_step(x, v, 3, 0.75f, 0.0f, &r));
+    for (size_t i = 0; i < 3; i++) CHECK(close_enough(x[i], final[i], 1e-6));
+    CHECK(r.state == oracle.state && r.has_spare == oracle.has_spare);
+    CHECK(!h3_flow_renoise_step(x, v, 3, 0.25f, 0.5f, &r));
+    CHECK(!h3_flow_renoise_step(x, v, 3, NAN, 0.0f, &r));
+}
+
 static void test_rng_and_solver(void) {
     h3_rng a, b;
     h3_rng_seed(&a, 42);
@@ -405,6 +427,7 @@ int main(void) {
     test_layout_ref2va();
     test_safetensors();
     test_rng_and_solver();
+    test_pika_flow_renoise();
     test_rgb_resize();
     test_dit_row_conversions();
     test_metal_probe();

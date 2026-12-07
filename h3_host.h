@@ -124,6 +124,9 @@ void h3_rng_seed(h3_rng *rng, uint64_t seed);
 uint32_t h3_rng_u32(h3_rng *rng);
 float h3_rng_normal(h3_rng *rng);
 void h3_rng_fill_normal(h3_rng *rng, float *values, size_t count);
+/* Pika flow-matching: predict clean x0, then draw new noise for sigma_next. */
+int h3_flow_renoise_step(float *sample, const float *velocity, size_t count,
+                        float sigma, float sigma_next, h3_rng *rng);
 
 /* Resize interleaved RGB24 frames with Accelerate/vImage high-quality
  * resampling. The caller owns *output. Identity geometry still returns an

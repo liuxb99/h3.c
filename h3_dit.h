@@ -118,6 +118,14 @@ int h3_dit_denoise_euler_preview(
                          h3_dit_preview preview, void *preview_opaque,
                          char *error, size_t error_size);
 
+int h3_dit_denoise_flow_preview(
+                         h3_dit *dit, float *video_latent,
+                         float *audio_latent, int reuse_interval,
+                         h3_dit_progress progress, void *progress_opaque,
+                         h3_dit_preview preview, void *preview_opaque,
+                         h3_rng *video_rng, h3_rng *audio_rng,
+                         char *error, size_t error_size);
+
 /* Build the velocity-evaluation mask used by the serving sampler. Returns the
  * evaluation count, or -1 for invalid arguments. Public internally so the
  * quality-tuned aggressive schedule remains pinned by cheap host tests. */
