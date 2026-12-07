@@ -1,0 +1,72 @@
+[.local-r76-keyframe-posterior]
+{
+    "programs": [
+
+    ],
+    "stream_groups": [
+
+    ],
+    "streams": [
+        {
+            "codec_name": "h264",
+            "width": 256,
+            "height": 256,
+            "avg_frame_rate": "24/1",
+            "nb_read_frames": "22"
+        },
+        {
+            "codec_name": "aac",
+            "avg_frame_rate": "0/0",
+            "nb_read_frames": "29"
+        }
+    ]
+}
+3a5c6f215fbd1929e01fd2d5d7523d6f88e00711b5b8d1713abb59d8faebdf2e  ref_pilot_profile.png
+6ae6224983ef10d20810f4438fee5c20fb3081d69922ff7c20eec69e15e57c15  h3
+ab86ce2bc3a7e9eff292e7059e369b16f36db2b1f860064ca08cecf7cc6c2297  matched.mp4
+b10d65bca0993d8f1be9d88e07e4b557675d2c7bd19c3c0cde22a0ddb0209584  strip.png
+      214.18 real        33.57 user        14.16 sys
+         28014493696  maximum resident set size
+          8666801608  peak memory footprint
+Strata read-only health SHA256: 8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c
+guard_samples=36 min_free_percent=93 max_sampled_rss_kib=27259520
+[.local-r76-keyframe-sampled]
+{
+    "programs": [
+
+    ],
+    "stream_groups": [
+
+    ],
+    "streams": [
+        {
+            "codec_name": "h264",
+            "width": 256,
+            "height": 256,
+            "avg_frame_rate": "24/1",
+            "nb_read_frames": "22"
+        },
+        {
+            "codec_name": "aac",
+            "avg_frame_rate": "0/0",
+            "nb_read_frames": "29"
+        }
+    ]
+}
+3a5c6f215fbd1929e01fd2d5d7523d6f88e00711b5b8d1713abb59d8faebdf2e  ref_pilot_profile.png
+53afb10f3510ddb16ab940ee2da0ba7ae16b0de29936d2fe9b5286821a937be3  h3
+f6a33192ac5b70aff815eb65ad369bd3660f341627da2f08af1c5572456f806d  matched.mp4
+0438400ff51580ee45c5b60abdc85ecc80dedf9d1d247d653fdb38a84f34ead0  strip.png
+[h3-keyframe-posterior] seed=42 elements=6144 normalized_std_rms=0.038208943 sample_vs_mean_rms=0.038323562
+       89.46 real        28.89 user        10.33 sys
+         28071968768  maximum resident set size
+          8695637448  peak memory footprint
+Strata read-only health SHA256: 8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c
+guard_samples=15 min_free_percent=91 max_sampled_rss_kib=17923792
+[h3-keyframe-posterior] seed=42 elements=7680 normalized_std_rms=0.040064167 sample_vs_mean_rms=0.039476294
+[h3-keyframe-posterior] seed=42 elements=7680 normalized_std_rms=0.040064167 sample_vs_mean_rms=0.039476294
+[h3-keyframe-posterior] seed=43 elements=7680 normalized_std_rms=0.040064167 sample_vs_mean_rms=0.041062798
+posterior PASS 320x256 (2 spatial tiles), 7680 values, same seed exact, different seed RMS 0.0580257917, legacy mean RMS 0.0394762936
+        2.93 real         0.37 user         0.76 sys
+          2956296192  maximum resident set size
+          2894367624  peak memory footprint

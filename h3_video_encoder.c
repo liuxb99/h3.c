@@ -1,6 +1,7 @@
 #include "h3_video_encoder.h"
 
 #include "h3_weights.h"
+#include "h3_host.h"
 
 #include <errno.h>
 #include <math.h>
@@ -486,7 +487,7 @@ done:
 
 static float *encode_tile(encoder_context *encoder, const float *pixels,
                           int frames, int height, int width,
-                          int *latent_time, char *error, size_t error_size) {
+                          int keep_moments, int *latent_time, char *error, size_t error_size) {
     size_t pixel_count = (size_t)frames * height * width * RGB_CHANNELS;
     float *normalized = malloc(pixel_count * sizeof(*normalized));
     if (!normalized) {
@@ -569,14 +570,15 @@ static float *encode_tile(encoder_context *encoder, const float *pixels,
                     "submit visual encoder output");
     }
     float *raw = ok ? malloc(moment_count * sizeof(*raw)) : NULL;
-    size_t latent_count = (size_t)LATENT_CHANNELS * depth * h * w;
+    uint32_t channels = keep_moments ? MOMENT_CHANNELS : LATENT_CHANNELS;
+    size_t latent_count = (size_t)channels * depth * h * w;
     float *latent = ok ? malloc(latent_count * sizeof(*latent)) : NULL;
     if (ok && (!raw || !latent ||
                !h3_gpu_tensor_read_f32(quant, raw, moment_count))) {
         fail(error, error_size, "cannot read visual encoder latent");
         ok = 0;
     }
-    if (ok) for (uint32_t channel = 0; channel < LATENT_CHANNELS; channel++)
+    if (ok) for (uint32_t channel = 0; channel < channels; channel++)
         for (uint32_t time = 0; time < depth; time++)
             for (uint32_t y = 0; y < h; y++)
                 for (uint32_t x = 0; x < w; x++) {
@@ -584,7 +586,8 @@ static float *encode_tile(encoder_context *encoder, const float *pixels,
                                     MOMENT_CHANNELS + channel;
                     size_t target = (((size_t)channel * depth + time) * h + y) *
                                     w + x;
-                    latent[target] = (raw[source] - encoder->latent_mean[channel]) /
+                    latent[target] = keep_moments ? raw[source] :
+                                     (raw[source] - encoder->latent_mean[channel]) /
                                      encoder->latent_std[channel];
                 }
     free(raw);
@@ -673,7 +676,7 @@ static float *extract_pixel_tile(const float *pixels, int frames,
     return tile;
 }
 
-static int stitch_latents(float **tiles, int latent_time,
+static int stitch_latents(float **tiles, int latent_time, int channels,
                           const tile_axis *y_axis, const tile_axis *x_axis,
                           h3_video_latent *output, char *error,
                           size_t error_size) {
@@ -683,7 +686,7 @@ static int stitch_latents(float **tiles, int latent_time,
                  SPATIAL_RATIO;
     int full_w = (x_axis->starts[x_axis->count - 1] + x_axis->length) /
                  SPATIAL_RATIO;
-    size_t count = (size_t)LATENT_CHANNELS * latent_time * full_h * full_w;
+    size_t count = (size_t)channels * latent_time * full_h * full_w;
     float *values = malloc(count * sizeof(*values));
     if (!values) {
         fail(error, error_size, "out of memory stitching visual latents");
@@ -705,7 +708,7 @@ static int stitch_latents(float **tiles, int latent_time,
                 x_axis->overlaps[tile_x] / SPATIAL_RATIO : 0);
             int destination_y = y_axis->starts[tile_y] / SPATIAL_RATIO;
             int destination_x = x_axis->starts[tile_x] / SPATIAL_RATIO;
-            for (int channel = 0; channel < LATENT_CHANNELS; channel++)
+            for (int channel = 0; channel < channels; channel++)
                 for (int time = 0; time < latent_time; time++)
                     for (int y = 0; y < keep_h; y++)
                         for (int x = 0; x < keep_w; x++) {
@@ -742,11 +745,11 @@ static int stitch_latents(float **tiles, int latent_time,
     return 1;
 }
 
-int h3_video_vae_encode(const char *weight_directory,
+static int encode(const char *weight_directory,
                         const char *shader_source_path,
                         const float *pixels, int frames, int height, int width,
                         h3_video_encoder_progress progress, void *progress_opaque,
-                        h3_video_latent *output,
+                        const uint64_t *seed, h3_video_latent *output,
                         char *error, size_t error_size) {
     if (error && error_size) error[0] = '\0';
     if (output) memset(output, 0, sizeof(*output));
@@ -756,7 +759,8 @@ int h3_video_vae_encode(const char *weight_directory,
         fail(error, error_size, "invalid visual encoder arguments");
         return 0;
     }
-    tile_axis y_axis, x_axis;
+    const int channels = seed ? MOMENT_CHANNELS : LATENT_CHANNELS;
+    tile_axis y_axis = {0}, x_axis = {0};
     int ok = tile_axis_build(height, &y_axis, error, error_size) &&
              tile_axis_build(width, &x_axis, error, error_size);
     if (!ok) {
@@ -788,23 +792,72 @@ int h3_video_vae_encode(const char *weight_directory,
             int current_time = 0;
             if (tile) tiles[completed] = encode_tile(
                 &encoder, tile, frames, y_axis.length, x_axis.length,
-                &current_time, error, error_size);
+                seed != NULL, &current_time, error, error_size);
             free(tile);
             ok = tiles[completed] != NULL &&
                  (!latent_time || latent_time == current_time);
             if (ok) latent_time = current_time;
             if (ok && progress) progress(completed + 1, tile_count, progress_opaque);
         }
-    if (ok) ok = stitch_latents(tiles, latent_time, &y_axis, &x_axis,
+    if (ok) ok = stitch_latents(tiles, latent_time, channels, &y_axis, &x_axis,
                                 output, error, error_size) &&
                  h3_gpu_get_stats(encoder.gpu, &output->gpu_stats);
     if (tiles) for (int index = 0; index < tile_count; index++) free(tiles[index]);
     free(tiles);
+    if (ok && seed) {
+        /* Stitch raw moments before sampling. Round only the sampled
+           latent, not the weights, to FP16 before normalization.
+           Native RNG is deterministic, not PyTorch CPU RNG bit-compatible. */
+        h3_rng rng;
+        h3_rng_seed(&rng, *seed);
+        const size_t plane = (size_t)output->time * output->height * output->width;
+        const size_t count = (size_t)LATENT_CHANNELS * plane;
+        double std_sq = 0.0, delta_sq = 0.0;
+        for (size_t i = 0; i < count; i++) {
+            const float mean = output->values[i], logvar = output->values[count+i];
+            if (!isfinite(mean) || !isfinite(logvar)) { ok = 0; break; }
+            const float std = expf(0.5f * fmaxf(-30.f, fminf(20.f, logvar)));
+            const float sample = (float)(__fp16)(mean + std * h3_rng_normal(&rng));
+            if (!isfinite(sample)) { ok = 0; break; }
+            const size_t ch = i / plane;
+            output->values[i] = (sample - encoder.latent_mean[ch]) /
+                                encoder.latent_std[ch];
+            const double ns = (double)std / encoder.latent_std[ch];
+            const double delta = ((double)sample - mean) / encoder.latent_std[ch];
+            std_sq += ns * ns;
+            delta_sq += delta * delta;
+        }
+        if (!ok) fail(error, error_size, "nonfinite keyframe VAE posterior");
+        else {
+            fprintf(stderr, "[h3-keyframe-posterior] seed=%llu elements=%zu "
+                    "normalized_std_rms=%.8g sample_vs_mean_rms=%.8g\n",
+                    (unsigned long long)*seed, count,
+                    sqrt(std_sq / count), sqrt(delta_sq / count));
+            float *smaller = realloc(output->values, count * sizeof(float));
+            if (smaller) output->values = smaller;
+        }
+    }
     cleanup(&encoder);
     tile_axis_free(&y_axis);
     tile_axis_free(&x_axis);
     if (!ok) h3_video_latent_free(output);
     return ok;
+}
+
+int h3_video_vae_encode(const char *weights, const char *shader, const float *pixels,
+                        int frames, int height, int width,
+                        h3_video_encoder_progress progress, void *opaque,
+                        h3_video_latent *output, char *error, size_t error_size) {
+    return encode(weights, shader, pixels, frames, height, width, progress, opaque,
+                  NULL, output, error, error_size);
+}
+
+int h3_video_vae_encode_keyframe_sample(const char *weights, const char *shader,
+                        const float *pixels, int height, int width, uint64_t seed,
+                        h3_video_encoder_progress progress, void *opaque,
+                        h3_video_latent *output, char *error, size_t error_size) {
+    return encode(weights, shader, pixels, 1, height, width, progress, opaque,
+                  &seed, output, error, error_size);
 }
 
 void h3_video_latent_free(h3_video_latent *latent) {

@@ -4,6 +4,7 @@
 #include "h3_gpu.h"
 
 #include <stddef.h>
+#include <stdint.h>
 
 typedef struct {
     int time;
@@ -25,6 +26,11 @@ int h3_video_vae_encode(const char *weight_directory,
                         h3_video_encoder_progress progress, void *progress_opaque,
                         h3_video_latent *output,
                         char *error, size_t error_size);
+/* Seeded, stitched visual posterior; native RNG. Single frame only. */
+int h3_video_vae_encode_keyframe_sample(const char *weights, const char *shader,
+                        const float *pixels, int height, int width, uint64_t seed,
+                        h3_video_encoder_progress progress, void *opaque,
+                        h3_video_latent *output, char *error, size_t error_size);
 void h3_video_latent_free(h3_video_latent *latent);
 
 #endif

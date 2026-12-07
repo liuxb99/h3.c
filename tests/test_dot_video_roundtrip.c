@@ -41,6 +41,36 @@ static void decode(const char *weights,const float *latent,const float *orig,
     h3_video_frames_free(&fr);free(rgb);
 }
 int main(int argc,char **argv) {
+    if (argc==4 && !strcmp(argv[3],"posterior")) {
+        char err[512]; float *rgb=NULL;
+        check(h3_ffmpeg_read_image_f32(argv[2],320,256,H3_IMAGE_FIT_STRETCH,
+                                      &rgb,err,sizeof(err)),err);
+        h3_video_latent mean={0}, a={0}, b={0}, c={0};
+        check(h3_video_vae_encode(argv[1],"h3_shaders.metal",rgb,1,256,320,
+                                  NULL,NULL,&mean,err,sizeof(err)),err);
+        h3_video_latent *sample[3]={&a,&b,&c};
+        for (int i=0;i<3;i++) {
+            check(h3_video_vae_encode_keyframe_sample(argv[1],"h3_shaders.metal",
+                rgb,256,320,i<2?42:43,NULL,NULL,sample[i],err,sizeof(err)),err);
+            check(sample[i]->time==1 && sample[i]->height==16 &&
+                  sample[i]->width==20,"tiled keyframe shape");
+        }
+        const size_t n=24*16*20;
+        check(memcmp(a.values,b.values,n*sizeof(float))==0,"seed repeat not exact");
+        double ab=0, am=0;
+        for (size_t i=0;i<n;i++) {
+            check(isfinite(a.values[i])&&isfinite(c.values[i]),"finite posterior");
+            const double d=a.values[i]-c.values[i], m=a.values[i]-mean.values[i];
+            ab+=d*d; am+=m*m;
+        }
+        check(ab>1e-8&&am>1e-8,"seed and mean modes not distinguished");
+        printf("posterior PASS 320x256 (2 spatial tiles), %zu values, "
+               "same seed exact, different seed RMS %.9g, legacy mean RMS %.9g\n",
+               n,sqrt(ab/n),sqrt(am/n));
+        h3_video_latent_free(&mean);
+        for (int i=0;i<3;i++) h3_video_latent_free(sample[i]);
+        free(rgb); return 0;
+    }
     check(argc==5,"usage: vae_path input output repeated_anchor_output");
     char error[512]; float *image=NULL;
     check(h3_ffmpeg_read_image_f32(argv[2],DIM,DIM,H3_IMAGE_FIT_STRETCH,&image,

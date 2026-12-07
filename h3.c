@@ -158,6 +158,11 @@ static int h3_key_file(h3_key *key, const char *role, const char *path) {
                          status.st_mtimespec.tv_nsec);
 }
 
+static int h3_sample_keyframe_posterior(int ref2va) {
+    const char *mode = getenv("H3_FL2VA_SAMPLE_KEYFRAME");
+    return !ref2va && mode && strcmp(mode, "1") == 0;
+}
+
 static char *h3_conditioning_key(const char *prompt, const h3_params *params,
                                  int render_width, int render_height,
                                  int ref2va) {
@@ -170,6 +175,8 @@ static char *h3_conditioning_key(const char *prompt, const h3_params *params,
                        params->reference_image_size) ||
         !h3_key_file(&key, "first", params->first_frame) ||
         !h3_key_file(&key, "last", params->last_frame)) goto failed;
+    if (h3_sample_keyframe_posterior(ref2va) &&
+        !h3_key_append(&key, "|native-keyframe-posterior-seed42-f16-v1")) goto failed;
     for (size_t index = 0; index < params->reference_count; index++) {
         const h3_reference *reference = &params->references[index];
         if (!h3_key_append(&key, "|ref=%d:%d", reference->kind,
@@ -1690,12 +1697,19 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
                                   (size_t)image_latent_w / 4 * 96;
             h3_video_latent latent;
             memset(&latent, 0, sizeof(latent));
-            if (!h3_video_vae_encode(
+            int encoded = h3_sample_keyframe_posterior(ref2va) ?
+                h3_video_vae_encode_keyframe_sample(
+                    vae_path, "h3_shaders.metal", condition_pixels[image],
+                    condition_heights[image], condition_widths[image], 42,
+                    h3_video_encoder_progress_bridge, &progress, &latent,
+                    detail, sizeof(detail)) :
+                h3_video_vae_encode(
                     vae_path, "h3_shaders.metal", condition_pixels[image],
                     condition_frames[image], condition_heights[image],
                     condition_widths[image],
                     h3_video_encoder_progress_bridge, &progress,
-                    &latent, detail, sizeof(detail))) {
+                    &latent, detail, sizeof(detail));
+            if (!encoded) {
                 h3_video_latent_free(&latent);
                 h3_set_error(ctx, "%s", detail);
                 goto cleanup;
