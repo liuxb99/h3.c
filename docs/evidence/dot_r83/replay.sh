@@ -4,11 +4,12 @@ cd "$HOME/AI/wt-dot-h3c-metal"
 test "$(git branch --show-current)" = rd/dot-h3c-metal
 E="${H3_R83_OUT:-$PWD/.local-r83-token-tile}"
 W="${H3_R83_WIDTH:-256}"
-[[ "$W" == 256 || "$W" == 448 ]]
+H="${H3_R83_HEIGHT:-256}"
+case "$W"x"$H" in 256x256|448x256|480x480) ;; *) echo 'unsupported guarded canvas' >&2; exit 2;; esac
 FRAMES="${H3_R83_FRAMES:-22}"
 case "$FRAMES" in
   22) SAMPLE=(0 5 11 16 21);;
-  39) SAMPLE=(0 9 19 28 38);;
+  39) [[ "$H" == 256 ]]; SAMPLE=(0 9 19 28 38);;
   *) echo "frame count not in the guarded replay grid: $FRAMES" >&2; exit 2;;
 esac
 mkdir "$E"
@@ -47,7 +48,7 @@ export H3_SIGMA_VIDEO_CSV='1,0.972972973,0.923076923,0.8,0.571428571,0.333333333
 export H3_PACKED_LORA_ALL="$LORA" H3_LORA_STRENGTH=1 H3_TE_GGUF_DIR="$TE"
 printf '%s\n' "$TE" "$LORA" "$H3_SIGMA_VIDEO_CSV" > "$E/asset-and-schedule.txt"
 echo 'RUNNING: matched FL2VA+FL2VA adapter, first frame with Q4 TE' > "$E/status"
-args=(-d "$MODEL" -p "$P" --gguf "$GGUF" --unload-te-after-encode --profile --first-frame "$REF" --width "$W" --height 256 --frames "$FRAMES" --steps 6 --seed 20261207 -o "$E/matched.mp4")
+args=(-d "$MODEL" -p "$P" --gguf "$GGUF" --unload-te-after-encode --profile --first-frame "$REF" --width "$W" --height "$H" --frames "$FRAMES" --steps 6 --seed 20261207 -o "$E/matched.mp4")
 printf '%q ' ./h3 "${args[@]}" > "$E/args.sh"; printf '\n' >> "$E/args.sh"
 /usr/bin/time -l ./h3 "${args[@]}" > "$E/engine.log" 2>&1 &
 timer=$!
