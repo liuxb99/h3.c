@@ -4708,6 +4708,14 @@ int h3_dit_denoise_flow_preview(
         fail(error, error_size, "Pika re-noising requires both RNGs, native velocity and all DiT evaluations");
         return 0;
     }
+    const char *sign = getenv("H3_PIKA_NATIVE_CLEAN_VELOCITY");
+    const int clean_velocity = sign && !strcmp(sign,"1");
+    if (clean_velocity && (!renoise || !dit->gguf)) {
+        fail(error,error_size,"Pika clean velocity is only supported with packed re-noise");
+        return 0;
+    }
+    if (clean_velocity)
+        fprintf(stderr,"[h3-pika-clean-velocity] x0 = sample + sigma * raw; both modalities\n");
     if (renoise)
         fprintf(stderr, "h3: sampler=Pika flow re-noise, %d fresh intermediate draws per modality\n",
                 dit->sigmas.steps - 1);
@@ -4861,6 +4869,12 @@ int h3_dit_denoise_flow_preview(
             dit_dump_raw(dit, video_velocity,
                          video_count * sizeof(*video_velocity),
                          tag, (uint32_t)video_count, 1, "f32");
+        }
+        /* Pika raw FL2VA predicts x0-eps. Convert once for the native
+           solver/audit contract, which uses eps-x0 and subtracts it. */
+        if (ok && clean_velocity) {
+            for (size_t j=0; j<video_count; ++j) video_velocity[j]=-video_velocity[j];
+            for (size_t j=0; j<audio_count; ++j) audio_velocity[j]=-audio_velocity[j];
         }
         if (ok && renoise && dit->audit_condition_frame) {
             audit_predicted_anchor(dit,step,video_latent,video_velocity);

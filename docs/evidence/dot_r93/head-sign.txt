@@ -1,0 +1,3 @@
+final_layer.video_out.weight {"n": 48384, "rel_l2": 0.0, "cos": 1.0, "rms_first": 0.07900771383907172, "rms_second": 0.07900771383907172} original_sample_bytes=193536
+final_layer.audio_out.weight {"n": 48384, "rel_l2": 0.0, "cos": 1.0, "rms_first": 0.07074796166308815, "rms_second": 0.07074796166308815} original_sample_bytes=193536
+packed_registry_float32_head_bytes=387072

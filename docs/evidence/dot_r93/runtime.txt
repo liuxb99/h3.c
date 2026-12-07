@@ -1,0 +1,41 @@
+[h3-pika-clean-velocity] x0 = sample + sigma * raw; both modalities
+{
+    "programs": [
+
+    ],
+    "stream_groups": [
+
+    ],
+    "streams": [
+        {
+            "codec_name": "h264",
+            "width": 256,
+            "height": 256,
+            "avg_frame_rate": "24/1",
+            "nb_read_frames": "22"
+        },
+        {
+            "codec_name": "aac",
+            "avg_frame_rate": "0/0",
+            "nb_read_frames": "29"
+        }
+    ]
+}
+[h3-packed-token-tile] FC1 total=705 tile=192 max_base_output=22020096 full_base_output=80855040 bytes
+[h3-packed-lora-reuse] FC1 loads=1 previous=4 tokens=705 tile=192
+[h3-packed-f32-stage-reuse] FC1 allocations=1 previous=4 capacity_bytes=4128768
+[h3-packed-anchor-audit] step=0 sigma=1 n=6144 rms_ref=1.12870527 rms_in=0.991986563 rms_velocity=0.52203608 rms_x0=0.907664748 cos_input=-0.00487997396 cos_x0_first=0.054743542 cos_x0_shifted_ref=0.0662005009 cos_x0_last=0.0468728013 rel_x0_l2=1.24845303
+[h3-packed-anchor-audit] step=1 sigma=0.972972989 n=6144 rms_ref=1.12870527 rms_in=0.986222828 rms_velocity=0.500864877 rms_x0=0.908995133 cos_input=0.0270261976 cos_x0_first=0.0760154967 cos_x0_shifted_ref=0.0694919441 cos_x0_last=0.0526149392 rel_x0_l2=1.23537062
+[h3-packed-anchor-audit] step=2 sigma=0.923076928 n=6144 rms_ref=1.12870527 rms_in=0.925035839 rms_velocity=0.474540106 rms_x0=0.859142556 cos_input=0.0220072285 cos_x0_first=0.0601034667 cos_x0_shifted_ref=0.0487927181 cos_x0_last=0.0535589516 rel_x0_l2=1.21979067
+[h3-packed-anchor-audit] step=3 sigma=0.800000012 n=6144 rms_ref=1.12870527 rms_in=0.827704665 rms_velocity=0.442595365 rms_x0=0.813830929 cos_input=0.030849103 cos_x0_first=0.0556766984 cos_x0_shifted_ref=0.0498203548 cos_x0_last=0.0534966139 rel_x0_l2=1.19983157
+[h3-packed-anchor-audit] step=4 sigma=0.571428597 n=6144 rms_ref=1.12870527 rms_in=0.664188525 rms_velocity=0.414899789 rms_x0=0.704309223 cos_input=0.025104982 cos_x0_first=0.0370038592 cos_x0_shifted_ref=0.0350350537 cos_x0_last=0.0447007622 rel_x0_l2=1.15896169
+[h3-packed-anchor-audit] step=5 sigma=0.333333343 n=6144 rms_ref=1.12870527 rms_in=0.576816423 rms_velocity=0.407720178 rms_x0=0.626337527 cos_input=0.0298105341 cos_x0_first=0.0328570583 cos_x0_shifted_ref=0.0281087807 cos_x0_last=0.0627061766 rel_x0_l2=1.12759337
+      465.08 real        38.64 user        48.03 sys
+         28089335808  maximum resident set size
+          3235330448  peak memory footprint
+3a5c6f215fbd1929e01fd2d5d7523d6f88e00711b5b8d1713abb59d8faebdf2e  ref_pilot_profile.png
+f689c1c18b4b05aa21372971cb4e6775e8f4617247077dc448bdafcf488ba9be  h3
+9675c56fcb607843497eb7a83313b6d27e8d1794453d6235815b5194c3d52ca3  matched.mp4
+a640216f3080e8780d3031083e6ff98f9ac2489e782468621bb5fb16e9bdcc08  strip.png
+Strata read-only health SHA256: 8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c
+12 operators, three of four tiles sampled, packed vs CPU max relative L2=1.38686e-07, final BF16 exact=2304/2304
