@@ -1,0 +1,57 @@
+{
+    "programs": [
+
+    ],
+    "stream_groups": [
+
+    ],
+    "streams": [
+        {
+            "codec_name": "h264",
+            "width": 256,
+            "height": 256,
+            "avg_frame_rate": "24/1",
+            "nb_read_frames": "22"
+        },
+        {
+            "codec_name": "aac",
+            "avg_frame_rate": "0/0",
+            "nb_read_frames": "29"
+        }
+    ]
+}
+[.local-r80-packed-layer-audit]
+3a5c6f215fbd1929e01fd2d5d7523d6f88e00711b5b8d1713abb59d8faebdf2e  ref_pilot_profile.png
+c4552db6a0f98767925be708941d94c29c439367ce5430f98f9dd2fcef18130f  h3
+b8045a6e11e588baa2ff2ff96bda2705d34475341b056398b76172f0f8bd8c0e  matched.mp4
+fc1a9c6e60e43a0df014c00a2ce7cc8311613f95d250146191de5604483c9862  strip.png
+[h3-pika-rng-order] joint_seed=20261207 renoise_seed=20261208 augmentation_seed=20269126 init_overlap=0/2368 cosine=0.012522101
+h3: sampler=Pika flow re-noise, 5 fresh intermediate draws per modality
+       90.08 real        29.09 user        11.04 sys
+         28090138624  maximum resident set size
+          8721672176  peak memory footprint
+        4.07 real         3.98 user         0.08 sys
+           295845888  maximum resident set size
+           285770376  peak memory footprint
+Strata read-only health SHA256: 8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c
+[.local-r80-packed-layer-check]
+3a5c6f215fbd1929e01fd2d5d7523d6f88e00711b5b8d1713abb59d8faebdf2e  ref_pilot_profile.png
+e212e4c60cf93b3edab609764b66d534e9a00c794436dd7110504384d1333eb7  h3
+885e385b82be5c1bc5ba66b0c2202aadddf5f864f4acf19426aa5cf5198755fe  matched.mp4
+fb585d0cd35ba1cb386f75ac9e0d69566a1b5a42bb2eacfda07d93a450152cd0  strip.png
+[h3-pika-rng-order] joint_seed=20261207 renoise_seed=20261208 augmentation_seed=20269126 init_overlap=0/2368 cosine=0.012522101
+h3: sampler=Pika flow re-noise, 5 fresh intermediate draws per modality
+       90.43 real        29.39 user        11.23 sys
+         28095873024  maximum resident set size
+          8901710512  peak memory footprint
+        4.03 real         3.94 user         0.08 sys
+           295993344  maximum resident set size
+           285917832  peak memory footprint
+Strata read-only health SHA256: 8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c
+runtime base vs CPU max rel L2 1.3593713958643046e-07
+post-adapter CPU max rel L2 0.0
+same activation dense-source stage rel L2 range 0.1495675852389277 0.5077825870304385
+runtime base vs CPU max rel L2 1.2374411813148705e-07
+post-adapter CPU max rel L2 0.0
+same activation dense-source stage rel L2 range 0.15131196492508825 0.5076757415040422
+exact independent tap hashes 0 /12

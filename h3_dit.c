@@ -2986,6 +2986,53 @@ static void cond_debug(h3_dit *dit, const h3_gpu_tensor *input,
    written into the output slot, then the chain is reopened.  Correctness
    first: this host round-trip costs more than the fused kernels, and the
    ggml-metal simdgroup port is tracked as a separate milestone. */
+/* Sample rows already in the packed bridge: no extra GPU drain, activation
+ * or weight allocations. Only step 0, four linears and three blocks. */
+static int h3_capture_packed_rows(const h3_dit *dit, const char *name,
+                                  const float *input, const float *base,
+                                  const uint16_t *output, uint32_t tokens,
+                                  uint64_t in_size, uint64_t out_size) {
+    const char *dir = getenv("H3_PACKED_ROW_AUDIT_DIR");
+    if (!dir || !*dir || dit->dump_step != 0) return 1;
+    const char *kinds[] = {"attn.qkv_proj", "attn.out_proj", "mlp.fc1", "mlp.fc2"};
+    unsigned block; char stem[32];
+    if (sscanf(name, "blocks.%u.%31s", &block, stem) != 2 ||
+        (block != 0 && block != 25 && block != 49)) return 1;
+    unsigned kind;
+    for (kind=0; kind<4; kind++) {
+        char expected[64];
+        snprintf(expected, sizeof expected, "%s.weight", kinds[kind]);
+        if (!strcmp(stem, expected)) break;
+    }
+    if (kind == 4) return 1;
+    const uint32_t groups = kind == 0 ? 3 : 1;
+    if (tokens < 8 || in_size > 16384 || out_size > 65536 ||
+        out_size % groups || out_size / groups < 16) return 0;
+    const uint32_t in = (uint32_t)in_size, out = (uint32_t)out_size;
+    char path[1024];
+    int n = snprintf(path, sizeof path, "%s/b%u_k%u.rows", dir, block, kind);
+    if (n < 0 || (size_t)n >= sizeof path) return 0;
+    FILE *f = fopen(path, "wbx");
+    if (!f) return 0;
+    const uint32_t header[] = {block,kind,tokens,in,out,groups,8};
+    const uint32_t fixed_rows[] = {0,62,118,119,182,183,257,tokens-1};
+    int ok = fwrite("H3A1", 1, 4, f) == 4 &&
+             fwrite(header, sizeof(uint32_t), 7, f) == 7;
+    for (unsigned i=0; i<8 && ok; i++) {
+        const uint32_t t = tokens==705 ? fixed_rows[i] : i*(tokens-1)/7;
+        ok = fwrite(&t, sizeof t, 1, f) == 1 &&
+             fwrite(input+(size_t)t*in, sizeof(float), in, f) == in;
+        for (uint32_t g=0; g<groups && ok; g++) for (uint32_t j=0; j<16 && ok; j++) {
+            const uint32_t k = g*(out/groups)+j*((out/groups)-1)/15;
+            const size_t at = (size_t)t*out+k;
+            ok = fwrite(base+at, sizeof(float), 1, f) == 1 &&
+                 fwrite(output+at, sizeof(uint16_t), 1, f) == 1;
+        }
+    }
+    if (fclose(f)) ok = 0;
+    return ok;
+}
+
 static int dit_gguf_stage(h3_dit *dit, const char *engine_name,
                           const h3_gpu_tensor *act, h3_gpu_tensor *out,
                           uint32_t tokens, char *error, size_t error_size,
@@ -3059,6 +3106,11 @@ static int dit_gguf_stage(h3_dit *dit, const char *engine_name,
         memcpy(&bits, &out_f32[index], sizeof bits);
         bits += 0x7fffu + ((bits >> 16) & 1u);  /* RNE, kernel parity */
         bf16[index] = (uint16_t)(bits >> 16);
+    }
+    if (!h3_capture_packed_rows(dit, engine_name, act_f32, out_f32, bf16,
+                                tokens, entry->cols, entry->rows)) {
+        fail(error, error_size, "packed audit write failed for %s", engine_name);
+        goto done;
     }
     if (!h3_gpu_tensor_write_bf16(out, bf16, out_count)) {
         fail(error, error_size, "%s: output write failed: %s", label,
