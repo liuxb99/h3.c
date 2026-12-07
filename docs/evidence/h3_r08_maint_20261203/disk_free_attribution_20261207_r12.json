@@ -1,0 +1,34 @@
+{
+  "artifact": "h3c watchdog cron monitor-diff attribution r12 (20261207)",
+  "trigger": "monitor diff ~09:22 CST: FREE5GB 100285 -> 92470 (-7815 MiB); only changed line (P4/AUDIT/BUILDER/PRODSHA/REVERT identical to settled r6-r11 state)",
+  "verdict": "PASS root cause closed: mainline fold-replacement cycle continues — fold#1 (plain) unwound (staging consumed/deleted by 09:05:35, output rm'd 09:12:59), fold#2 (unrot de-rotation R51 build) started 09:12:59 and still writing; monitor delta fully attributed via single-timepoint ledger + measured growth-rate sample-time fit; no unattributed component; watchdog made zero disk/process changes",
+  "trigger_window_facts": {
+    "fold1_unwind": "old tmp/fold_tmp (r11 du 48,511MiB gen1 set) deleted+recreated 08:42:19 (dir birth; manifest.tsv birth 08:42:25, dir mtime 09:05:35 = last entry change => gen2 dump set fully written 08:42->09:05 and individually deleted after consumption; only 116B manifest.tsv remains, du 1MiB @09:24-09:34); plain gguf completed ~09:0x (INFERENCE) and deleted 09:12:59",
+    "fold2_start": "writer cmdline pid 58984/58993 STARTED 09:12:59: 'rm -f ...pikaflex_plain.gguf; df; mkdir fold_tmp2; FOLD_TMPDIR=fold_tmp2 wt-h3c-lead/docs/evidence/h3_lead_r51_20261206/build_flex_gguf.py pika_h3_flex_fl2va_v1_bf16.safetensors 1.0 ...pikaflex_unrot.gguf'; unrot birth 09:13:05; tmp2 refiner dumps 09:13:06-09:14:00 (10 files, du 2,941MiB flat 09:25->09:34, cycling staging; transient re-dumper pid 93305 seen then exited)",
+    "exclusions": "find maxdepth 2 newer 08:43: only MiniMax-H3-gguf (dir mtime 09:13:05 = unrot creation, plain rm 09:12:59 precedes) and tmp (mtime 09:12:59 = fold_tmp2 creation) changed; models dir mtime 12-06 18:41:49; Pika source dir 11-20 untouched; TE 104.6GiB unchanged per r11; monitor lineage: no intermediate ticks (no commits since r11 08:42:26)"
+  },
+  "ledger_closure": {
+    "baseline": "r11 closure facts: W0=10,747MiB fold-1 writes present at monitor T0 sample (plain P0 + fold_tmp gen1 F0), f16 release 38,362MiB already inside T0=100285",
+    "identity": "fold-1 fully unwound by T1 (output + both staging generations deleted, net contribution of fold-1 to delta = +W0 = +10,747MiB freed net of its own post-T0 churn) => required fold-2 writes present at monitor sample W2(tau) = 10,747 + 7,815 = 18,562MiB",
+    "growth_rate_fit": "measured unrot: 19,523MiB@09:24 -> 22,912@09:26:44 -> 33,963@09:34 -> 37,184@09:35:35 (burst ~1.2-1.7GiB/min, plateau intervals); tmp2 flat 2,941MiB; => unrot(tau) = 18,562-2,941 = 15,621MiB => tau ≈ 09:21±3min = monitor snapshot just before cron trigger 09:23; residual closure <= sample-offset band (~1GiB at 1.5GiB/min burst) + r5-r9 metadata/mds slack mechanism; PASS",
+    "case_B_excluded": "hypothetical 'fold_tmp gen2 prune after monitor sample' requires W2(tau) incl. gen2 >=48,511MiB => unrot(tau) ≈ -29,000MiB impossible => prune strictly precedes sample; excluded arithmetically (root-cause elimination evidence)",
+    "single_timepoint": "09:34:01 CST epoch 1796607241: avail 74,568MiB, unrot 33,963.3MiB, fold_tmp2 2,941.0MiB, fold_tmp 1.0MiB, swap used 39,766.75MiB"
+  },
+  "header_probe_experiment": {
+    "method": "read-only first 4MiB mid-write strict GGUF v3 parse (CPU-light, no lock), same probe r11 applied to predecessor artifact",
+    "result": "magic GGUF ver 3, n_tensors 532, n_kv 0 (no-metadata defect class persists from f16/plain artifacts); STRICT PARSE FAILS AT ENTRY 1: name_len = 0x2C x 2^32 = 188,978,561,024 at off 96 (misalignment exactly 4B: real 44-byte name 'model.diffusion_model.audio_patch_proj.bias' starts where u32-vs-u64 name_len predicts; builder writes 4-byte name_len where GGUF v3 spec requires 8 => tensor-info unparseable by standard-spec readers from entry 1 onward, only the custom-layout builder can consume); entry 0 name NUL-padded (r9 NUL-in-name class propagates; entry0 type F32)",
+    "diff_vs_predecessor": "plain gguf parsed 532/532 clean under the same strict probe at r11 (08:34) => tensor-info alignment defect is NEW in the unrot artifact, introduced by today's R51 wt-h3c-lead builder edits (git: 'R51 handover: store lookup order ... native -d first so folds are unconsumed', modified build_flex_gguf.py/h3_dit.c/h3_weights.c); FLAG for mainline",
+    "size_at_probe": "38,990,448,672B = 37,184MiB @09:35:35 (f16-class target ~38.4GiB => near completion, builder pid 58993 still live)"
+  },
+  "governance": {
+    "events": "governor state/events.jsonl since r11 commit epoch: 11x heartbeat_ok only (ts 1796605043-1796607145), zero admit/deny/new/admitted => ungated mainline heavy-I/O streak continues across BOTH fold cycles (observation for ledger; watchdog takes no action on mainline)",
+    "latest": "state/latest.json 09:34:49: wired 60.46GB (47.2%), swap 39.77/40GB (down from r11 42.3GB), compressed 3.41GB, avail_frac 0.162 -> heavy/Metal declare would QUEUE per policy",
+    "probe": "head-emu /admit probe NOT sent: swap 39.8GB > 25GB hard floor -> would re-emit DENY noise (r8-r11 precedent); emu remains honest BLOCKED_RESOURCE",
+    "emu_arm": "scratch/sol/chain_timeshare_r08b.sh NOT live; complete 0..49 per r11 verification; NOT restarted (rule: complete=no restart)",
+    "disk_gate_outlook": "unrot 37.2/38.4GiB @09:35 (~minutes from completion at ~1.5GiB/min); predicted trough ≈70GiB well clear of 15GB warn line; monitor will change again at completion (then possible tmp2 prune rebound); if mainline launches fold #3, expect another ~48GiB staging churn — pool ample, watchdog monitors, intervenes never"
+  },
+  "strata_zero_op": "pid 55912 (+55853 venv, 55889 strata-vision) STARTED 12-04 01:49:0x unchanged; /health 200; /v1/models live-checked this round: qwen3.8-flash-next-gsq-rco-iq3_xxs loaded max_context 262144 (matches cron main-model setting per patrol rule; minimax-m3->qwen3.8 id change is RDC-side hot-swap, no watchdog action); ComfyX/director 10424 alive 6d02h; watchdog issued no stop/unload/restart/kickstart/config op and no disk writes",
+  "p4h_lines": "rc-pattern unchanged vs settled r6-r11 state (1280 rc=1 known mainline engine failures, 544 cat/corgi rc=0 105120B); no new failure signal to attribute",
+  "methodology_note": "carry r9-r11: exact-MiB single-timepoint closure, birth/mtime discipline (dir mtime = entry-change bound), growth-rate fit to recover monitor sample time tau, arithmetic exclusion of counter-hypothesis (case B), read-only evidence, SSD2T zero watchdog writes",
+  "epoch_ref": "date +%s at 2026-12-07 09:34:01 CST = 1796607241"
+}
