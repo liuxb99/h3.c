@@ -1,0 +1,426 @@
+{
+  "samples": {
+    "blocks.0.attn.qkv_proj.weight": {
+      "q4_row_layout": "plain_thirds",
+      "layout_calibration_relative_l2": {
+        "plain_thirds": 0.07328247390318048,
+        "per_head_triplets": 1.4417114625402154
+      },
+      "evaluated_channels": 24,
+      "live_tap_sha256": "759db0000df8b7f1dfbf23951964baf225b96ef5d3a6fb9de37ef18c6f92eaf1",
+      "iq1_s_vs_original": {
+        "n": 192,
+        "rel_l2": 0.21075803134934767,
+        "cos": 0.9775399573760227,
+        "rms_first": 7.669812397196233,
+        "rms_second": 7.860677859932452
+      },
+      "q4_k_vs_original": {
+        "n": 192,
+        "rel_l2": 0.031970760052487335,
+        "cos": 0.9994914758988255,
+        "rms_first": 7.874845133650178,
+        "rms_second": 7.860677859932452
+      },
+      "iq1_s_plus_adapter_vs_original": {
+        "n": 192,
+        "rel_l2": 0.2110505157643225,
+        "cos": 0.9774774663271949,
+        "rms_first": 7.667782270508474,
+        "rms_second": 7.861553422620949
+      },
+      "q4_k_plus_adapter_vs_original": {
+        "n": 192,
+        "rel_l2": 0.03212421494838693,
+        "cos": 0.9994853352695028,
+        "rms_first": 7.870896497453447,
+        "rms_second": 7.861553422620949
+      }
+    },
+    "blocks.0.attn.out_proj.weight": {
+      "q4_row_layout": "identity",
+      "layout_calibration_relative_l2": {},
+      "evaluated_channels": 16,
+      "live_tap_sha256": "7f099ddd767f45550b4df43c32efe17f93b3bdd7d3c787894f99caf954fb5acb",
+      "iq1_s_vs_original": {
+        "n": 128,
+        "rel_l2": 0.4686420873577864,
+        "cos": 0.8986321947554491,
+        "rms_first": 19.838292358411277,
+        "rms_second": 18.654637575943553
+      },
+      "q4_k_vs_original": {
+        "n": 128,
+        "rel_l2": 0.03994180885639611,
+        "cos": 0.9992167586270323,
+        "rms_first": 18.538742261503465,
+        "rms_second": 18.654637575943553
+      },
+      "iq1_s_plus_adapter_vs_original": {
+        "n": 128,
+        "rel_l2": 0.467024290374862,
+        "cos": 0.8991809547482504,
+        "rms_first": 19.894835285715047,
+        "rms_second": 18.726441824201537
+      },
+      "q4_k_plus_adapter_vs_original": {
+        "n": 128,
+        "rel_l2": 0.03988472476787862,
+        "cos": 0.9992184589402797,
+        "rms_first": 18.61215077526764,
+        "rms_second": 18.726441824201537
+      }
+    },
+    "blocks.0.mlp.fc1.weight": {
+      "q4_row_layout": "identity",
+      "layout_calibration_relative_l2": {},
+      "evaluated_channels": 16,
+      "live_tap_sha256": "0af6bd2a820441c584f846fb2f98febdde9b7836e0bb9dc0b32726bdd06d54b5",
+      "iq1_s_vs_original": {
+        "n": 128,
+        "rel_l2": 0.3708657038054716,
+        "cos": 0.9606166510026652,
+        "rms_first": 4.010020048346265,
+        "rms_second": 3.3244251759285204
+      },
+      "q4_k_vs_original": {
+        "n": 128,
+        "rel_l2": 0.05154131552242306,
+        "cos": 0.9986829714277354,
+        "rms_first": 3.336395626727208,
+        "rms_second": 3.3244251759285204
+      },
+      "iq1_s_plus_adapter_vs_original": {
+        "n": 128,
+        "rel_l2": 0.3713630941782973,
+        "cos": 0.9605544989405708,
+        "rms_first": 4.012586452952929,
+        "rms_second": 3.3253238487187793
+      },
+      "q4_k_plus_adapter_vs_original": {
+        "n": 128,
+        "rel_l2": 0.051984712345640484,
+        "cos": 0.9986614259310148,
+        "rms_first": 3.3381688035616057,
+        "rms_second": 3.3253238487187793
+      }
+    },
+    "blocks.0.mlp.fc2.weight": {
+      "q4_row_layout": "identity",
+      "layout_calibration_relative_l2": {},
+      "evaluated_channels": 16,
+      "live_tap_sha256": "9baf69d6875495730f639de7ccd39376bcbc564c9f0a62eca7c5091fb620cba5",
+      "iq1_s_vs_original": {
+        "n": 128,
+        "rel_l2": 0.49221278835389287,
+        "cos": 0.8757375584284485,
+        "rms_first": 204.26929079909183,
+        "rms_second": 210.24000545872295
+      },
+      "q4_k_vs_original": {
+        "n": 128,
+        "rel_l2": 0.12682058087849704,
+        "cos": 0.9919554647862567,
+        "rms_first": 210.1650271157554,
+        "rms_second": 210.24000545872295
+      },
+      "iq1_s_plus_adapter_vs_original": {
+        "n": 128,
+        "rel_l2": 0.4925018215693243,
+        "cos": 0.8756380016172999,
+        "rms_first": 204.33958474099964,
+        "rms_second": 210.20984790723912
+      },
+      "q4_k_plus_adapter_vs_original": {
+        "n": 128,
+        "rel_l2": 0.12696056059726812,
+        "cos": 0.9919415206416963,
+        "rms_first": 210.23605973593934,
+        "rms_second": 210.20984790723912
+      }
+    },
+    "blocks.25.attn.qkv_proj.weight": {
+      "q4_row_layout": "plain_thirds",
+      "layout_calibration_relative_l2": {
+        "plain_thirds": 0.0728673490962867,
+        "per_head_triplets": 1.3610979197091289
+      },
+      "evaluated_channels": 24,
+      "live_tap_sha256": "52d18ac514c11014d58585a2126ca8c1f3c17a6892e28e95720e2f772cceffbd",
+      "iq1_s_vs_original": {
+        "n": 192,
+        "rel_l2": 0.3678238811230749,
+        "cos": 0.9437550501552754,
+        "rms_first": 8.773454103117118,
+        "rms_second": 7.940489212190179
+      },
+      "q4_k_vs_original": {
+        "n": 192,
+        "rel_l2": 0.06442660074337812,
+        "cos": 0.997932206897492,
+        "rms_first": 7.959112991481144,
+        "rms_second": 7.940489212190179
+      },
+      "iq1_s_plus_adapter_vs_original": {
+        "n": 192,
+        "rel_l2": 0.3672415497207364,
+        "cos": 0.9444340438681066,
+        "rms_first": 8.812577270108179,
+        "rms_second": 7.952094364091722
+      },
+      "q4_k_plus_adapter_vs_original": {
+        "n": 192,
+        "rel_l2": 0.06450352288032389,
+        "cos": 0.9979261891353055,
+        "rms_first": 7.968758238175752,
+        "rms_second": 7.952094364091722
+      }
+    },
+    "blocks.25.attn.out_proj.weight": {
+      "q4_row_layout": "identity",
+      "layout_calibration_relative_l2": {},
+      "evaluated_channels": 16,
+      "live_tap_sha256": "54e56f34387e614ed2a7caa54b5a35978a8034384e33515f2dd3688146922cbe",
+      "iq1_s_vs_original": {
+        "n": 128,
+        "rel_l2": 0.45731990309529286,
+        "cos": 0.9162265545247413,
+        "rms_first": 95.50840507702297,
+        "rms_second": 84.02184642644514
+      },
+      "q4_k_vs_original": {
+        "n": 128,
+        "rel_l2": 0.057458152151039214,
+        "cos": 0.9983573396156638,
+        "rms_first": 84.24829997981372,
+        "rms_second": 84.02184642644514
+      },
+      "iq1_s_plus_adapter_vs_original": {
+        "n": 128,
+        "rel_l2": 0.45739354720360326,
+        "cos": 0.9160053051032535,
+        "rms_first": 95.37979774856801,
+        "rms_second": 83.9817844498777
+      },
+      "q4_k_plus_adapter_vs_original": {
+        "n": 128,
+        "rel_l2": 0.057490788238376896,
+        "cos": 0.9983571354308578,
+        "rms_first": 84.23915837426277,
+        "rms_second": 83.9817844498777
+      }
+    },
+    "blocks.25.mlp.fc1.weight": {
+      "q4_row_layout": "identity",
+      "layout_calibration_relative_l2": {},
+      "evaluated_channels": 16,
+      "live_tap_sha256": "b10b16a5f004f1a044f7b9a0345876d5cb759ee400bf4471d2680adc03a21fe1",
+      "iq1_s_vs_original": {
+        "n": 128,
+        "rel_l2": 0.48814663154795795,
+        "cos": 0.8817351251770277,
+        "rms_first": 6.406073210929655,
+        "rms_second": 6.360215533548998
+      },
+      "q4_k_vs_original": {
+        "n": 128,
+        "rel_l2": 0.0684333340046604,
+        "cos": 0.9979306076825849,
+        "rms_first": 6.198080864577764,
+        "rms_second": 6.360215533548998
+      },
+      "iq1_s_plus_adapter_vs_original": {
+        "n": 128,
+        "rel_l2": 0.4874597502496805,
+        "cos": 0.8819714346203621,
+        "rms_first": 6.409599125907281,
+        "rms_second": 6.368631298244209
+      },
+      "q4_k_plus_adapter_vs_original": {
+        "n": 128,
+        "rel_l2": 0.06838315968688544,
+        "cos": 0.997944915574528,
+        "rms_first": 6.203452753979837,
+        "rms_second": 6.368631298244209
+      }
+    },
+    "blocks.25.mlp.fc2.weight": {
+      "q4_row_layout": "identity",
+      "layout_calibration_relative_l2": {},
+      "evaluated_channels": 16,
+      "live_tap_sha256": "894343412e13232cc2f92c5f0329bc3496d81a8030407ddb06e30376af3cd2fa",
+      "iq1_s_vs_original": {
+        "n": 128,
+        "rel_l2": 0.5369518119539382,
+        "cos": 0.8895921657053593,
+        "rms_first": 314.9403125303414,
+        "rms_second": 268.7458694825339
+      },
+      "q4_k_vs_original": {
+        "n": 128,
+        "rel_l2": 0.08104296693166455,
+        "cos": 0.9967106510141699,
+        "rms_first": 267.9399152631382,
+        "rms_second": 268.7458694825339
+      },
+      "iq1_s_plus_adapter_vs_original": {
+        "n": 128,
+        "rel_l2": 0.5368054318387394,
+        "cos": 0.8896822598387738,
+        "rms_first": 314.98414456582213,
+        "rms_second": 268.76134059044364
+      },
+      "q4_k_plus_adapter_vs_original": {
+        "n": 128,
+        "rel_l2": 0.08085627318063822,
+        "cos": 0.9967258625083677,
+        "rms_first": 267.99600681134103,
+        "rms_second": 268.76134059044364
+      }
+    },
+    "blocks.49.attn.qkv_proj.weight": {
+      "q4_row_layout": "plain_thirds",
+      "layout_calibration_relative_l2": {
+        "plain_thirds": 0.07637434175869157,
+        "per_head_triplets": 1.4289709632479615
+      },
+      "evaluated_channels": 24,
+      "live_tap_sha256": "e83d0242e293d0d7508649bbd8ae2fd9df50a17072dd6081af72ed0ffd338a21",
+      "iq1_s_vs_original": {
+        "n": 192,
+        "rel_l2": 0.21134738225362218,
+        "cos": 0.9775690950962083,
+        "rms_first": 104.84526483125667,
+        "rms_second": 109.21504284019449
+      },
+      "q4_k_vs_original": {
+        "n": 192,
+        "rel_l2": 0.03335093815649957,
+        "cos": 0.9994577264365294,
+        "rms_first": 109.73406033520742,
+        "rms_second": 109.21504284019449
+      },
+      "iq1_s_plus_adapter_vs_original": {
+        "n": 192,
+        "rel_l2": 0.21156093417496924,
+        "cos": 0.9775313875716607,
+        "rms_first": 104.79286194572154,
+        "rms_second": 109.21772881469707
+      },
+      "q4_k_plus_adapter_vs_original": {
+        "n": 192,
+        "rel_l2": 0.03323595786443218,
+        "cos": 0.9994625534772776,
+        "rms_first": 109.75748646105949,
+        "rms_second": 109.21772881469707
+      }
+    },
+    "blocks.49.attn.out_proj.weight": {
+      "q4_row_layout": "identity",
+      "layout_calibration_relative_l2": {},
+      "evaluated_channels": 16,
+      "live_tap_sha256": "8fba447e7fad6faf78fc2e6e3c2550446273ec953e0f0bb1e74bafbfbc99da9f",
+      "iq1_s_vs_original": {
+        "n": 128,
+        "rel_l2": 0.48182628047584414,
+        "cos": 0.8913100503437981,
+        "rms_first": 1337.1069988279007,
+        "rms_second": 1268.1513006505425
+      },
+      "q4_k_vs_original": {
+        "n": 128,
+        "rel_l2": 0.05488370571219812,
+        "cos": 0.9987194458346862,
+        "rms_first": 1239.5436600047794,
+        "rms_second": 1268.1513006505425
+      },
+      "iq1_s_plus_adapter_vs_original": {
+        "n": 128,
+        "rel_l2": 0.4816181114110051,
+        "cos": 0.8908717754982061,
+        "rms_first": 1333.6932449778412,
+        "rms_second": 1269.0981591349964
+      },
+      "q4_k_plus_adapter_vs_original": {
+        "n": 128,
+        "rel_l2": 0.055259645952673075,
+        "cos": 0.998700351049553,
+        "rms_first": 1240.3476722149542,
+        "rms_second": 1269.0981591349964
+      }
+    },
+    "blocks.49.mlp.fc1.weight": {
+      "q4_row_layout": "identity",
+      "layout_calibration_relative_l2": {},
+      "evaluated_channels": 16,
+      "live_tap_sha256": "184b0606c9f4297081f38bcef1a9e3de0b55358878bcf6c10c534c102af3aeb2",
+      "iq1_s_vs_original": {
+        "n": 128,
+        "rel_l2": 0.2740800823891496,
+        "cos": 0.9617185345349232,
+        "rms_first": 23.140941259229063,
+        "rms_second": 24.181157274414034
+      },
+      "q4_k_vs_original": {
+        "n": 128,
+        "rel_l2": 0.04110395237621226,
+        "cos": 0.9991878195361945,
+        "rms_first": 24.357718676160353,
+        "rms_second": 24.181157274414034
+      },
+      "iq1_s_plus_adapter_vs_original": {
+        "n": 128,
+        "rel_l2": 0.27400675460292834,
+        "cos": 0.9617389326565222,
+        "rms_first": 23.14117467885506,
+        "rms_second": 24.178310681248
+      },
+      "q4_k_plus_adapter_vs_original": {
+        "n": 128,
+        "rel_l2": 0.04099028006764369,
+        "cos": 0.9991946611387844,
+        "rms_first": 24.361380338096772,
+        "rms_second": 24.178310681248
+      }
+    },
+    "blocks.49.mlp.fc2.weight": {
+      "q4_row_layout": "identity",
+      "layout_calibration_relative_l2": {},
+      "evaluated_channels": 16,
+      "live_tap_sha256": "e29800f27dc1cb6e8a4fd44cd0251e5036d50b1b5f99cf267e6444bddeedd9cf",
+      "iq1_s_vs_original": {
+        "n": 128,
+        "rel_l2": 0.15718157752539802,
+        "cos": 0.9935292013967951,
+        "rms_first": 54950.312606669686,
+        "rms_second": 49855.74799008747
+      },
+      "q4_k_vs_original": {
+        "n": 128,
+        "rel_l2": 0.02128508653974302,
+        "cos": 0.9998019714042595,
+        "rms_first": 49469.35055904826,
+        "rms_second": 49855.74799008747
+      },
+      "iq1_s_plus_adapter_vs_original": {
+        "n": 128,
+        "rel_l2": 0.156990920158866,
+        "cos": 0.9935333060004389,
+        "rms_first": 54767.334640783076,
+        "rms_second": 49700.29769759456
+      },
+      "q4_k_plus_adapter_vs_original": {
+        "n": 128,
+        "rel_l2": 0.021050398089754025,
+        "cos": 0.9998027222673065,
+        "rms_first": 49344.00409993354,
+        "rms_second": 49700.29769759456
+      }
+    }
+  },
+  "q4_payload_bytes": 1596672,
+  "q4_requested_row_bytes_sha256": "2e9a61d3c8cf03d984eeaab1df2d19238737c7418072fb1b419c62a8f1ca95d8",
+  "unquantized_payload_bytes": 4128768,
+  "adapter_payload_bytes": 33122304,
+  "alternate_inference_executed": false
+}
