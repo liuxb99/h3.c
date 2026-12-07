@@ -1161,6 +1161,7 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
         "Ref2VA/tokenizer/tokenizer.json" : "FL2VA/tokenizer/tokenizer.json");
     char *text_path = h3_path(ctx->model_dir, ref_aux ?
         "Ref2VA/text_encoder" : "FL2VA/text_encoder");
+    char *vision_path = NULL;
     char *dit_path = h3_path(ctx->model_dir, ref_aux ?
         "Ref2VA/transformer" : ctx->dit_weights_relative);
     char *vae_path = h3_path(ctx->model_dir, ref_aux ?
@@ -1200,7 +1201,10 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
                 goto cleanup;
             }
             *slash = '\0';
-            free(text_path);
+            /* The TE Q4 GGUF has language weights only. Read only the
+               native vision tensors for the media frontend; the language
+               encoder continues to use the separate chunked GGUF store. */
+            vision_path = text_path;
             text_path = dir;
             h3_weights_set_te_gguf_fallback(g_h3_te_gguf_binding);
             fprintf(stderr,
@@ -1727,7 +1731,8 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
             if (!ref2va ||
                 params->references[reference_index].kind == H3_REFERENCE_IMAGE) {
                 if (!h3_vision_encode_bf16(
-                        text_path, "h3_shaders.metal", condition_pixels[image],
+                        vision_path ? vision_path : text_path,
+                        "h3_shaders.metal", condition_pixels[image],
                         1, condition_heights[image], condition_widths[image],
                         h3_vision_progress_bridge, &progress,
                         &vision_outputs[vision_cursor], detail, sizeof(detail))) {
@@ -1759,7 +1764,8 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
                         goto cleanup;
                     }
                     int ok = h3_vision_encode_bf16(
-                        text_path, "h3_shaders.metal", pair, 2,
+                        vision_path ? vision_path : text_path,
+                        "h3_shaders.metal", pair, 2,
                         condition_heights[image], condition_widths[image],
                         h3_vision_progress_bridge, &progress,
                         &vision_outputs[vision_cursor], detail, sizeof(detail));
@@ -2263,7 +2269,8 @@ cleanup:
         h3_dit_gguf_free(g_h3_te_gguf_binding);
         g_h3_te_gguf_binding = NULL;
     }
-    free(tokenizer_path); free(text_path); free(dit_path); free(vae_path);
+    free(tokenizer_path); free(text_path); free(vision_path);
+    free(dit_path); free(vae_path);
     free(audio_vae_path);
     h3_tokenizer_free(tokenizer);
     h3_tokenizer_ids_free(ids);

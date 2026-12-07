@@ -1,0 +1,10 @@
+[h3] TE GGUF adapter armed: /Volumes/SSD2T/models/MiniMax-H3-gguf/TE/minimax_h3_te_qwen3vl-q4_k_m.gguf (707 tensors); text_encoder dir -> /Volumes/SSD2T/models/MiniMax-H3-gguf/TE
+[h3] TE GGUF chunked loader attached: 707 weights, 64 TE layers, 16k-element chunks (mmap, MADV_RANDOM)
+h3 profile: video VAE encoder        total          wall=   2.542s encode=  0.110s wait=   0.246s root-gpu=  0.186s peak=  1.019GiB alloc=  1.971GiB submissions=18 direct=67 linear=0 conv=34 attention=0
+h3 profile: Qwen vision encoder      total          wall=   4.075s encode=  0.268s wait=   0.092s root-gpu=  0.039s peak=  0.097GiB alloc=  1.129GiB submissions=32 direct=171 linear=117 conv=0 attention=27
+text encoder                50/64  h3 profile: Qwen text encoder        total          wall=  79.924s encode=  0.043s wait=   1.960s root-gpu=  0.372s peak=  3.656GiB alloc= 46.884GiB submissions=51 direct=454 linear=350 conv=0 attention=0
+h3: TE lifecycle: text encoder weights released with the encode call (h3_text_encoder.c:812-816 cleanup); resident now 1139 MiB
+h3: cond-dump: /Users/cyliu99/AI/wt-dot-h3c-metal/.local-r69-fl2va-matched/first.cond: 3 tensors, 1244579 payload bytes, SHA256 9d54b57cd8f1f9c6f6dfcad4be7120439144583a11dafd94f222d4721594c6fd
+       87.27 real         9.82 user        34.45 sys
+         22190342144  maximum resident set size
+          3195369848  peak memory footprint
