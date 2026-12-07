@@ -27,6 +27,23 @@
 
 static char h3_global_error[512];
 
+/* Diagnostic compatibility only: the H3C1 payload does not carry its
+ * reference geometry. Permit one known source image canvas to be pinned
+ * independently of the requested render size; proof of identity belongs
+ * to the archived reference and prompt, not merely the row count. */
+static int h3_ref_replay_canvas(const char *s, int *w, int *h) {
+    char *x = NULL, *end = NULL;
+    if (!s || *s < '0' || *s > '9') return 0;
+    const long a = strtol(s, &x, 10);
+    if (*x != 'x' || x[1] < '0' || x[1] > '9') return 0;
+    const long b = strtol(x + 1, &end, 10);
+    if (*end || a < 32 || a > 2048 || b < 32 || b > 2048 ||
+        a % 32 || b % 32) return 0;
+    *w = (int)a;
+    *h = (int)b;
+    return 1;
+}
+
 typedef struct {
     char *text;
     size_t length;
@@ -1070,6 +1087,15 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
         return NULL;
     }
     int ref2va = params->reference_count != 0;
+    int replay_pin_w = 0, replay_pin_h = 0;
+    const char *pin = getenv("H3_REF_REPLAY_CANVAS");
+    if (pin && *pin &&
+        (!params->cond_file_path || params->reference_count != 1 ||
+         params->references[0].kind != H3_REFERENCE_IMAGE ||
+         !h3_ref_replay_canvas(pin, &replay_pin_w, &replay_pin_h))) {
+        h3_set_error(ctx, "H3_REF_REPLAY_CANVAS requires one replayed image and a 32-aligned WxH (32..2048)");
+        return NULL;
+    }
     if (ref2va && !ctx->model.ref2va_transformer.files) {
         h3_set_error(ctx, "ordered references require the Ref2VA checkpoint");
         return NULL;
@@ -1269,6 +1295,11 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
             h3_set_error(ctx, "cond-file: %s", replay_error);
             goto cleanup;
         }
+        text = replay.text;
+        condition_video_rows = replay.video_rows;
+        condition_video_elements = replay.video_elements;
+        condition_audio_rows = replay.audio_rows;
+        condition_audio_elements = replay.audio_elements;
         if (!replay.conditioned || !replay.video_rows ||
             replay.video_elements == 0) {
             h3_set_error(ctx,
@@ -1296,7 +1327,10 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
                 goto cleanup;
             }
             if (reference->kind == H3_REFERENCE_IMAGE) {
-                if (!h3_reference_image_canvas(
+                if (replay_pin_w) {
+                    media_width = replay_pin_w;
+                    media_height = replay_pin_h;
+                } else if (!h3_reference_image_canvas(
                         source_width, source_height, render_width,
                         render_height,
                         params->reference_image_size == H3_REFERENCE_IMAGE_MAX ?
@@ -1314,16 +1348,24 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
                              &ref_latent_w, &ref_latent_h);
             int ref_latent_t = reference->kind == H3_REFERENCE_IMAGE ?
                 1 : h3_video_encoder_latent_t(temporal.frame_count);
+            if (replay_pin_w) {
+                size_t need = (size_t)ref_latent_t * ref_latent_h *
+                              ref_latent_w / 4 * 96;
+                if (need != condition_video_elements) {
+                    h3_set_error(ctx,
+                        "reference replay canvas %dx%d needs %zu video elements, file has %zu",
+                        media_width, media_height, need, condition_video_elements);
+                    goto cleanup;
+                }
+                fprintf(stderr,
+                        "h3: reference replay source canvas %dx%d; %zu elements checked for %dx%d render\n",
+                        media_width, media_height, need, render_width, render_height);
+            }
             layout_references[index] = (h3_layout_ref){
                 reference->kind == H3_REFERENCE_IMAGE ?
                     H3_LAYOUT_REF_IMAGE : H3_LAYOUT_REF_VIDEO,
                 ref_latent_t, ref_latent_h, ref_latent_w, 0};
         }
-        text = replay.text;
-        condition_video_rows = replay.video_rows;
-        condition_video_elements = replay.video_elements;
-        condition_audio_rows = replay.audio_rows;
-        condition_audio_elements = replay.audio_elements;
         conditioned = 1;
         replayed_conditions = 1;
         fprintf(stderr,

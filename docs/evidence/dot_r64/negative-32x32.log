@@ -1,0 +1,4 @@
+h3: note: --cond-file + explicit frame count (R10-iter); files that actually carry frame conditioning rows are refused inside the engine
+
+[h3-layout mode=1 te_files=14 te_bytes=66714912872 dit_files=2]
+h3: reference replay canvas 32x32 needs 96 video elements, file has 96768

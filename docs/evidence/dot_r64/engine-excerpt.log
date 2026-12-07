@@ -1,0 +1,9 @@
+h3: reference replay source canvas 896x1152; 96768 elements checked for 448x256 render
+[h3-packed-lora-all] validated 208 adapter pairs on resident IQ1_S, identity rows
+[H3_GGUF_MODEL] /Volumes/SSD2T/models/MiniMax-H3-gguf/minimax_h3_fl2va_pruned-IQ1_S.gguf: 532 tensors mapped, 208 IQ1_S weights resident (3.64 GiB packed), 102 adaln-table basis rows; DiT forward routed through GGUF Metal matmul (R01)
+FFmpeg                       0/22
+FFmpeg                      22/22
+h3: wrote /Users/cyliu99/AI/wt-dot-h3c-metal/.local-r64-pinned-small/pinned-ref-pilot.mp4
+      401.73 real       122.38 user        12.47 sys
+         24220991488  maximum resident set size
+         10617997432  peak memory footprint
