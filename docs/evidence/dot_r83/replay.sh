@@ -5,6 +5,12 @@ test "$(git branch --show-current)" = rd/dot-h3c-metal
 E="${H3_R83_OUT:-$PWD/.local-r83-token-tile}"
 W="${H3_R83_WIDTH:-256}"
 [[ "$W" == 256 || "$W" == 448 ]]
+FRAMES="${H3_R83_FRAMES:-22}"
+case "$FRAMES" in
+  22) SAMPLE=(0 5 11 16 21);;
+  39) SAMPLE=(0 9 19 28 38);;
+  *) echo "frame count not in the guarded replay grid: $FRAMES" >&2; exit 2;;
+esac
 mkdir "$E"
 echo 'QUEUED: waiting for any other H3 and for healthy memory' > "$E/status"
 end=$(( $(date +%s)+600 ))
@@ -41,7 +47,7 @@ export H3_SIGMA_VIDEO_CSV='1,0.972972973,0.923076923,0.8,0.571428571,0.333333333
 export H3_PACKED_LORA_ALL="$LORA" H3_LORA_STRENGTH=1 H3_TE_GGUF_DIR="$TE"
 printf '%s\n' "$TE" "$LORA" "$H3_SIGMA_VIDEO_CSV" > "$E/asset-and-schedule.txt"
 echo 'RUNNING: matched FL2VA+FL2VA adapter, first frame with Q4 TE' > "$E/status"
-args=(-d "$MODEL" -p "$P" --gguf "$GGUF" --unload-te-after-encode --profile --first-frame "$REF" --width "$W" --height 256 --frames 22 --steps 6 --seed 20261207 -o "$E/matched.mp4")
+args=(-d "$MODEL" -p "$P" --gguf "$GGUF" --unload-te-after-encode --profile --first-frame "$REF" --width "$W" --height 256 --frames "$FRAMES" --steps 6 --seed 20261207 -o "$E/matched.mp4")
 printf '%q ' ./h3 "${args[@]}" > "$E/args.sh"; printf '\n' >> "$E/args.sh"
 /usr/bin/time -l ./h3 "${args[@]}" > "$E/engine.log" 2>&1 &
 timer=$!
@@ -66,6 +72,6 @@ if [[ "$rc" != 0 ]] || ! test -s "$E/matched.mp4"; then echo 'FAILED: see engine
 grep -aF '[h3-packed-lora-probe]' "$E/engine.log" > "$E/adapter-trace.txt"
 ffprobe -v error -count_frames -show_entries stream=codec_name,width,height,avg_frame_rate,nb_read_frames -of json "$E/matched.mp4" > "$E/ffprobe.json"
 ffmpeg -v error -i "$E/matched.mp4" -map 0:v:0 -f framemd5 "$E/packed-reference.framemd5"
-ffmpeg -v error -i "$E/matched.mp4" -vf "select='eq(n,0)+eq(n,5)+eq(n,11)+eq(n,16)+eq(n,21)',tile=5x1" -frames:v 1 "$E/strip.png"
+ffmpeg -v error -i "$E/matched.mp4" -vf "select='eq(n,${SAMPLE[0]})+eq(n,${SAMPLE[1]})+eq(n,${SAMPLE[2]})+eq(n,${SAMPLE[3]})+eq(n,${SAMPLE[4]})',tile=5x1" -frames:v 1 "$E/strip.png"
 shasum -a 256 "$E/matched.mp4" "$E/strip.png" > "$E/outputs.SHA256"
 echo 'PRODUCED; visual review pending' > "$E/status"
