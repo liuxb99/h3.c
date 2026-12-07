@@ -1,0 +1,62 @@
+diff --git a/h3_lora.c b/h3_lora.c
+index 0a23e90..a620725 100644
+--- a/h3_lora.c
++++ b/h3_lora.c
+@@ -344,14 +344,26 @@ int h3_lora_add_activation_bf16(const h3_lora *lora, const char *weight_name,
+     uint16_t *b=malloc(bn*sizeof(*b));
+     enum { TILE=192, BAND=512 };
+     float *z=malloc(TILE*(size_t)rank*sizeof(*z));
+-    float *bband=malloc(BAND*(size_t)rank*sizeof(*bband));
++    /* One bounded FP32 adapter B matrix per call, never a base weight.
++     * Reuse its widened rows across token tiles.  The GEMM dimensions and
++     * accumulation/rounding order are intentionally identical. */
++    const char *preconvert=getenv("H3_PACKED_LORA_PRECONVERT_B");
++    const size_t max_b32=(size_t)48u*1024u*1024u;
++    float *b_all=(preconvert && !strcmp(preconvert,"1") &&
++                  bn<=max_b32/sizeof(float)) ? malloc(bn*sizeof(*b_all)) : NULL;
++    float *bband=b_all ? NULL : malloc(BAND*(size_t)rank*sizeof(*bband));
+     float *dy=malloc(TILE*(size_t)BAND*sizeof(*dy));
+     int ok=0;
+-    if (!a || !b || !z || !bband || !dy) {
++    if (!a || !b || !z || (!b_all && !bband) || !dy) {
+         fail(error,error_size,"%s: cannot allocate bounded adapter staging",weight_name);
+         goto done;
+     }
+     if (h3_st_read_data(&lora->header,target->b,b,bn*sizeof(*b),error,error_size)!=1) goto done;
++    if (b_all) {
++        for (size_t j=0;j<bn;++j) b_all[j]=to_f32(b[j]);
++        free(b);
++        b=NULL;
++    }
+     double energy=0.0;
+     for (size_t pos=0;pos<tokens;pos+=TILE) {
+         const int m=(tokens-pos<TILE)?(int)(tokens-pos):TILE;
+@@ -359,9 +371,11 @@ int h3_lora_add_activation_bf16(const h3_lora *lora, const char *weight_name,
+                     1.f,x+pos*cols,(int)cols,a,(int)cols,0.f,z,(int)rank);
+         for (size_t row=0;row<rows;row+=BAND) {
+             const int k=(rows-row<BAND)?(int)(rows-row):BAND;
+-            for (size_t j=0;j<(size_t)k*rank;++j) bband[j]=to_f32(b[row*rank+j]);
++            const float *band=b_all ? b_all+row*rank : bband;
++            if (!b_all)
++                for (size_t j=0;j<(size_t)k*rank;++j) bband[j]=to_f32(b[row*rank+j]);
+             cblas_sgemm(CblasRowMajor,CblasNoTrans,CblasTrans,m,k,(int)rank,
+-                        lora->strength,z,(int)rank,bband,(int)rank,0.f,dy,k);
++                        lora->strength,z,(int)rank,band,(int)rank,0.f,dy,k);
+             for (int tr=0;tr<m;++tr) for (int c=0;c<k;++c) {
+                 const float update=dy[(size_t)tr*(size_t)k+(size_t)c];
+                 if (!isfinite(update)) {
+@@ -374,10 +388,11 @@ int h3_lora_add_activation_bf16(const h3_lora *lora, const char *weight_name,
+             }
+         }
+     }
+-    fprintf(stderr,"\n[h3-packed-lora-probe] %s tokens=%zu rank=%llu delta_rms=%.9g sec=%.4f\n",
+-            weight_name,tokens,(unsigned long long)rank,sqrt(energy/((double)tokens*(double)rows)),now_seconds()-t0);
++    fprintf(stderr,"\n[h3-packed-lora-probe] %s tokens=%zu rank=%llu delta_rms=%.9g sec=%.4f%s\n",
++            weight_name,tokens,(unsigned long long)rank,sqrt(energy/((double)tokens*(double)rows)),now_seconds()-t0,
++            b_all ? " b_preconverted=1" : "");
+     ok=1;
+ done:
+-    free(a);free(b);free(z);free(bband);free(dy);
++    free(a);free(b);free(z);free(b_all);free(bband);free(dy);
+     return ok;
+ }
