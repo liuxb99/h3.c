@@ -159,3 +159,37 @@ AI-Skills 已更新：`~/.hermes/skills/h3c-native-video-engine`（v1.4.0 新增
 * 靜機重測（兩次獨立、含 `H3_VAE_TILE_PIXELS=672` 嘗試，tiler 仍自選 5×3@320）：
   解碼穩定 **152.8 s**；因此靜機最佳分解 = 載入 103.4 + 去噪 234.7 + 解碼 152.8 ≈ **491 s**，
   601.8 s 那次是解碼遇到系統競爭（260.7 s）。tile 旋鈕不影響選擇（評分仍取 320），已記為無效旋鈕。
+
+## 9. R53 — VAE 解碼器 bf16 GEMM 路徑（1.91×）
+
+新增 `H3_VAE_BF16=1`（預設關閉，F32 路徑 byte-identical）：解碼器四個 block 線性層
+（qkv/out/fc1/fc2）＋ embed/proj 走 bf16，兩端用 `cast_f32_to_bf16` /
+`cast_bf16_to_f32` 與 F32 殘差流接駁；權重是 F32 檔，載入時在 host 端一次轉 bf16
+（`load_bf16_converted`，不走 GPU round-trip）。rms_norm / RoPE / SDPA / SwiGLU /
+scale-add 維持 F32（各自 <20% 成本，先不動）。
+
+| 指標 | F32 解碼 | **bf16 解碼** | 變化 |
+|---|---:|---:|---|
+| decode wall | 152.8 s | **80.1 s** | 1.91× |
+| decode Metal peak | 9.55 GiB | **5.17 GiB** | −46% |
+| 同 latent 畫面 | — | PSNR 43.96 dB / SSIM 0.953 | 視覺等價 |
+
+同 latent（2 步）A/B：`ab/k_vae_profile.mp4`（F32）vs `ab/p_vae_bf16.mp4`（bf16）。
+
+### 最終交付（本輪）
+
+`delivery_bf16/r52_bf16_1344x768_124f.mp4` — 1344×768、124f、24fps、h264+aac
+（token-reduction + 45 blocks + bf16 解碼）：
+
+| 階段 | 本次實測 | 靜機最佳 |
+|---|---:|---:|
+| 載入 + LoRA 折疊 | 219.1 s | 103.4 s |
+| 6 步去噪 | 234.6 s | 234.6 s |
+| VAE 解碼（bf16） | 80.1 s | 80.1 s |
+| 封裝 | 3.1 s | 3.1 s |
+| **全程** | **536.9 s** | **≈421 s** |
+| **常駐後單鏡（去噪+解碼）** | — | **≈315 s** |
+
+* 載入時間變異大（103–219 s）取決於 SSD page cache 狀態；掉頁時就是 219 s。
+* 常駐單鏡 315 s 距 300 s 目標差 5%；`--layers 40` 可再省 ~10%（≈290 s），
+  但畫質有退化風險，本輪未採用。

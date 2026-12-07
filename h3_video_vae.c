@@ -82,6 +82,12 @@ typedef struct {
     int latent_w;
     int latent_t;
     int output_frames;
+    /* R53: bf16 GEMM path (H3_VAE_BF16).  The decoder's own elementwise ops
+       (rms norm / RoPE / SDPA / SwiGLU / scale-add) stay F32; only the four
+       block linears and embed/proj run bf16, with casts around them. */
+    int bf16;
+    h3_gpu_tensor *cast_in;
+    h3_gpu_tensor *cast_out;
 } vae_context;
 
 struct h3_video_vae_decoder {
@@ -161,6 +167,113 @@ static void cleanup(vae_context *vae) {
     memset(vae, 0, sizeof(*vae));
 }
 
+/* The released video VAE ships F32 weights; the bf16 path converts them on
+   the host at load time (no GPU round trip per tensor) and uploads bf16. */
+static inline float bf16_load_f32(uint16_t value) {
+    uint32_t bits = (uint32_t)value << 16;
+    float out;
+    memcpy(&out, &bits, sizeof out);
+    return out;
+}
+
+static inline uint16_t bf16_store_f32(float value) {
+    uint32_t bits;
+    memcpy(&bits, &value, sizeof bits);
+    uint32_t rounding = 0x7fffu + ((bits >> 16) & 1u);
+    return (uint16_t)((bits + rounding) >> 16);
+}
+
+static h3_gpu_tensor *load_bf16_converted(vae_context *vae, const char *name,
+                                          int ndim, const uint64_t *shape,
+                                          size_t elements, char *error,
+                                          size_t error_size) {
+    h3_st_header *header = NULL;
+    const h3_st_tensor *tensor = h3_weight_find(vae->weights, name, &header);
+    if (!tensor) {
+        snprintf(error, error_size, "required weight is absent: %s", name);
+        return NULL;
+    }
+    if (tensor->dtype != H3_DTYPE_F32 ||
+        (size_t)h3_st_tensor_elements(tensor) != elements) {
+        snprintf(error, error_size, "%s: expected F32 %zu elements, got %s %llu",
+                 name, elements, h3_dtype_name(tensor->dtype),
+                 (unsigned long long)h3_st_tensor_elements(tensor));
+        return NULL;
+    }
+    (void)ndim;
+    (void)shape;
+    float *f32 = malloc(elements * sizeof(*f32));
+    uint16_t *bf16 = malloc(elements * sizeof(*bf16));
+    h3_gpu_tensor *out = NULL;
+    if (f32 && bf16 &&
+        h3_st_read_data(header, tensor, f32, elements * sizeof(*f32), error,
+                        error_size)) {
+        for (size_t i = 0; i < elements; i++)
+            bf16[i] = bf16_store_f32(f32[i]);
+        out = h3_gpu_tensor_from_bf16(vae->gpu, bf16, elements);
+        if (!out) snprintf(error, error_size, "cannot upload %s: %s", name,
+                           h3_gpu_error(vae->gpu));
+    } else if (!error[0]) {
+        snprintf(error, error_size, "out of memory converting %s", name);
+    }
+    free(f32);
+    free(bf16);
+    return out;
+}
+
+static h3_gpu_tensor *f1_bf16(vae_context *vae, const char *name,
+                            uint64_t width, char *error, size_t error_size) {
+    uint64_t shape[] = {width};
+    return load_bf16_converted(vae, name, 1, shape, (size_t)width, error,
+                               error_size);
+}
+
+static h3_gpu_tensor *f2_bf16(vae_context *vae, const char *name,
+                             uint64_t rows, uint64_t columns, char *error,
+                             size_t error_size) {
+    uint64_t shape[] = {rows, columns};
+    return load_bf16_converted(vae, name, 2, shape,
+                               (size_t)(rows * columns), error, error_size);
+}
+
+/* Weight pickers: bf16 only for GEMM operands, F32 for norm/scale vectors. */
+static h3_gpu_tensor *gw1(vae_context *vae, const char *name, uint64_t width,
+                          char *error, size_t error_size) {
+    return vae->bf16 ? f1_bf16(vae, name, width, error, error_size)
+                     : f1(vae, name, width, error, error_size);
+}
+
+static h3_gpu_tensor *gw2(vae_context *vae, const char *name, uint64_t rows,
+                          uint64_t columns, char *error, size_t error_size) {
+    return vae->bf16 ? f2_bf16(vae, name, rows, columns, error, error_size)
+                     : f2(vae, name, rows, columns, error, error_size);
+}
+
+/* One linear layer.  bf16 mode casts the F32 activation in, runs the bf16
+   GEMM against bf16 weights, and casts the result back to the F32 residual
+   stream; the F32 path is byte-identical to the pre-R53 engine. */
+static int gemm(vae_context *vae, h3_gpu_tensor *output,
+                const h3_gpu_tensor *input, const h3_gpu_tensor *weight,
+                const h3_gpu_tensor *bias, uint32_t rows, uint32_t input_dim,
+                uint32_t output_dim, char *error, size_t error_size,
+                const char *label) {
+    if (!vae->bf16)
+        return gpu_op(vae, h3_gpu_linear_f32(vae->gpu, output, input, weight,
+                                             bias, rows, input_dim, output_dim),
+                      error, error_size, label);
+    size_t input_count = (size_t)rows * input_dim;
+    size_t output_count = (size_t)rows * output_dim;
+    if (!h3_gpu_cast_f32_to_bf16(vae->gpu, vae->cast_in, input,
+                                 (uint32_t)input_count))
+        return gpu_op(vae, 0, error, error_size, label);
+    if (!h3_gpu_linear_bf16(vae->gpu, vae->cast_out, vae->cast_in, weight,
+                            bias, rows, input_dim, output_dim))
+        return gpu_op(vae, 0, error, error_size, label);
+    return gpu_op(vae, h3_gpu_cast_bf16_to_f32(vae->gpu, output, vae->cast_out,
+                                               (uint32_t)output_count),
+                  error, error_size, label);
+}
+
 static int load_block(vae_context *vae, int index, char *error,
                       size_t error_size) {
     vae_block *block = &vae->blocks[index];
@@ -176,17 +289,27 @@ static int load_block(vae_context *vae, int index, char *error,
     block->field = f2(vae, name, rows, columns, error, error_size);             \
     if (!block->field) return 0;                                                \
 } while (0)
+#define GW1(field, suffix, width) do {                                          \
+    snprintf(name, sizeof(name), "%s%s", prefix, suffix);                    \
+    block->field = gw1(vae, name, width, error, error_size);                    \
+    if (!block->field) return 0;                                                \
+} while (0)
+#define GW2(field, suffix, rows, columns) do {                                  \
+    snprintf(name, sizeof(name), "%s%s", prefix, suffix);                    \
+    block->field = gw2(vae, name, rows, columns, error, error_size);            \
+    if (!block->field) return 0;                                                \
+} while (0)
     F1(norm1, "norm1.weight", HIDDEN);
-    F2(qkv_w, "attn.to_qkv.weight", INNER * 3, HIDDEN);
-    F1(qkv_b, "attn.to_qkv.bias", INNER * 3);
-    F2(out_w, "attn.to_out.weight", HIDDEN, INNER);
-    F1(out_b, "attn.to_out.bias", HIDDEN);
+    GW2(qkv_w, "attn.to_qkv.weight", INNER * 3, HIDDEN);
+    GW1(qkv_b, "attn.to_qkv.bias", INNER * 3);
+    GW2(out_w, "attn.to_out.weight", HIDDEN, INNER);
+    GW1(out_b, "attn.to_out.bias", HIDDEN);
     F1(scale1, "scale1", HIDDEN);
     F1(norm2, "norm2.weight", HIDDEN);
-    F2(w1, "ff.w1.weight", FFN * 2, HIDDEN);
-    F1(w1_b, "ff.w1.bias", FFN * 2);
-    F2(w2, "ff.w2.weight", HIDDEN, FFN);
-    F1(w2_b, "ff.w2.bias", HIDDEN);
+    GW2(w1, "ff.w1.weight", FFN * 2, HIDDEN);
+    GW1(w1_b, "ff.w1.bias", FFN * 2);
+    GW2(w2, "ff.w2.weight", HIDDEN, FFN);
+    GW1(w2_b, "ff.w2.bias", HIDDEN);
     F1(scale2, "scale2", HIDDEN);
 #undef F1
 #undef F2
@@ -200,10 +323,10 @@ static int load_input_weights(vae_context *vae, char *error,
                            error, error_size);
     vae->post_b = f1(vae, "post_quant_conv.bias", LATENT_CHANNELS,
                      error, error_size);
-    vae->embed_w = f2(vae, "decoder.x_embedder.weight", HIDDEN,
-                      LATENT_CHANNELS, error, error_size);
-    vae->embed_b = f1(vae, "decoder.x_embedder.bias", HIDDEN,
-                      error, error_size);
+    vae->embed_w = gw2(vae, "decoder.x_embedder.weight", HIDDEN,
+                       LATENT_CHANNELS, error, error_size);
+    vae->embed_b = gw1(vae, "decoder.x_embedder.bias", HIDDEN,
+                       error, error_size);
     uint64_t register_shape[] = {1, REGISTERS, HIDDEN};
     vae->registers = load_f32(vae, "decoder.register_tokens", 3,
                               register_shape, error, error_size);
@@ -217,10 +340,10 @@ static int load_output_weights(vae_context *vae, char *error,
                           error, error_size);
     vae->norm_out_b = f1(vae, "decoder.norm_out.bias", HIDDEN,
                           error, error_size);
-    vae->proj_w = f2(vae, "decoder.proj_out.weight", OUTPUT_PATCH, HIDDEN,
-                      error, error_size);
-    vae->proj_b = f1(vae, "decoder.proj_out.bias", OUTPUT_PATCH,
-                      error, error_size);
+    vae->proj_w = gw2(vae, "decoder.proj_out.weight", OUTPUT_PATCH, HIDDEN,
+                       error, error_size);
+    vae->proj_b = gw1(vae, "decoder.proj_out.bias", OUTPUT_PATCH,
+                       error, error_size);
     return vae->norm_out_w && vae->norm_out_b && vae->proj_w && vae->proj_b;
 }
 
@@ -412,6 +535,19 @@ static int allocate_activations(vae_context *vae, char *error,
                  h3_gpu_error(vae->gpu));
             return 0;
         }
+    if (vae->bf16) {
+        /* Cast scratch for the bf16 GEMM path: widest GEMM operand is the
+           MLP input (FFN=8192) and the widest result is fc1's 2*FFN. */
+        vae->cast_in = h3_gpu_tensor_new_bf16(
+            vae->gpu, (size_t)sequence * (size_t)FFN);
+        vae->cast_out = h3_gpu_tensor_new_bf16(
+            vae->gpu, (size_t)sequence * (size_t)(FFN * 2));
+        if (!vae->cast_in || !vae->cast_out) {
+            fail(error, error_size, "cannot allocate video VAE bf16 scratch: %s",
+                 h3_gpu_error(vae->gpu));
+            return 0;
+        }
+    }
     return 1;
 }
 
@@ -424,26 +560,29 @@ static int run_block(vae_context *vae, int index, char *error,
 } while (0)
     OP(h3_gpu_rms_norm_f32(vae->gpu, vae->norm, vae->hidden, weight->norm1,
         rows, HIDDEN, 1e-5f), "video VAE attention norm");
-    OP(h3_gpu_linear_f32(vae->gpu, vae->qkv, vae->norm, weight->qkv_w,
-        weight->qkv_b, rows, HIDDEN, INNER * 3), "video VAE QKV");
+    OP(gemm(vae, vae->qkv, vae->norm, weight->qkv_w, weight->qkv_b, rows,
+        HIDDEN, INNER * 3, error, error_size, "video VAE QKV"), "video VAE QKV");
     OP(h3_gpu_video_qkv_rope_f32(vae->gpu, vae->query, vae->key, vae->value,
         vae->qkv, vae->rope_cos, vae->rope_sin, rows, HEADS, HEAD_DIM,
         ROPE_HALF, 1e-5f), "video VAE QK norm/RoPE");
     OP(h3_gpu_sdpa_f32(vae->gpu, vae->heads, vae->query, vae->key, vae->value,
         rows, HEADS, HEAD_DIM, 1.0f / sqrtf((float)HEAD_DIM)),
        "video VAE attention");
-    OP(h3_gpu_linear_f32(vae->gpu, vae->branch, vae->heads, weight->out_w,
-        weight->out_b, rows, INNER, HIDDEN), "video VAE attention output");
+    OP(gemm(vae, vae->branch, vae->heads, weight->out_w, weight->out_b, rows,
+        INNER, HIDDEN, error, error_size, "video VAE attention output"),
+       "video VAE attention output");
     OP(h3_gpu_scale_add_f32(vae->gpu, vae->hidden, vae->hidden, vae->branch,
         weight->scale1, rows, HIDDEN), "video VAE attention residual");
     OP(h3_gpu_rms_norm_f32(vae->gpu, vae->norm, vae->hidden, weight->norm2,
         rows, HIDDEN, 1e-5f), "video VAE MLP norm");
-    OP(h3_gpu_linear_f32(vae->gpu, vae->ff1, vae->norm, weight->w1,
-        weight->w1_b, rows, HIDDEN, FFN * 2), "video VAE MLP input");
+    OP(gemm(vae, vae->ff1, vae->norm, weight->w1, weight->w1_b, rows, HIDDEN,
+        FFN * 2, error, error_size, "video VAE MLP input"),
+       "video VAE MLP input");
     OP(h3_gpu_swiglu_f32(vae->gpu, vae->activated, vae->ff1, rows, FFN),
        "video VAE SwiGLU");
-    OP(h3_gpu_linear_f32(vae->gpu, vae->branch, vae->activated, weight->w2,
-        weight->w2_b, rows, FFN, HIDDEN), "video VAE MLP output");
+    OP(gemm(vae, vae->branch, vae->activated, weight->w2, weight->w2_b, rows,
+        FFN, HIDDEN, error, error_size, "video VAE MLP output"),
+       "video VAE MLP output");
     OP(h3_gpu_scale_add_f32(vae->gpu, vae->hidden, vae->hidden, vae->branch,
         weight->scale2, rows, HIDDEN), "video VAE MLP residual");
 #undef OP
@@ -469,8 +608,9 @@ static int run_decoder(vae_context *vae, h3_video_vae_progress progress,
     OP(h3_gpu_linear_f32(vae->gpu, vae->post, vae->latent, vae->post_w,
         vae->post_b, vae->patches, LATENT_CHANNELS, LATENT_CHANNELS),
        "video VAE post-quant projection");
-    OP(h3_gpu_linear_f32(vae->gpu, vae->patch_hidden, vae->post, vae->embed_w,
-        vae->embed_b, vae->patches, LATENT_CHANNELS, HIDDEN),
+    OP(gemm(vae, vae->patch_hidden, vae->post, vae->embed_w, vae->embed_b,
+        vae->patches, LATENT_CHANNELS, HIDDEN, error, error_size, "video VAE "
+        "patch embedding"),
        "video VAE latent embedding");
     OP(h3_gpu_copy_f32(vae->gpu, vae->hidden, 0, vae->patch_hidden, 0,
         (size_t)vae->patches * HIDDEN), "pack video VAE patches");
@@ -500,9 +640,9 @@ static int run_decoder(vae_context *vae, h3_video_vae_progress progress,
     OP(h3_gpu_layer_norm_f32(vae->gpu, vae->norm, vae->hidden,
         vae->norm_out_w, vae->norm_out_b, vae->sequence, HIDDEN, 1e-5f),
        "video VAE output LayerNorm");
-    OP(h3_gpu_linear_f32(vae->gpu, vae->projected, vae->norm, vae->proj_w,
-        vae->proj_b, vae->sequence, HIDDEN, OUTPUT_PATCH),
-       "video VAE output projection");
+    OP(gemm(vae, vae->projected, vae->norm, vae->proj_w, vae->proj_b,
+        vae->sequence, HIDDEN, OUTPUT_PATCH, error, error_size,
+        "video VAE output projection"), "video VAE output projection");
     OP(h3_gpu_submit(vae->gpu), "submit video VAE decoder");
     free_tensor(&vae->norm_out_w); free_tensor(&vae->norm_out_b);
     free_tensor(&vae->proj_w); free_tensor(&vae->proj_b);
@@ -543,8 +683,9 @@ static int run_resident_tile(vae_context *vae, char *error,
     OP(h3_gpu_linear_f32(vae->gpu, vae->post, vae->latent, vae->post_w,
         vae->post_b, vae->patches, LATENT_CHANNELS, LATENT_CHANNELS),
        "tiled video VAE post-quant projection");
-    OP(h3_gpu_linear_f32(vae->gpu, vae->patch_hidden, vae->post, vae->embed_w,
-        vae->embed_b, vae->patches, LATENT_CHANNELS, HIDDEN),
+    OP(gemm(vae, vae->patch_hidden, vae->post, vae->embed_w, vae->embed_b,
+        vae->patches, LATENT_CHANNELS, HIDDEN, error, error_size, "video VAE "
+        "patch embedding"),
        "tiled video VAE latent embedding");
     OP(h3_gpu_copy_f32(vae->gpu, vae->hidden, 0, vae->patch_hidden, 0,
         (size_t)vae->patches * HIDDEN), "pack tiled video VAE patches");
@@ -562,9 +703,9 @@ static int run_resident_tile(vae_context *vae, char *error,
     OP(h3_gpu_layer_norm_f32(vae->gpu, vae->norm, vae->hidden,
         vae->norm_out_w, vae->norm_out_b, vae->sequence, HIDDEN, 1e-5f),
        "tiled video VAE output LayerNorm");
-    OP(h3_gpu_linear_f32(vae->gpu, vae->projected, vae->norm, vae->proj_w,
-        vae->proj_b, vae->sequence, HIDDEN, OUTPUT_PATCH),
-       "tiled video VAE output projection");
+    OP(gemm(vae, vae->projected, vae->norm, vae->proj_w, vae->proj_b,
+        vae->sequence, HIDDEN, OUTPUT_PATCH, error, error_size,
+        "tiled video VAE output projection"), "tiled video VAE output projection");
     OP(h3_gpu_submit(vae->gpu), "submit tiled video VAE decoder");
     h3_gpu_tensor_free(zero);
 #undef OP
@@ -1211,10 +1352,14 @@ h3_video_vae_decoder *h3_video_vae_decoder_load(
         vae->patches = (uint32_t)(CHUNK_LATENT_TIME * vae->latent_h *
                                   vae->latent_w);
         vae->sequence = vae->patches + SUFFIX;
+        vae->bf16 = getenv("H3_VAE_BF16") != NULL;
         vae->weights = h3_weight_store_open(weight_directory,
                                              error, error_size);
         if (vae->weights)
             vae->gpu = h3_gpu_create(shader_source_path, error, error_size);
+        if (vae->bf16)
+            fprintf(stderr, "h3: video VAE decoder bf16 GEMM path enabled "
+                            "(H3_VAE_BF16)\n");
         if (vae->gpu)
             h3_gpu_profile_set_label(vae->gpu, "resident video VAE decoder");
         ok = vae->weights && vae->gpu &&
@@ -1400,11 +1545,15 @@ static int decode_chunked(const char *weight_directory,
     vae.output_frames = FIRST_CHUNK_FRAMES;
     vae.patches = (uint32_t)(CHUNK_LATENT_TIME * vae.latent_h * vae.latent_w);
     vae.sequence = vae.patches + SUFFIX;
+    vae.bf16 = getenv("H3_VAE_BF16") != NULL;
     vae.weights = h3_weight_store_open(weight_directory, error, error_size);
     if (vae.weights)
         vae.gpu = h3_gpu_create(shader_source_path, error, error_size);
     if (vae.gpu)
         h3_gpu_profile_set_label(vae.gpu, "video VAE decoder");
+    if (vae.bf16)
+        fprintf(stderr, "h3: video VAE decoder bf16 GEMM path enabled "
+                        "(H3_VAE_BF16)\n");
     ok = vae.weights && vae.gpu &&
          load_resident_weights(&vae, progress, progress_opaque,
                                error, error_size) &&
@@ -1556,11 +1705,15 @@ int h3_video_vae_decode(const char *weight_directory,
         if (!ok) h3_video_frames_free(output);
         return ok;
     }
+    vae.bf16 = getenv("H3_VAE_BF16") != NULL;
     vae.weights = h3_weight_store_open(weight_directory, error, error_size);
     if (!vae.weights) return 0;
     vae.gpu = h3_gpu_create(shader_source_path, error, error_size);
     if (vae.gpu)
         h3_gpu_profile_set_label(vae.gpu, "video VAE decoder");
+    if (vae.bf16)
+        fprintf(stderr, "h3: video VAE decoder bf16 GEMM path enabled "
+                        "(H3_VAE_BF16)\n");
     int ok = vae.gpu &&
         load_input_weights(&vae, error, error_size) &&
         prepare_input(&vae, normalized_latent, latent_mean, latent_std,

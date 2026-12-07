@@ -1,0 +1,15 @@
+h3: note: --cond-file + explicit frame count (R10-iter); files that actually carry frame conditioning rows are refused inside the engine
+
+[h3-layout mode=1 te_files=14 te_bytes=66714912872 dit_files=2]
+h3: cond replay: text 1504 tokens, 96768 reference rows restored from docs/evidence/h3_lead_r52_20261207/delivery_6step/cond_r52.cond (text encoder never loaded)
+h3: sigma schedule steps=6 video_shift=12.0 audio_shift=3.0 csv=on
+h3:   sigma[0] video=1 audio=1
+h3:   sigma[1] video=0.972972989 audio=0.900000095
+h3:   sigma[2] video=0.923076928 audio=0.750000119
+h3:   sigma[3] video=0.800000012 audio=0.50000006
+h3:   sigma[4] video=0.571428597 audio=0.25
+h3:   sigma[5] video=0.333333343 audio=0.111111112
+h3:   sigma[6] video=0 audio=0
+
+[h3-lora] /Volumes/SSD2T/models/Pika h3 flex加速模型/models/loar/pika_h3_flex_ref2va_comfy_bf16.safetensors: 208 targets (208 complete pairs), strength 1.000
+refine text                  0/1   
