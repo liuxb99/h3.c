@@ -367,3 +367,23 @@ Done -> /tmp/h3-…/video-0002.mp4 [199.87s]   # 常駐：條件 cache hit、DiT
 | `session_batch2/batch_clip2.mp4` | 速度線常駐單鏡 199.87 s |
 | `delivery_6step_lora/…` | 首支 LoRA 六步交付（45 blocks、tr 4:30、F32 解碼） |
 | `R52_RECORD.md` | 全部判定、A/B、量測與天花板分析 |
+
+## 17. R59 — 生產驅動腳本（cond 重播 + 常駐批次）端到端驗證
+
+`run_production.sh [CLIPS] [PROMPT_FILE] [OUT_DIR]`：
+1. 沒有對應的 `.cond` 就先 dump 一次（一次 62 GiB TE 載入；`--steps 2` 即可，條件與步數無關）。
+2. 在**同一個 process** 連跑 N 鏡：DiT 常駐、條件重播、解碼器快取。
+
+實測（1344×768×124、六步、45 blocks、tr 2:48、bf16 解碼）：
+
+```
+Done -> /tmp/h3-Og0ldw/video-0001.mp4 [424.92s]   # 新 process：cond 重播 + 34 GB 載入 + 去噪 + 解碼
+Done -> /tmp/h3-Og0ldw/video-0002.mp4 [278.43s]   # 常駐第二鏡
+```
+
+* 兩支 MP4 **SHA256 相同**（`68d64144…`）→ 決定性。
+* 第二鏡 278.4 s（同機其他工作較忙時）；安靜時同配置量過 216.1 s → **常駐單鏡 216–278 s**，
+  區間波動來自系統競爭（解碼階段最敏感），仍全數 ≤300 s。
+* 交付：`production/clip2.mp4` ＋ `strip5.png`。
+* 踩到的坑（已修進腳本）：CLI 從 stdin 讀 prompt 會做 trailing whitespace 修剪，
+  所以 `.cond` 內文必須是**去尾空白的單行**版本，否則 `prompt mismatch` 直接拒絕重播。
