@@ -1,0 +1,9 @@
+# R78 — disjoint FL2VA video and audio noise draws
+
+Pinned [Pika evaluation](https://github.com/Pika-Labs/Pika-H3-Flex/blob/f961d7ed09a5932b7533559211b7d233e8f1c8e8/src/pika_h3/core/evaluation.py) draws video and then audio from a *single* initial generator, reseeds an independent sampling generator at seed+1, and isolates anchor augmentation at seed+7919. The official [sampler](https://github.com/Pika-Labs/Pika-H3-Flex/blob/f961d7ed09a5932b7533559211b7d233e8f1c8e8/src/pika_h3/core/sampling.py) consumes one draw per modality, video first, at each nonfinal transition. The legacy H3 path reset a generator to the same seed for both modalities, giving identical initial *flat prefixes*. This is directly tested against captured R75 engine input.
+
+H3_PIKA_FL2VA_RNG_ORDER=1 (only together with the existing Pika re-noise mode) shares one native RNG for the initial audio/video draws, another for per-step re-noising, and uses the isolated augmentation seed plus consecutive draws for the first/last anchors. Element layout and Pika Torch/CUDA RNG bits are not claimed equivalent. No extra model or per-step noise allocations, default path unchanged, no Ref2VA changes. All other pilot settings use the R77 settings. No production service actions.
+
+    bash docs/evidence/dot_r78/replay.sh
+
+The before/after initial overlap was 2,368/2,368 vs 0/2,368; flat prefix cosine 1 vs 0.01252. Verified on real native inputs, not simulated clips. Six-step 256×256 H.264/AAC, 22 decoded frames at 24 fps. Opened frames 0, 5, 11, 16, 21: altered noise pattern, no recognizable pilot or coherent motion. **Visual FAIL; not a product result.** The fix removes a real distribution discrepancy but does not establish which other differences cause the visible failure. No larger model was used, no weight changes, and 8080 health was byte-identical. With the opt-in, shared noise applies to the FL2VA checkpoint path (including its text-only mode), not the Ref2VA partition.

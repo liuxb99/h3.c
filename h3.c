@@ -360,12 +360,23 @@ static void h3_round_keyframe_bf16(float *values, size_t count) {
                 "pre_augment_rms=%.8g\n", count, changed, sqrt(delta_sq/count));
 }
 
+static int h3_pika_rng_order(int ref2va) {
+    const char *renoise = getenv("H3_PIKA_RENOISE");
+    const char *ordered = getenv("H3_PIKA_FL2VA_RNG_ORDER");
+    return !ref2va && renoise && !strcmp(renoise, "1") &&
+           ordered && !strcmp(ordered, "1");
+}
+
+static void h3_augment_span_rng(float *values, size_t count, h3_rng *rng) {
+    for (size_t index = 0; index < count; index++)
+        values[index] = 0.999f * values[index] +
+                        0.001f * h3_rng_normal(rng);
+}
+
 static void h3_augment_span(float *values, size_t count, uint64_t seed) {
     h3_rng rng;
     h3_rng_seed(&rng, seed);
-    for (size_t index = 0; index < count; index++)
-        values[index] = 0.999f * values[index] +
-                        0.001f * h3_rng_normal(&rng);
+    h3_augment_span_rng(values, count, &rng);
 }
 
 static int h3_augment_conditions(const h3_params *params, int ref2va,
@@ -385,10 +396,15 @@ static int h3_augment_conditions(const h3_params *params, int ref2va,
         if (count && (span > SIZE_MAX / count || span * count != video_elements))
             return 0;
         const char *bf16 = getenv("H3_FL2VA_BF16_CONDITION");
+        const int ordered = h3_pika_rng_order(ref2va);
+        h3_rng aug_rng;
+        if (ordered) h3_rng_seed(&aug_rng, params->seed + UINT64_C(7919));
         for (size_t index = 0; index < count; index++) {
             if (bf16 && strcmp(bf16, "1") == 0)
                 h3_round_keyframe_bf16(video + video_offset, span);
-            h3_augment_span(video + video_offset, span, params->seed);
+            if (ordered)
+                h3_augment_span_rng(video + video_offset, span, &aug_rng);
+            else h3_augment_span(video + video_offset, span, params->seed);
             video_offset += span;
         }
         return video_offset == video_elements && audio_elements == 0;
@@ -2108,9 +2124,11 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
     }
     /* The released server initializes each modality from a separate generator
      * carrying the same requested seed. */
-    h3_rng video_rng, audio_rng;
+    h3_rng video_rng, audio_rng, pika_rng;
     h3_rng_seed(&video_rng, params->seed);
     h3_rng_seed(&audio_rng, params->seed);
+    const int pika_ordered = h3_pika_rng_order(ref2va);
+    if (pika_ordered) h3_rng_seed(&pika_rng, params->seed + UINT64_C(1));
     /* R02 input-alignment hooks (env-guarded, default off):
      * H3_INIT_VIDEO_BIN = raw f32 [C*T*H*W] replacing video noise init;
      * H3_ZERO_AUDIO = audio latent starts zero (match sd-cli silent run). */
@@ -2132,7 +2150,26 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
     if (getenv("H3_ZERO_AUDIO") && *getenv("H3_ZERO_AUDIO"))
         memset(audio, 0, audio_count * sizeof(*audio));
     else
-        h3_rng_fill_normal(&audio_rng, audio, audio_count);
+        h3_rng_fill_normal(pika_ordered ? &video_rng : &audio_rng,
+                           audio, audio_count);
+    if (pika_ordered) {
+        /* Native RNG streams are not Torch bit-compatible. Compare the live
+           prefixes against the old (same stream reset per modality) property. */
+        size_t n = video_count < audio_count ? video_count : audio_count;
+        if (n > 8192) n = 8192;
+        size_t equal = 0;
+        double vv = 0, aa = 0, va = 0;
+        for (size_t i = 0; i < n; i++) {
+            const double v = video[i], a = audio[i];
+            equal += v == a; vv += v*v; aa += a*a; va += v*a;
+        }
+        fprintf(stderr, "[h3-pika-rng-order] joint_seed=%llu renoise_seed=%llu "
+                "augmentation_seed=%llu init_overlap=%zu/%zu cosine=%.8g\n",
+                (unsigned long long)params->seed,
+                (unsigned long long)(params->seed + UINT64_C(1)),
+                (unsigned long long)(params->seed + UINT64_C(7919)),
+                equal, n, vv > 0.0 && aa > 0.0 ? va/sqrt(vv*aa) : 0.0);
+    }
     h3_memlog("denoise begin");
     const char *pika_renoise = getenv("H3_PIKA_RENOISE");
     const int renoise = pika_renoise && !strcmp(pika_renoise, "1");
@@ -2141,7 +2178,8 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
             h3_dit_progress_bridge, &progress,
             preview_decoder ? h3_deliver_denoise_preview : NULL,
             preview_decoder ? &live_preview : NULL,
-            renoise ? &video_rng : NULL, renoise ? &audio_rng : NULL,
+            renoise ? (pika_ordered ? &pika_rng : &video_rng) : NULL,
+            renoise ? (pika_ordered ? &pika_rng : &audio_rng) : NULL,
             detail, sizeof(detail))) {
         if (!live_preview.failed) h3_set_error(ctx, "%s", detail);
         if (dit_is_cached) {

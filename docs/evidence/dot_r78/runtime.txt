@@ -1,0 +1,35 @@
+{
+    "programs": [
+
+    ],
+    "stream_groups": [
+
+    ],
+    "streams": [
+        {
+            "codec_name": "h264",
+            "width": 256,
+            "height": 256,
+            "avg_frame_rate": "24/1",
+            "nb_read_frames": "22"
+        },
+        {
+            "codec_name": "aac",
+            "avg_frame_rate": "0/0",
+            "nb_read_frames": "29"
+        }
+    ]
+}
+3a5c6f215fbd1929e01fd2d5d7523d6f88e00711b5b8d1713abb59d8faebdf2e  ref_pilot_profile.png
+9412989bef0efccd08db8bf156c13b6843726c8ce9718a8a35992617b3c592ff  h3
+0e41597563b758fec836e5fc3dcfa2c23e7ce1af26cbba8eafef5f1ce069dc71  matched.mp4
+8a9c63e07ed0ccf89eb1330233711ca1f56e2bd400728a40d3cd657dfd175804  strip.png
+legacy init overlap=2368/2368 cosine=1
+video f32 SHA256 ca48bd23df4cd709f294af26126794c11a230c45fec1bdb9aecb37eed9b52173
+audio f32 SHA256 b93f69fd4d971380f42bc5aada492d0af25b4fee47073800833a44fcb5b807fa
+[h3-pika-rng-order] joint_seed=20261207 renoise_seed=20261208 augmentation_seed=20269126 init_overlap=0/2368 cosine=0.012522101
+h3: sampler=Pika flow re-noise, 5 fresh intermediate draws per modality
+       90.37 real        29.31 user        11.20 sys
+         28090073088  maximum resident set size
+          8900071488  peak memory footprint
+Strata read-only health SHA256: 8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c
