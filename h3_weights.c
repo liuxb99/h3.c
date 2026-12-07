@@ -102,6 +102,15 @@ static h3_gpu_tensor *gguf_fallback_tensor(const char *name, h3_gpu *gpu,
         }
     }
     if (!entry) return NULL;
+    /* R51 provenance: every widened GGUF answer logs once per name so a
+     * run log proves which weights the GGUF actually served. */
+    if (getenv("H3_GGUF_PROVENANCE")) {
+        static int provenance_on = 1;
+        if (provenance_on) {
+            fprintf(stderr, "h3 provenance: GGUF-first widen %s (disp=%d)\n",
+                    name, (int)entry->disp);
+        }
+    }
     if (entry->disp == H3_GGUF_DISP_IQ1S_METAL) {
         fail(error, error_size,
              "weight %s is IQ1_S: it must stay packed for the GGUF "
@@ -448,6 +457,40 @@ static h3_gpu_tensor *load_tensor(const h3_weight_store *store, h3_gpu *gpu,
                                   const char *name, int ndim,
                                   const uint64_t *shape, h3_dtype dtype,
                                   char *error, size_t error_size) {
+    /* R51 GGUF-FIRST (2026-12-07): when a DiT GGUF binding is attached
+     * (H3_GGUF_MODEL) and the GGUF registry carries this engine weight,
+     * the GGUF is the authority — the native -d safetensors only backfills
+     * tensors the GGUF lacks (e.g. time_embedder in the pruned export).
+     * Without this, the native file shadows every folded tensor and
+     * LoRA-folded GGUFs are never consumed (verified: folded vs unfolded
+     * runs were byte-identical).  IQ1_S-metal tensors never reach here
+     * (the forward routes them through the packed kernel), so this path
+     * serves the F16/BF16 folds and the small uploads alike. */
+    if (g_gguf_fallback &&
+        (dtype == H3_DTYPE_BF16 || dtype == H3_DTYPE_F32)) {
+        const h3_dit_gguf_entry *gguf_entry =
+            h3_dit_gguf_find(g_gguf_fallback, name);
+        /* IQ1S_METAL entries are served by the packed Metal kernel in the
+         * forward — the store copy must come from the native path.  For
+         * every other disposition the GGUF is AUTHORITATIVE when its
+         * geometry matches what the engine asks (this is what makes a
+         * LoRA-folded GGUF actually consumed); on a widen failure of ANY
+         * kind (shape mismatch like the adaln curve-basis [96768x8] vs the
+         * engine's full-embedding [96768x2688], absent tensor, size cap)
+         * we clear the error and fall through to the native store, which
+         * preserved the entire pre-R51 behavior for representation
+         * mismatches.  Hard-refusal only if BOTH sources fail.
+         * Raw-storage requests (I8/U8 — the native convrot auto-loader)
+         * never consult the GGUF: the widen would hand back expanded
+         * bf16 where raw quantized bytes are required. */
+        if (gguf_entry && gguf_entry->disp != H3_GGUF_DISP_IQ1S_METAL) {
+            h3_gpu_tensor *widened = gguf_fallback_tensor(
+                name, gpu, ndim, shape, dtype == H3_DTYPE_BF16, error,
+                error_size);
+            if (widened) return widened;
+            if (error) error[0] = '\0';  /* fall through to native */
+        }
+    }
     const h3_st_header *header = NULL;
     const h3_st_tensor *tensor = h3_weight_find(store, name, &header);
     if (!tensor) {
@@ -603,6 +646,26 @@ h3_gpu_tensor *h3_weight_load_bf16_auto(const h3_weight_store *store,
         { uint64_t shape[] = {rows, columns};
           return h3_weight_load_bf16(store, gpu, name, 2, shape, error,
                                      error_size); }
+    /* R51 GGUF-first on the quantized-native branch: the native int8
+     * convrot store is the FALLBACK here — when the bound GGUF carries
+     * this engine weight in a widenable (non-IQ1S-Metal) disposition,
+     * the folded GGUF is authoritative.  This is the load path the 50
+     * main-block linears actually take (load_block -> bf2 -> auto), so
+     * without this probe a LoRA-folded GGUF's main blocks would still
+     * silently consume native int8 weights (verified: only the refiner's
+     * 8 linears went GGUF-first before this fix).  Any widen failure
+     * falls through to the native quantized path unchanged. */
+    if (g_gguf_fallback) {
+        const h3_dit_gguf_entry *gguf_entry =
+            h3_dit_gguf_find(g_gguf_fallback, name);
+        if (gguf_entry && gguf_entry->disp != H3_GGUF_DISP_IQ1S_METAL) {
+            uint64_t shape[] = {rows, columns};
+            h3_gpu_tensor *widened = gguf_fallback_tensor(
+                name, gpu, 2, shape, 1 /* bf16 */, error, error_size);
+            if (widened) return widened;
+            if (error) error[0] = '\0';  /* fall through to native */
+        }
+    }
     uint32_t groupsize = 0;
     int convrot = 0;
     if (!h3_weight_quant_info(store, name, &groupsize, &convrot, error,

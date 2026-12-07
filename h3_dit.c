@@ -394,6 +394,24 @@ static h3_gpu_tensor *bf2(h3_dit *dit, const char *name, uint64_t rows,
         if (error && error_size) error[0] = '\0';
         return NULL;
     }
+    /* R51 GGUF-first at the main-block load point: when the bound GGUF
+     * carries this engine weight in a widenable (non-IQ1S-Metal)
+     * disposition — the LoRA-fold case — the folded GGUF is authoritative
+     * and the native int8 convrot store must NOT shadow it.  Route through
+     * the plain bf16 loader (its load_tensor embeds the GGUF-first probe;
+     * dtype BF16 so the probe fires).  On any widen failure the error is
+     * cleared and the native paths below run unchanged. */
+    if (dit->gguf) {
+        const h3_dit_gguf_entry *gguf_entry =
+            h3_dit_gguf_find(dit->gguf, name);
+        if (gguf_entry && gguf_entry->disp != H3_GGUF_DISP_IQ1S_METAL) {
+            uint64_t shape[] = {rows, columns};
+            h3_gpu_tensor *widened = h3_weight_load_bf16(
+                dit->weights, dit->gpu, name, 2, shape, error, error_size);
+            if (widened) return widened;
+            if (error) error[0] = '\0';  /* fall through to native */
+        }
+    }
     if (h3_weight_is_quantized(dit->weights, name)) {
         /* Comfy int8 checkpoint: file holds I8 payload plus per-row F32
            scales plus a comfy_quant sidecar (semantics gate checked at

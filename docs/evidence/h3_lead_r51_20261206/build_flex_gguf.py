@@ -19,7 +19,8 @@ LORA     = sys.argv[1] if len(sys.argv) > 1 else "/Volumes/SSD2T/models/Pika h3 
 STRENGTH = float(sys.argv[2]) if len(sys.argv) > 2 else 1.0
 GGUF_OUT = sys.argv[3] if len(sys.argv) > 3 else "/Volumes/SSD2T/models/MiniMax-H3-gguf/minimax_h3_fl2va_pruned-IQ1_S_pikaflex_f16.gguf"
 DUMPER   = "/Users/cyliu99/AI/wt-h3c-lead/h3_gguf_dump"
-TMPDIR   = tempfile.mkdtemp(prefix="h3r51_fold_")
+import os as _os
+TMPDIR   = _os.environ.get("FOLD_TMPDIR") or tempfile.mkdtemp(prefix="h3r51_fold_")
 
 GGUF_MAGIC = b"GGUF"
 GGUF_F16 = 1
@@ -48,7 +49,12 @@ def parse_gguf(path):
         tensors.append({"name": name, "n_dims": nd, "dims": dims,
                         "type": ttype, "offset": off})
     data_start = f.tell()
-    # data section is padded to 32-byte alignment? verify with first tensor
+    # R51 fix: the original file pads its data section to 32-byte
+    #    alignment (verified: header ends 45482, data starts 45504).
+    #    Without this the raw-copy reads shift 22 bytes and every
+    #    untouched tensor lands on neighbor bytes = garbage (folded norm1
+    #    vs base cos 0.0086 with the bug, 1.0000 after).
+    data_start = (data_start + 31) & ~31
     for t in tensors:
         t["abs_offset"] = data_start + t["offset"]
     f.close()
@@ -166,20 +172,25 @@ def main():
             stripped = t["name"][len("model.diffusion_model."):]
             subprocess.run([DUMPER, GGUF_IN, "--dump", TMPDIR, stripped],
                            check=True, capture_output=True)
-            base_f32 = np.fromfile(f"{TMPDIR}/{stripped.replace('.', '_')}.f32.raw", dtype=np.float32)
+            import os as _os2
+            dump_path = f"{TMPDIR}/{stripped.replace('.', '_')}.f32.raw"
+            base_f32 = np.fromfile(dump_path, dtype=np.float32)
+            _os2.remove(dump_path)  # stream: free the f32 dump immediately
             A_shape, A_raw = pairs[lora_key]["A"]
             B_shape, B_raw = pairs[lora_key]["B"]
             A = bf16_np(A_raw).reshape(A_shape)
             B = bf16_np(B_raw).reshape(B_shape)
             delta = (B @ A) * STRENGTH
-            # R51 convrot un-rotation: the Pika LoRA was trained against the
-            # convrot checkpoints whose stored weights are W_rot = W @ H_eff^T
-            # with H_eff = kron^4(h4)/16 over 256-column groups (ComfyX
-            # walsh, h4[a][b] = -1 iff a XOR b == 3; NOT Sylvester — verified
-            # against h3_dequant_convrot_rows semantics in h3_shaders.metal).
-            # Un-rotate the delta to the plain basis before adding it to the
-            # unrotated IQ1_S dequant: delta_true = delta_stored @ H_eff.
-            delta = unrotate_convrot(delta)
+            # R51 convrot un-rotation, env-gated (FOLD_UNROTATE, default ON):
+            # vendor LoRAs ship alongside convrot int8 checkpoints whose
+            # stored weights are W_rot = W @ H_eff^T (H_eff = kron^4(h4)/16,
+            # ComfyX walsh, per 256-column groups). For a GGUF dequantized
+            # in the PLAIN basis, a convrot-space delta must be un-rotated:
+            # delta_true = delta_stored @ H_eff. Set FOLD_UNROTATE=0 to fold
+            # a LoRA that was trained in the plain basis.
+            import os as _os
+            if _os.environ.get("FOLD_UNROTATE", "1") != "0":
+                delta = unrotate_convrot(delta)
             folded_vals = (base_f32.reshape(delta.shape) + delta).astype(np.float32)
             f16 = folded_vals.astype(np.float16)
             out.write(f16.tobytes())
