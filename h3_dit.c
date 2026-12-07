@@ -4139,19 +4139,28 @@ int h3_dit_forward(h3_dit *dit, int step,
         fail(error, error_size, "invalid DiT forward arguments");
         return 0;
     }
+    const char *raw_env = getenv("H3_PIKA_RAW_HEAD_F32");
+    int raw_f32 = raw_env && strcmp(raw_env, "1") == 0;
+    if (raw_f32 && (dit->bf16_final || !dit->gguf)) {
+        fail(error, error_size, "raw FP32 host velocity requires packed DiT and H3_DIT_F32_FINAL");
+        return 0;
+    }
+    const char *audit_env = getenv("H3_PIKA_RAW_HEAD_AUDIT");
+    int audit = raw_f32 && audit_env && strcmp(audit_env, "1") == 0;
     size_t video_row_elements = (size_t)dit->video_rows * VIDEO_PATCH;
     size_t audio_row_elements = (size_t)dit->audio_rows * AUDIO_CHANNELS;
     float *video_rows = malloc(video_row_elements * sizeof(*video_rows));
     float *audio_rows = malloc(audio_row_elements * sizeof(*audio_rows));
-    uint16_t *video_out = malloc(video_row_elements * sizeof(*video_out));
-    uint16_t *audio_out = malloc(audio_row_elements * sizeof(*audio_out));
-    float *video_f32 = malloc(video_row_elements * sizeof(*video_f32));
-    float *audio_f32 = malloc(audio_row_elements * sizeof(*audio_f32));
-    if (!video_rows || !audio_rows || !video_out || !audio_out ||
-        !video_f32 || !audio_f32) {
+    uint16_t *video_out = NULL, *audio_out = NULL;
+    if (!raw_f32 || audit) {
+        video_out = malloc(video_row_elements * sizeof(*video_out));
+        audio_out = malloc(audio_row_elements * sizeof(*audio_out));
+    }
+    /* The host packing buffers are reused after submitting the Metal forward. */
+    if (!video_rows || !audio_rows || ((!raw_f32 || audit) &&
+        (!video_out || !audio_out))) {
         fail(error, error_size, "out of memory packing DiT latents");
         free(video_rows); free(audio_rows); free(video_out); free(audio_out);
-        free(video_f32); free(audio_f32);
         return 0;
     }
     int ok = h3_dit_patchify_video(video_latent, VIDEO_CHANNELS,
@@ -4169,29 +4178,60 @@ int h3_dit_forward(h3_dit *dit, int step,
             audio_rows, audio_row_elements);
     if (!ok) fail(error, error_size, "cannot pack/write DiT input latents");
     if (ok) ok = encode_forward(dit, step, 1, 1, 0, error, error_size);
-    if (ok) ok = h3_gpu_tensor_read_bf16(dit->video_output_bf16, video_out,
-                                         video_row_elements) &&
-                 h3_gpu_tensor_read_bf16(dit->audio_output_bf16, audio_out,
-                                         audio_row_elements);
+    if (ok && raw_f32)
+        ok = h3_gpu_tensor_read_f32(dit->video_output, video_rows,
+                                     video_row_elements) &&
+             h3_gpu_tensor_read_f32(dit->audio_output, audio_rows,
+                                     audio_row_elements);
+    if (ok && (!raw_f32 || audit))
+        ok = h3_gpu_tensor_read_bf16(dit->video_output_bf16, video_out,
+                                      video_row_elements) &&
+             h3_gpu_tensor_read_bf16(dit->audio_output_bf16, audio_out,
+                                      audio_row_elements);
     if (!ok && (!error || !*error)) fail(error, error_size, "cannot read DiT output");
-    if (ok) {
-        for (size_t index = 0; index < video_row_elements; index++) {
-            uint32_t bits = (uint32_t)video_out[index] << 16;
-            memcpy(&video_f32[index], &bits, sizeof(bits));
-        }
-        for (size_t index = 0; index < audio_row_elements; index++) {
-            uint32_t bits = (uint32_t)audio_out[index] << 16;
-            memcpy(&audio_f32[index], &bits, sizeof(bits));
+    if (ok && (!raw_f32 || audit)) {
+        for (unsigned modality = 0; modality < 2; modality++) {
+            const size_t count = modality ? audio_row_elements : video_row_elements;
+            const uint16_t *packed = modality ? audio_out : video_out;
+            float *values = modality ? audio_rows : video_rows;
+            size_t changed = 0, wrong_rounding = 0;
+            double sum_sq = 0.0, err_sq = 0.0;
+            for (size_t i = 0; i < count; i++) {
+                uint32_t bits = (uint32_t)packed[i] << 16;
+                float rounded;
+                memcpy(&rounded, &bits, sizeof(rounded));
+                if (!audit) {
+                    values[i] = rounded;
+                } else {
+                    uint32_t original;
+                    memcpy(&original, &values[i], sizeof(original));
+                    uint32_t expected = (original + 0x7fffu + ((original >> 16) & 1u)) >> 16;
+                    if (!isfinite(values[i]) || expected != packed[i]) wrong_rounding++;
+                    if (rounded != values[i]) changed++;
+                    double delta = (double)rounded - values[i];
+                    err_sq += delta*delta;
+                    sum_sq += (double)values[i]*values[i];
+                }
+            }
+            if (audit) {
+                fprintf(stderr, "[h3-pika-raw-head] step=%d modality=%s lanes=%zu "
+                        "changed_by_cast=%zu mismatched_bf16=%zu rel_l2=%.9g\n",
+                        step, modality ? "audio" : "video", count, changed,
+                        wrong_rounding, sqrt(err_sq/fmax(sum_sq, 1e-30)));
+                if (wrong_rounding) {
+                    fail(error, error_size, "raw FP32 head audit failed BF16 roundtrip");
+                    ok = 0;
+                }
+            }
         }
     }
-    if (ok) ok = h3_dit_unpatchify_video(video_f32, VIDEO_CHANNELS,
+    if (ok) ok = h3_dit_unpatchify_video(video_rows, VIDEO_CHANNELS,
         dit->latent_t, dit->latent_h, dit->latent_w, video_velocity,
         h3_dit_video_elements(dit)) &&
-        h3_dit_unpack_audio(audio_f32, AUDIO_CHANNELS, dit->audio_t,
+        h3_dit_unpack_audio(audio_rows, AUDIO_CHANNELS, dit->audio_t,
                             audio_velocity, h3_dit_audio_elements(dit));
     if (!ok && (!error || !*error)) fail(error, error_size, "cannot unpack DiT output");
     free(video_rows); free(audio_rows); free(video_out); free(audio_out);
-    free(video_f32); free(audio_f32);
     return ok;
 }
 
@@ -4703,6 +4743,11 @@ int h3_dit_denoise_flow_preview(
         return 0;
     }
     const int renoise = video_rng && audio_rng;
+    const char *raw_head = getenv("H3_PIKA_RAW_HEAD_F32");
+    if (raw_head && !strcmp(raw_head, "1") && !renoise) {
+        fail(error, error_size, "raw FP32 head requires packed host re-noise");
+        return 0;
+    }
     if ((video_rng != NULL) != (audio_rng != NULL) ||
         (renoise && (reuse_interval != 1 || h3_pred_mode()))) {
         fail(error, error_size, "Pika re-noising requires both RNGs, native velocity and all DiT evaluations");

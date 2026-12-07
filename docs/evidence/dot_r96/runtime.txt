@@ -1,0 +1,29 @@
+[H3_GGUF_MODEL] /Volumes/SSD2T/models/MiniMax-H3-gguf/minimax_h3_fl2va_pruned-IQ1_S.gguf: 532 tensors mapped, 208 IQ1_S weights resident (3.64 GiB packed), 102 adaln-table basis rows; DiT forward routed through GGUF Metal matmul (R01)
+[h3-pika-raw-head] step=0 modality=video lanes=43008 changed_by_cast=43005 mismatched_bf16=0 rel_l2=0.00165776946
+[h3-pika-raw-head] step=0 modality=audio lanes=2368 changed_by_cast=2368 mismatched_bf16=0 rel_l2=0.00161109036
+[h3-packed-anchor-audit] step=0 sigma=1 n=6144 rms_ref=1.12870527 rms_in=0.991986563 rms_velocity=0.522132503 rms_x0=0.907813466 cos_input=-0.00487997396 cos_x0_first=0.0547766251 cos_x0_shifted_ref=0.0662153287 cos_x0_last=0.0471710004 rel_x0_l2=1.24851082
+[h3-pika-raw-head] step=1 modality=video lanes=43008 changed_by_cast=43008 mismatched_bf16=0 rel_l2=0.00165455625
+[h3-pika-raw-head] step=1 modality=audio lanes=2368 changed_by_cast=2367 mismatched_bf16=0 rel_l2=0.00158756163
+[h3-packed-anchor-audit] step=1 sigma=0.972972989 n=6144 rms_ref=1.12870527 rms_in=0.986221369 rms_velocity=0.500690014 rms_x0=0.909427284 cos_input=0.0270272845 cos_x0_first=0.0762371527 cos_x0_shifted_ref=0.0697276463 cos_x0_last=0.0529079418 rel_x0_l2=1.23545215
+[h3-pika-raw-head] step=2 modality=video lanes=43008 changed_by_cast=43008 mismatched_bf16=0 rel_l2=0.00164891366
+[h3-pika-raw-head] step=2 modality=audio lanes=2368 changed_by_cast=2368 mismatched_bf16=0 rel_l2=0.00168232599
+[h3-packed-anchor-audit] step=2 sigma=0.923076928 n=6144 rms_ref=1.12870527 rms_in=0.925029604 rms_velocity=0.47461277 rms_x0=0.857079165 cos_input=0.0220268716 cos_x0_first=0.0599269934 cos_x0_shifted_ref=0.0485264857 cos_x0_last=0.0534560944 rel_x0_l2=1.21885083
+[h3-pika-raw-head] step=3 modality=video lanes=43008 changed_by_cast=43008 mismatched_bf16=0 rel_l2=0.00164218677
+[h3-pika-raw-head] step=3 modality=audio lanes=2368 changed_by_cast=2368 mismatched_bf16=0 rel_l2=0.00176546615
+[h3-packed-anchor-audit] step=3 sigma=0.800000012 n=6144 rms_ref=1.12870527 rms_in=0.82759228 rms_velocity=0.442495919 rms_x0=0.813671881 cos_input=0.0307867696 cos_x0_first=0.0554191833 cos_x0_shifted_ref=0.0495140447 cos_x0_last=0.0533890395 rel_x0_l2=1.19990815
+[h3-pika-raw-head] step=4 modality=video lanes=43008 changed_by_cast=43007 mismatched_bf16=0 rel_l2=0.00164035986
+[h3-pika-raw-head] step=4 modality=audio lanes=2368 changed_by_cast=2368 mismatched_bf16=0 rel_l2=0.00167102902
+[h3-packed-anchor-audit] step=4 sigma=0.571428597 n=6144 rms_ref=1.12870527 rms_in=0.664172411 rms_velocity=0.415733851 rms_x0=0.704730215 cos_input=0.0249646721 cos_x0_first=0.0369759452 cos_x0_shifted_ref=0.0351549423 cos_x0_last=0.0447390481 rel_x0_l2=1.15916568
+[h3-pika-raw-head] step=5 modality=video lanes=43008 changed_by_cast=43008 mismatched_bf16=0 rel_l2=0.00165662231
+[h3-pika-raw-head] step=5 modality=audio lanes=2368 changed_by_cast=2368 mismatched_bf16=0 rel_l2=0.00156524684
+[h3-packed-anchor-audit] step=5 sigma=0.333333343 n=6144 rms_ref=1.12870527 rms_in=0.577042632 rms_velocity=0.407868443 rms_x0=0.626652764 cos_input=0.029794118 cos_x0_first=0.0328727391 cos_x0_shifted_ref=0.0282270012 cos_x0_last=0.0627641552 rel_x0_l2=1.12771498
+       89.22 real        28.15 user         9.75 sys
+         28088991744  maximum resident set size
+          8698368184  peak memory footprint
+93a5878d6542015e801c9f6eff8dde931f0f6b78a776a6b95889f90d46ac4044
+3c65b509cd6d541bfbb21980ef379c96dbe1c9c5843fe354301dbf45734b5e97
+8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c  .local-r96-fp32-raw-head/health.before.json
+8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c  .local-r96-fp32-raw-head/health.after.json
+vm.swapusage: total = 66560.00M  used = 65474.06M  free = 1085.94M  (encrypted)
+vm.swapusage: total = 66560.00M  used = 65474.06M  free = 1085.94M  (encrypted)
+free guard minimum 92%
