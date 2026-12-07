@@ -128,6 +128,101 @@ kernel void h3_mm_gguf_iq1_s_f32(
     }
 }
 
+/* Two tokens share each row's quant metadata and codebook accesses.
+ * Each token retains its own accumulator and the original reduction order.
+ * Odd token tails are masked. No weights are expanded into global memory. */
+kernel void h3_mm_gguf_iq1_s_f32_tok2(
+        constant h3_mm_gguf_iq1_s_args & args [[buffer(0)]],
+        device const  char    * src0 [[buffer(1)]],   /* quant weight rows */
+        device const  float   * src1 [[buffer(2)]],   /* activations, token-major */
+        device        float   * dst  [[buffer(3)]],   /* [tokens, n] token-major */
+        constant const uint32_t * iq1s_grid_gpu [[buffer(4)]],
+        uint3   tgpig [[threadgroup_position_in_grid]],
+        ushort  tiisg [[thread_index_in_simdgroup]],
+        ushort  sgitg [[simdgroup_index_in_threadgroup]]) {
+
+    const short NSG = 2;
+    const short nr0 = 4;
+    const short ntx = 32;
+
+    const int nb   = args.k / QK_K;
+    const int nb32 = nb * (QK_K / 32);
+
+    const int r0 = tgpig.x;
+    const int r1 = 2 * tgpig.y;
+    const bool has_second = r1 + 1 < args.tokens;
+
+    const int first_row = (r0 * NSG + sgitg) * nr0;
+    const short ix = tiisg;
+
+    device const h3_block_iq1_s * x = (device const h3_block_iq1_s *)
+        (src0 + (uint64_t)first_row * args.nb01);
+    device const float * y = src1 + (uint64_t)r1 * args.k;
+
+    float yl[32], wl[32];
+    float sumf[nr0] = {0.f}, sumg[nr0] = {0.f};
+
+    device const float * y4 = y + 32 * ix;
+
+    for (int ib32 = ix; ib32 < nb32; ib32 += ntx) {
+        float sumy = 0, sumw = 0;
+        device const float * w4 = has_second ? y4 + args.k : y4;
+        for (short i = 0; i < 32; ++i) {
+            yl[i] = y4[i];
+            sumy += yl[i];
+            wl[i] = has_second ? w4[i] : 0.f;
+            sumw += wl[i];
+        }
+
+        const int ibl = ib32 / (QK_K / 32);
+        const int ib  = ib32 % (QK_K / 32);
+
+        device const h3_block_iq1_s * xr = x + ibl;
+        device const uint8_t  * qs = xr->qs + 4 * ib;
+        device const uint16_t * qh = xr->qh + ib;
+        device const half     * dh = &xr->d;
+
+        for (short row = 0; row < nr0 && first_row + row < args.n; row++) {
+            constant const uint8_t * grid1 = (constant const uint8_t *)(iq1s_grid_gpu + (qs[0] | ((qh[0] << 8) & 0x700)));
+            constant const uint8_t * grid2 = (constant const uint8_t *)(iq1s_grid_gpu + (qs[1] | ((qh[0] << 5) & 0x700)));
+            constant const uint8_t * grid3 = (constant const uint8_t *)(iq1s_grid_gpu + (qs[2] | ((qh[0] << 2) & 0x700)));
+            constant const uint8_t * grid4 = (constant const uint8_t *)(iq1s_grid_gpu + (qs[3] | ((qh[0] >> 1) & 0x700)));
+
+            float sum = 0, alt = 0;
+            for (short j = 0; j < 4; ++j) {
+                sum += yl[j+ 0] * (grid1[j] & 0xf) + yl[j+ 4] * (grid1[j] >> 4)
+                     + yl[j+ 8] * (grid2[j] & 0xf) + yl[j+12] * (grid2[j] >> 4)
+                     + yl[j+16] * (grid3[j] & 0xf) + yl[j+20] * (grid3[j] >> 4)
+                     + yl[j+24] * (grid4[j] & 0xf) + yl[j+28] * (grid4[j] >> 4);
+                alt += wl[j+ 0] * (grid1[j] & 0xf) + wl[j+ 4] * (grid1[j] >> 4)
+                     + wl[j+ 8] * (grid2[j] & 0xf) + wl[j+12] * (grid2[j] >> 4)
+                     + wl[j+16] * (grid3[j] & 0xf) + wl[j+20] * (grid3[j] >> 4)
+                     + wl[j+24] * (grid4[j] & 0xf) + wl[j+28] * (grid4[j] >> 4);
+            }
+            sumf[row] += (float)dh[0] * (sum + sumy * (qh[0] & 0x8000 ? -1 - IQ1S_DELTA : -1 + IQ1S_DELTA)) * (2*((qh[0] >> 12) & 7) + 1);
+            sumg[row] += (float)dh[0] * (alt + sumw * (qh[0] & 0x8000 ? -1 - IQ1S_DELTA : -1 + IQ1S_DELTA)) * (2*((qh[0] >> 12) & 7) + 1);
+
+            dh += args.nb01/2;
+            qs += args.nb01;
+            qh += args.nb01/2;
+        }
+
+        y4 += 32 * ntx;
+    }
+
+    device float * dst_f32 = dst + (uint64_t)r1 * args.n;
+
+    for (int row = 0; row < nr0 && first_row + row < args.n; ++row) {
+        float sum_all = simd_sum(sumf[row]);
+        float sum_next = simd_sum(sumg[row]);
+        if (tiisg == 0) {
+            dst_f32[first_row + row] = sum_all;
+            if (has_second)
+                dst_f32[(uint64_t)args.n + first_row + row] = sum_next;
+        }
+    }
+}
+
 /* ------------------------------------------------------------------------
  * h3_mm_f32_f32_oracle — generic fp32 x fp32 matmul used by the dispatcher's
  * F32(0)/F16(1)/Q8_0(8) oracle-expansion slot (weights are host-expanded to

@@ -88,6 +88,7 @@ struct h3_gguf_metal_ctx {
     id<MTLCommandQueue> queue;
     id<MTLLibrary> library;
     id<MTLComputePipelineState> pipe_iq1s;
+    int iq1s_tok2;
     id<MTLComputePipelineState> pipe_oracle;
     id<MTLBuffer> grid_buffer;  /* iq1s codebook, constant buffer 4 (+1) */
     id<MTLBuffer> out_buffer;   /* grow cache for matmul outputs (+1/nil) */
@@ -141,7 +142,10 @@ h3_gguf_metal_ctx *h3_gguf_metal_ctx_create(const char *shaders_source_path,
             return NULL;
         }
 
-        id<MTLFunction> fn_iq1s = [library newFunctionWithName:@H3_KERNEL_IQ1S];
+        const char *tok2 = getenv("H3_PACKED_METAL_TOKEN_PAIR");
+        const int use_tok2 = tok2 && !strcmp(tok2,"1");
+        NSString *iq1s_name = use_tok2 ? @"h3_mm_gguf_iq1_s_f32_tok2" : @H3_KERNEL_IQ1S;
+        id<MTLFunction> fn_iq1s = [library newFunctionWithName:iq1s_name];
         id<MTLFunction> fn_oracle = [library newFunctionWithName:@H3_KERNEL_ORACLE];
         if (!fn_iq1s || !fn_oracle) {
             h3_gm_err(error, error_size, "kernel function missing in '%s'",
@@ -156,7 +160,7 @@ h3_gguf_metal_ctx *h3_gguf_metal_ctx_create(const char *shaders_source_path,
             [device newComputePipelineStateWithFunction:fn_iq1s error:&pe];
         if (!pipe_iq1s) {
             h3_gm_err(error, error_size, "pipeline (%s) failed: %s",
-                      H3_KERNEL_IQ1S, pe.localizedDescription.UTF8String);
+                      iq1s_name.UTF8String, pe.localizedDescription.UTF8String);
             [library release]; [device release];
             return NULL;
         }
@@ -194,6 +198,8 @@ h3_gguf_metal_ctx *h3_gguf_metal_ctx_create(const char *shaders_source_path,
         ctx->queue = queue;
         ctx->library = library;
         ctx->pipe_iq1s = pipe_iq1s;
+        ctx->iq1s_tok2 = use_tok2;
+        if (use_tok2) fprintf(stderr,"[h3-packed-iq1s-token-pair] two tokens per simdgroup dispatch\n");
         ctx->pipe_oracle = pipe_oracle;
         ctx->grid_buffer = grid;
         return ctx;
@@ -693,7 +699,9 @@ int h3_dit_mm_gguf(h3_gguf_metal_ctx *ctx,
                = tokens — same tiling as ggml-metal mul_mv non-split.
                dispatchThreadgroups carries the threadgroup size; there is
                no separate threads-per-threadgroup encoder setter. */
-            [enc dispatchThreadgroups:MTLSizeMake((n + 7) / 8, (NSUInteger)tokens, 1)
+            const NSUInteger token_groups = ctx->iq1s_tok2 ?
+                (NSUInteger)tokens/2 + (NSUInteger)tokens%2 : (NSUInteger)tokens;
+            [enc dispatchThreadgroups:MTLSizeMake((n + 7) / 8, token_groups, 1)
                threadsPerThreadgroup:MTLSizeMake(64, 1, 1)];
         }
         [enc endEncoding];
