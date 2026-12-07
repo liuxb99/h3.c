@@ -211,3 +211,21 @@ scale-add 維持 F32（各自 <20% 成本，先不動）。
   隨 SSD page cache 狀態浮動，不是引擎計算。
 * 120 s 挑戰：還差 2.5×。現況去噪裡 attention 佔 ~70%（n²），沒有 block-sparse
   attention 不可能到 120 s；下一個真正的槓桿是 sol-attn 的稀疏 kernel，而不是再砍 block。
+
+## 11. R54 — token-reduction 範圍擴大（2:48）→ 常駐單鏡 236.8 s
+
+`H3_TOKEN_REDUCTION_BLOCKS=2:48`（原本 4:30）＋ 40 blocks ＋ bf16 解碼：
+
+| 配置 | 去噪 | 解碼 | **常駐單鏡** |
+|---|---:|---:|---:|
+| 40 blocks、tr 4:30 | 217.7 s | 80.1 s | 297.8 s |
+| **40 blocks、tr 2:48** | **156.6 s** | **80.2 s** | **236.8 s** |
+
+* 交付：`delivery_tr48/r52_tr48_1344x768_124f.mp4`（1344×768、124f、24fps）。
+* 五格接觸表：空曠土路／草原場景，飛行員由遠走近並收在面罩特寫；主體與場景連貫，
+  未見 token-pairing 造成的可見崩壞（構圖與 45-block 版不同屬正常取樣差異）。
+* 冷啟 wall 738.99 s，但載入本身量到 **499 s**（同一個模型檔先前 103 s／218 s 都出現過）
+  —— SSD page cache 被其他工作擠掉時的 I/O 代價，不是引擎計算。
+* 去噪組成（依 22f/124f 雙點回歸估算）：GEMM ≈18 s/步、attention ≈8 s/步（40 blocks、
+  tr 2:48）。**attention 已不再是主項**，下一步要嘛把 qkv/fc1 也搬到 native int8
+  （現在是 BF16），要嘛接受 120 s 在現架構下不可達。
