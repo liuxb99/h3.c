@@ -1,0 +1,1 @@
+{"weights_bytes": 8289792, "lanes": 896, "rounded_outputs_changed": 159, "count_by_clean_t": [19, 25, 32, 16, 23, 24, 20], "max_absolute_bf16_output_delta": 0.00048828125}

@@ -214,13 +214,19 @@ static h3_gpu_tensor *time_embeddings(const h3_weight_store *weights,
         gpu, (size_t)rows * TIME_HIDDEN);
     h3_gpu_tensor *output = h3_gpu_tensor_new_f32(
         gpu, (size_t)rows * H3_DIT_TIME_DIM);
-    h3_gpu_tensor *bf16 = h3_gpu_tensor_new_bf16(
-        gpu, (size_t)rows * H3_DIT_TIME_DIM);
+    /* Pinned Diffusers MiniMax-H3 applies AdaLN SiLU in the timestep
+     * embedder's FP32 precision, then casts the activated result once.
+     * Leave the legacy path unchanged until the Pika recipe is validated. */
+    const char *precise_env = getenv("H3_PIKA_TIME_SILU_FP32");
+    int precise = precise_env && strcmp(precise_env, "1") == 0;
+    h3_gpu_tensor *pre_silu = precise
+        ? h3_gpu_tensor_new_f32(gpu, (size_t)rows * H3_DIT_TIME_DIM)
+        : h3_gpu_tensor_new_bf16(gpu, (size_t)rows * H3_DIT_TIME_DIM);
     h3_gpu_tensor *silu = h3_gpu_tensor_new_bf16(
         gpu, (size_t)rows * H3_DIT_TIME_DIM);
     h3_gpu_tensor *result = NULL;
     h3_gpu_tensor *all[] = {input, in_w, in_b, out_w, out_b, hidden,
-                            activated, output, bf16, silu};
+                            activated, output, pre_silu, silu};
     for (size_t index = 0; index < sizeof(all) / sizeof(*all); index++) {
         if (!all[index]) {
             if (!error || !*error)
@@ -239,14 +245,20 @@ static h3_gpu_tensor *time_embeddings(const h3_weight_store *weights,
                 error, error_size, "timestep SiLU") ||
         !gpu_op(gpu, h3_gpu_linear_f32(gpu, output, activated, out_w, out_b,
                                        rows, TIME_HIDDEN, H3_DIT_TIME_DIM),
-                error, error_size, "timestep output projection") ||
-        !gpu_op(gpu, h3_gpu_cast_f32_to_bf16(
-                        gpu, bf16, output, rows * H3_DIT_TIME_DIM),
-                error, error_size, "timestep BF16 cast") ||
-        !gpu_op(gpu, h3_gpu_silu_bf16(gpu, silu, bf16,
-                                      rows * H3_DIT_TIME_DIM),
-                error, error_size, "timestep AdaLN SiLU") ||
-        !gpu_op(gpu, h3_gpu_submit(gpu), error, error_size,
+                error, error_size, "timestep output projection")) goto cleanup;
+    const uint32_t elements = rows * H3_DIT_TIME_DIM;
+    if (precise) {
+        if (!gpu_op(gpu, h3_gpu_silu_f32(gpu, pre_silu, output, elements),
+                    error, error_size, "timestep AdaLN FP32 SiLU") ||
+            !gpu_op(gpu, h3_gpu_cast_f32_to_bf16(gpu, silu, pre_silu, elements),
+                    error, error_size, "activated timestep BF16 cast")) goto cleanup;
+    } else {
+        if (!gpu_op(gpu, h3_gpu_cast_f32_to_bf16(gpu, pre_silu, output, elements),
+                    error, error_size, "timestep BF16 cast") ||
+            !gpu_op(gpu, h3_gpu_silu_bf16(gpu, silu, pre_silu, elements),
+                    error, error_size, "timestep AdaLN BF16 SiLU")) goto cleanup;
+    }
+    if (!gpu_op(gpu, h3_gpu_submit(gpu), error, error_size,
                 "submit timestep embedding")) {
         goto cleanup;
     }
@@ -261,7 +273,7 @@ cleanup:
     free_tensor(&hidden);
     free_tensor(&activated);
     free_tensor(&output);
-    free_tensor(&bf16);
+    free_tensor(&pre_silu);
     free_tensor(&silu);
     return result;
 }

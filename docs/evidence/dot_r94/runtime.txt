@@ -1,0 +1,17 @@
+[H3_GGUF_MODEL] /Volumes/SSD2T/models/MiniMax-H3-gguf/minimax_h3_fl2va_pruned-IQ1_S.gguf: 532 tensors mapped, 208 IQ1_S weights resident (3.64 GiB packed), 102 adaln-table basis rows; DiT forward routed through GGUF Metal matmul (R01)
+[h3-packed-anchor-audit] step=0 sigma=1 n=6144 rms_ref=1.12870527 rms_in=0.991986563 rms_velocity=0.522076077 rms_x0=0.907870482 cos_input=-0.00487997396 cos_x0_first=0.0548202696 cos_x0_shifted_ref=0.0662656601 cos_x0_last=0.047079326 rel_x0_l2=1.24851302
+[h3-packed-anchor-audit] step=1 sigma=0.972972989 n=6144 rms_ref=1.12870527 rms_in=0.986222744 rms_velocity=0.500936002 rms_x0=0.908853024 cos_input=0.0270284182 cos_x0_first=0.0761891916 cos_x0_shifted_ref=0.0696021344 cos_x0_last=0.0526134531 rel_x0_l2=1.23518307
+[h3-packed-anchor-audit] step=2 sigma=0.923076928 n=6144 rms_ref=1.12870527 rms_in=0.925034702 rms_velocity=0.474639921 rms_x0=0.857291081 cos_input=0.0220194849 cos_x0_first=0.0599265559 cos_x0_shifted_ref=0.0486096122 cos_x0_last=0.0535609586 rel_x0_l2=1.21895885
+[h3-packed-anchor-audit] step=3 sigma=0.800000012 n=6144 rms_ref=1.12870527 rms_in=0.827615742 rms_velocity=0.442461074 rms_x0=0.813798779 cos_input=0.0307888747 cos_x0_first=0.0556382994 cos_x0_shifted_ref=0.0496873635 cos_x0_last=0.053416058 rel_x0_l2=1.19983885
+[h3-packed-anchor-audit] step=4 sigma=0.571428597 n=6144 rms_ref=1.12870527 rms_in=0.664183095 rms_velocity=0.415456153 rms_x0=0.704693707 cos_input=0.0250838688 cos_x0_first=0.0369467478 cos_x0_shifted_ref=0.0349865526 cos_x0_last=0.0446188146 rel_x0_l2=1.15916502
+[h3-packed-anchor-audit] step=5 sigma=0.333333343 n=6144 rms_ref=1.12870527 rms_in=0.577045671 rms_velocity=0.407649669 rms_x0=0.626571446 cos_input=0.0297686304 cos_x0_first=0.0327633696 cos_x0_shifted_ref=0.0280570374 cos_x0_last=0.0626601895 rel_x0_l2=1.12773545
+       89.61 real        28.36 user        10.36 sys
+         28089188352  maximum resident set size
+          8872678112  peak memory footprint
+b275c506b48011ed85e675017b1494655d99fd6e7bd3f8198f8de03f7c5f12d1
+016c6cce5e0a3195fdf88dcc916e53799944b8d0ecf084cdfff232ebfbb76345
+8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c  .local-r94-time-silu/health.before.json
+8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c  .local-r94-time-silu/health.after.json
+vm.swapusage: total = 66560.00M  used = 65530.06M  free = 1029.94M  (encrypted)
+vm.swapusage: total = 66560.00M  used = 65522.06M  free = 1037.94M  (encrypted)
+free guard minimum 91%
