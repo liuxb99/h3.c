@@ -1,6 +1,7 @@
 #include "h3_weights.h"
 
 #include <dirent.h>
+#include <math.h>
 #include <errno.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -453,6 +454,235 @@ int h3_weight_quant_info(const h3_weight_store *store, const char *name,
     return 1;
 }
 
+
+/* ---- R64: NVFP4-AWQ payloads -------------------------------------------
+ * The released Comfy NVFP4 text encoder stores, per linear:
+ *   <stem>.weight           U8  [rows, cols/2]  two E2M1 codes per byte,
+ *                                               high nibble first
+ *   <stem>.weight_scale     F8_E4M3            block=16, cuBLAS 128x4
+ *                                              blocked (tiled) layout
+ *   <stem>.weight_scale_2   F32  scalar
+ *   <stem>.pre_quant_scale  BF16 [cols]        optional AWQ smoothing factor
+ * Semantics (verified against the bf16 text encoder, tools/probe_nvfp4_te.py,
+ * cos 0.9943 / 0.9856):
+ *   W[r,c] = e2m1(code) * weight_scale[r, c/16] * weight_scale_2
+ *            * pre_quant_scale[c]
+ * i.e. the file carries W/s, so multiplying by s yields the deployable weight
+ * and no activation rescaling is needed at run time. */
+
+static inline float h3_bf16_to_f32(uint16_t value) {
+    uint32_t bits = (uint32_t)value << 16;
+    float out;
+    memcpy(&out, &bits, sizeof out);
+    return out;
+}
+
+static inline uint16_t h3_f32_to_bf16(float value) {
+    uint32_t bits;
+    memcpy(&bits, &value, sizeof bits);
+    uint32_t rounding = 0x7fffu + ((bits >> 16) & 1u);
+    return (uint16_t)((bits + rounding) >> 16);
+}
+
+static const float h3_e2m1[16] = {
+    0.0f, 0.5f, 1.0f, 1.5f, 2.0f, 3.0f, 4.0f, 6.0f,
+    -0.0f, -0.5f, -1.0f, -1.5f, -2.0f, -3.0f, -4.0f, -6.0f
+};
+
+static float h3_e4m3_to_f32(uint8_t value) {
+    int sign = (value >> 7) & 1;
+    int exponent = (value >> 3) & 0xF;
+    int mantissa = value & 7;
+    float out;
+    if (exponent == 0) out = (float)mantissa * (1.0f / 512.0f);
+    else out = ldexpf(1.0f + (float)mantissa / 8.0f, exponent - 7);
+    return sign ? -out : out;
+}
+
+/* Inverse of comfy_kitchen.float_utils.to_blocked for a (rows, cols) matrix. */
+static void nvfp4_unblock(const uint8_t *blocked, uint32_t rows,
+                          uint32_t cols, float *out) {
+    uint32_t row_blocks = (rows + 127u) / 128u;
+    uint32_t col_blocks = (cols + 3u) / 4u;
+    for (uint32_t rb = 0; rb < row_blocks; rb++)
+        for (uint32_t cb = 0; cb < col_blocks; cb++)
+            for (uint32_t r = 0; r < 128u; r++)
+                for (uint32_t c = 0; c < 4u; c++) {
+                    uint32_t row = rb * 128u + r;
+                    uint32_t col = cb * 4u + c;
+                    if (row >= rows || col >= cols) continue;
+                    /* comfy's to_blocked transposes an (N,32,4,4) view to
+                       (N,4,32,4) and then materialises it as
+                       (nrb, ncb, 4, 32, 4); element (rb, cb, r, c) therefore
+                       lives at ((rb*ncb+cb)*32 + r%32)*16 + (r/32)*4 + c. */
+                    size_t index = (((size_t)rb * col_blocks + cb) * 32u +
+                                    (uint32_t)(r % 32u)) * 16u +
+                                   (size_t)(r / 32u) * 4u + c;
+                    out[(size_t)row * cols + col] = h3_e4m3_to_f32(blocked[index]);
+                }
+}
+
+static int sidecar_format_contains(const h3_weight_store *store,
+                                   const char *name, const char *needle) {
+    const h3_st_header *header = NULL;
+    char sidecar[1024];
+    /* Resolve the weight first: single-file checkpoints drop the
+       language-model prefix, and the sidecars use the on-disk spelling. */
+    const h3_st_tensor *weight = h3_weight_find(store, name, &header);
+    const char *canonical = weight ? weight->name : name;
+    sidecar_name_for(canonical, sidecar, sizeof sidecar);
+    const h3_st_tensor *tensor = h3_weight_find(store, sidecar, &header);
+    if (!tensor) return 0;
+    uint64_t bytes = tensor->data_end - tensor->data_begin;
+    if (!bytes || bytes > 4096) return 0;
+    char buffer[4097];
+    if (h3_st_read_data(header, tensor, buffer, (size_t)bytes, NULL,
+                        0) != 1) return 0;
+    buffer[bytes] = '\0';
+    return strstr(buffer, needle) != NULL;
+}
+
+static h3_gpu_tensor *nvfp4_load_bf16(const h3_weight_store *store,
+                                      h3_gpu *gpu, const char *name,
+                                      uint64_t rows, uint64_t cols,
+                                      char *error, size_t error_size) {
+    const h3_st_header *header = NULL;
+    const h3_st_tensor *weight = h3_weight_find(store, name, &header);
+    if (!weight || weight->dtype != H3_DTYPE_U8) {
+        fail(error, error_size, "%s: nvfp4 weight missing", name);
+        return NULL;
+    }
+    uint64_t weight_bytes = weight->data_end - weight->data_begin;
+    if (weight_bytes != rows * (cols / 2u)) {
+        fail(error, error_size, "%s: nvfp4 weight has %llu bytes, expected %llu",
+             name, (unsigned long long)weight_bytes,
+             (unsigned long long)(rows * (cols / 2u)));
+        return NULL;
+    }
+    char stem[1024], scale_name[1024], scale2_name[1024], pre_name[1024];
+    const char *canonical = weight->name ? weight->name : name;
+    size_t canonical_length = strlen(canonical);
+    if (canonical_length <= 7) {
+        fail(error, error_size, "%s: malformed nvfp4 tensor name", name);
+        return NULL;
+    }
+    snprintf(stem, sizeof stem, "%.*s", (int)(canonical_length - 7), canonical);
+    snprintf(scale_name, sizeof scale_name, "%s.weight_scale", stem);
+    snprintf(scale2_name, sizeof scale2_name, "%s.weight_scale_2", stem);
+    snprintf(pre_name, sizeof pre_name, "%s.pre_quant_scale", stem);
+    const h3_st_header *scale_header = NULL, *scale2_header = NULL,
+        *pre_header = NULL;
+    const h3_st_tensor *scale = h3_weight_find(store, scale_name, &scale_header);
+    const h3_st_tensor *scale2 = h3_weight_find(store, scale2_name,
+                                                &scale2_header);
+    if (!scale || !scale2 || scale2->dtype != H3_DTYPE_F32) {
+        fail(error, error_size, "%s: nvfp4 sidecars missing", name);
+        return NULL;
+    }
+    const h3_st_tensor *pre = h3_weight_find(store, pre_name, &pre_header);
+    uint8_t *codes = malloc((size_t)weight_bytes);
+    size_t scale_bytes = (size_t)(scale->data_end - scale->data_begin);
+    uint8_t *scale_raw = malloc(scale_bytes);
+    float scale2_value = 0.0f;
+    float *scales = NULL;
+    uint16_t *pre_raw = NULL;
+    float *output = NULL;
+    h3_gpu_tensor *tensor = NULL;
+    uint64_t scale_rows = scale->shape[0], scale_cols = scale->shape[1];
+    uint64_t blocks = cols / 16u;
+    uint64_t expected_cols = (blocks + 3u) / 4u * 4u;
+    if (!codes || !scale_raw) {
+        fail(error, error_size, "%s: out of memory reading nvfp4 payload", name);
+        goto done;
+    }
+    if (h3_st_read_data(header, weight, codes, (size_t)weight_bytes, error,
+                        error_size) != 1 ||
+        h3_st_read_data(scale_header, scale, scale_raw, scale_bytes, error,
+                        error_size) != 1 ||
+        h3_st_read_data(scale2_header, scale2, &scale2_value,
+                        sizeof scale2_value, error, error_size) != 1)
+        goto done;
+    if (scale_rows < rows || scale_cols < expected_cols) {
+        fail(error, error_size, "%s: nvfp4 scale shape %llux%llu too small",
+             name, (unsigned long long)scale_rows,
+             (unsigned long long)scale_cols);
+        goto done;
+    }
+    scales = malloc((size_t)(rows * 1u) * (size_t)blocks * sizeof(*scales));
+    pre_raw = malloc((size_t)cols * sizeof(*pre_raw));
+    output = malloc((size_t)(rows * cols) * sizeof(*output));
+    if (!scales || !pre_raw || !output) {
+        fail(error, error_size, "%s: out of memory dequantizing nvfp4", name);
+        goto done;
+    }
+    /* The stored scale tensor is the padded blocked layout: unblock it into a
+       compact rows x (cols/16 rounded up to 4) float table. */
+    nvfp4_unblock(scale_raw, (uint32_t)rows, (uint32_t)blocks, scales);
+    if (pre) {
+        if (pre->dtype != H3_DTYPE_BF16 ||
+            h3_st_tensor_elements(pre) != cols) {
+            fail(error, error_size, "%s: nvfp4 pre_quant_scale mismatch", name);
+            goto done;
+        }
+        if (h3_st_read_data(pre_header, pre, pre_raw,
+                            (size_t)cols * sizeof(*pre_raw), error,
+                            error_size) != 1)
+            goto done;
+    }
+    for (uint64_t row = 0; row < rows; row++) {
+        const uint8_t *row_codes = codes + (size_t)row * (cols / 2u);
+        const float *row_scales = scales + (size_t)row * blocks;
+        float *row_out = output + (size_t)row * cols;
+        for (uint64_t block = 0; block < blocks; block++) {
+            float block_scale = row_scales[block] * scale2_value;
+            for (uint64_t inner = 0; inner < 16; inner++) {
+                uint64_t column = block * 16u + inner;
+                uint8_t byte = row_codes[column >> 1];
+                uint8_t code = (column & 1u) ? (byte & 0x0F) : (byte >> 4);
+                float value = h3_e2m1[code] * block_scale;
+                if (pre) value *= h3_bf16_to_f32(pre_raw[column]);
+                row_out[column] = value;
+            }
+        }
+    }
+    if (getenv("H3_NVFP4_DEBUG")) {
+        double acc = 0.0;
+        size_t limit = (size_t)(rows * cols);
+        if (limit > 100000u) limit = 100000u;
+        for (size_t index = 0; index < limit; index++)
+            acc += (double)output[index] * output[index];
+        fprintf(stderr,
+                "nvfp4dbg %s rows=%llu cols=%llu sum2=%.9g v=%.6g %.6g %.6g %.6g"
+                " r1=%.6g %.6g\n",
+                canonical, (unsigned long long)rows,
+                (unsigned long long)cols, acc, output[0], output[1],
+                output[2], output[3],
+                cols < 100000u ? output[cols] : 0.0f,
+                cols + 1 < 100000u ? output[cols + 1] : 0.0f);
+    }
+    {
+        uint16_t *packed = malloc((size_t)(rows * cols) * sizeof(*packed));
+        if (!packed) {
+            fail(error, error_size, "%s: out of memory packing nvfp4", name);
+            goto done;
+        }
+        for (uint64_t index = 0; index < rows * cols; index++)
+            packed[index] = h3_f32_to_bf16(output[index]);
+        tensor = h3_gpu_tensor_from_bf16(gpu, packed, (size_t)(rows * cols));
+        free(packed);
+        if (!tensor)
+            fail(error, error_size, "cannot upload %s: %s", name,
+                 h3_gpu_error(gpu));
+    }
+done:
+    free(codes);
+    free(scale_raw);
+    free(scales);
+    free(pre_raw);
+    free(output);
+    return tensor;
+}
+
 static h3_gpu_tensor *load_tensor(const h3_weight_store *store, h3_gpu *gpu,
                                   const char *name, int ndim,
                                   const uint64_t *shape, h3_dtype dtype,
@@ -522,6 +752,17 @@ static h3_gpu_tensor *load_tensor(const h3_weight_store *store, h3_gpu *gpu,
             if (error && error[0]) return NULL;  /* iq1_s refusal etc. */
         }
         fail(error, error_size, "required weight is absent: %s", name);
+        return NULL;
+    }
+    /* R64: NVFP4-AWQ payload (U8 packed fp4 + F8 block scales).  A BF16
+       request dequantises on the host; raw I8/U8 requests never take this
+       path. */
+    if (dtype == H3_DTYPE_BF16 && tensor->dtype == H3_DTYPE_U8 &&
+        ndim == 2 &&
+        sidecar_format_contains(store, name, "nvfp4")) {
+        h3_gpu_tensor *dequantized = nvfp4_load_bf16(
+            store, gpu, name, shape[0], shape[1], error, error_size);
+        if (dequantized) return dequantized;
         return NULL;
     }
     if (tensor->dtype != dtype || tensor->ndim != ndim) {
@@ -666,6 +907,11 @@ h3_gpu_tensor *h3_weight_load_bf16_auto(const h3_weight_store *store,
             if (error) error[0] = '\0';  /* fall through to native */
         }
     }
+    /* R64: NVFP4-AWQ linears dequantise on the host; int8_tensorwise and
+       convrot payloads keep the GPU dequant path below. */
+    if (sidecar_format_contains(store, name, "nvfp4"))
+        return nvfp4_load_bf16(store, gpu, name, rows, columns, error,
+                               error_size);
     uint32_t groupsize = 0;
     int convrot = 0;
     if (!h3_weight_quant_info(store, name, &groupsize, &convrot, error,

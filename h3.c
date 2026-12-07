@@ -1127,8 +1127,13 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
     int ref_aux = ref2va && !ctx->single_file_layout;
     char *tokenizer_path = h3_path(ctx->model_dir, ref_aux ?
         "Ref2VA/tokenizer/tokenizer.json" : "FL2VA/tokenizer/tokenizer.json");
-    char *text_path = h3_path(ctx->model_dir, ref_aux ?
-        "Ref2VA/text_encoder" : "FL2VA/text_encoder");
+    /* R64: H3_TE_DIR overrides the text-encoder directory so the official
+       NVFP4-AWQ encoder (or any other store) can be bound without moving
+       files around. */
+    const char *te_override = getenv("H3_TE_DIR");
+    char *text_path = te_override && *te_override ? strdup(te_override) :
+        h3_path(ctx->model_dir, ref_aux ?
+            "Ref2VA/text_encoder" : "FL2VA/text_encoder");
     char *dit_path = h3_path(ctx->model_dir, ref_aux ?
         "Ref2VA/transformer" : ctx->dit_weights_relative);
     char *vae_path = h3_path(ctx->model_dir, ref_aux ?

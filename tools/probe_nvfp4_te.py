@@ -122,6 +122,10 @@ def main():
     # bf16 text-encoder shards carry the language-model prefix.
     probes = ["layers.0.mlp.down_proj.weight",
               "layers.0.self_attn.q_proj.weight",
+              "layers.0.self_attn.k_proj.weight",
+              "layers.0.self_attn.v_proj.weight",
+              "layers.0.self_attn.o_proj.weight",
+              "layers.0.mlp.up_proj.weight",
               "layers.0.mlp.gate_proj.weight"]
     ok = True
     for suffix in probes:

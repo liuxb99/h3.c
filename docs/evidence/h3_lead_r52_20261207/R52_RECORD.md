@@ -459,3 +459,30 @@ denoise 8.685 s ｜ video VAE decoder 34.127 s ｜ wrote smoke_22f.mp4
   但每步要重讀 34 GB（352 MB/s 實測）→ 6 步 ≈580 s。
 * SelfLift：見上。
 * NVFP4 TE：語義已解（§19），但只省 TE 讀取 I/O，生產線用 cond 重播 → 零收益。
+
+## 21. R64 — NVFP4 TE 接進引擎（官方 15.7 GB 編碼器可直接載入）
+
+### 源碼
+* `h3_weights.c`：新增 NVFP4-AWQ 反量化（E2M1 LUT、F8_E4M3、**comfy `to_blocked` 的
+  精確反排列**、`scale_2`、可選 `pre_quant_scale`）；`h3_weight_load_bf16_auto` 與
+  `load_tensor` 兩條入口都會走它，`int8_tensorwise`（例如 embed_tokens）照舊走 GPU dequant。
+* `h3.c`：`H3_TE_DIR` 可覆寫 text encoder 目錄 → 直接指向官方 NVFP4 檔所在資料夾。
+* `h3_text_encoder.c`：2-D 權重改走 auto loader（才能吃到量化 payload）。
+* 除錯工具：`H3_NVFP4_DEBUG=1` 印出每個張量的 sum2/前幾個值，用來對 Python oracle。
+
+### 驗證
+| 項目 | 結果 |
+|---|---|
+| 單張量 vs bf16 oracle（7 個 layer-0 線性） | cos 0.9567–0.9951（`tools/probe_nvfp4_te.py` rc=0） |
+| C 實作 vs Python 參考 | sum2 與 row0/row1 前值**逐位相同**（201.024567） |
+| cond 重播對照 | `cond_video_rows` cos **1.0000**（參考圖 latent 不受 TE 影響）；`cond_text_values` cos 0.8333 |
+| 端到端 | 用 NVFP4-TE 的 cond 生成 1344×768×124 六步影片：飛行員雨街推近、面罩光條清楚（`nvfp4_te/strip5.png`） |
+
+### 判定（誠實）
+* 能力面：引擎現在**可以直接吃官方 NVFP4-AWQ TE**，不必先轉 bf16 —— 這是 ODA 技術棧
+  最後一個未接的資產。
+* 效能面：**沒有變快**。TE 載入仍是 ~5–6 分鐘：讀取從 62 GB 降到 15.7 GB，但 31G 參數的
+  host 反量化是 CPU-bound，兩者相抵。要真正提速得把 fp4 dequant 放進 GPU kernel。
+* 前置條件：`H3_QWEN_PREFETCH=0`（prefetch lane 直接以 bf16 讀檔，不支援量化 payload）。
+* 文字條件 cos 0.833 是 4-bit TE 的量化差異，端到端畫面仍正確；生產線用 bf16 TE 的
+  cond 重播時完全不受影響。

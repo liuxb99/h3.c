@@ -119,16 +119,18 @@ static h3_gpu_tensor *load_1d(load_context *load, const char *name,
                               uint64_t width) {
     uint64_t shape[] = {width};
     return defer(load, h3_weight_load_bf16(load->store, load->gpu, name, 1,
-                                            shape, load->error,
-                                            load->error_size));
+                                           shape, load->error,
+                                           load->error_size));
 }
 
 static h3_gpu_tensor *load_2d(load_context *load, const char *name,
                               uint64_t rows, uint64_t columns) {
     uint64_t shape[] = {rows, columns};
-    return defer(load, h3_weight_load_bf16(load->store, load->gpu, name, 2,
-                                            shape, load->error,
-                                            load->error_size));
+    /* 2-D TE weights may be quantised (int8_tensorwise embeddings, NVFP4
+       linears): the auto loader picks the right dequant. */
+    return defer(load, h3_weight_load_bf16_auto(load->store, load->gpu, name,
+                                                rows, columns, load->error,
+                                                load->error_size));
 }
 
 static int text_prefetch_threads(void) {
