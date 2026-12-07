@@ -1,0 +1,46 @@
+{
+    "programs": [
+
+    ],
+    "stream_groups": [
+
+    ],
+    "streams": [
+        {
+            "codec_name": "h264",
+            "width": 256,
+            "height": 256,
+            "avg_frame_rate": "24/1",
+            "nb_read_frames": "22"
+        },
+        {
+            "codec_name": "aac",
+            "avg_frame_rate": "0/0",
+            "nb_read_frames": "29"
+        }
+    ]
+}
+3a5c6f215fbd1929e01fd2d5d7523d6f88e00711b5b8d1713abb59d8faebdf2e  ref_pilot_profile.png
+45b38e83e5fa6f325835f88c1c05231123b640a6e83bcb0ae793310afc71f324  h3
+8d25747f171f226e90af1789e4af67d81fed5afeca344d23ac396fd035ccbff7  matched.mp4
+9ebcc8732364ae799a6e498ab04c2a65c3514f035e65bd844aeb5dc5cb9b1b0e  strip.png
+[h3-packed-bf16-view] sample FC1 scratch_elided=40427520 input_copy_elided=7580160 output_copy_elided=40427520 bytes
+[h3-packed-f32-view] sample FC1 separate_host_alloc_elided=15160320 upload_copy_elided=15160320 bytes
+       89.77 real        30.88 user        12.03 sys
+         28091760640  maximum resident set size
+          8737089016  peak memory footprint
+Strata read-only health SHA256: 8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c
+live packed max relative L2 vs CPU 1.0917444506011918e-07
+live post-adapter max relative L2 vs CPU 0.0 values 2304
+blocks.0.attn.qkv_proj.weight 5.52580973783719e-08 0.0
+blocks.0.attn.out_proj.weight 7.54710179433982e-08 0.0
+blocks.0.mlp.fc1.weight 7.117163468429922e-08 0.0
+blocks.0.mlp.fc2.weight 9.598561078430548e-08 0.0
+blocks.25.attn.qkv_proj.weight 7.212102147409518e-08 0.0
+blocks.25.attn.out_proj.weight 7.998745142430045e-08 0.0
+blocks.25.mlp.fc1.weight 5.6075163527108365e-08 0.0
+blocks.25.mlp.fc2.weight 9.983719702223323e-08 0.0
+blocks.49.attn.qkv_proj.weight 4.8601850837605265e-08 0.0
+blocks.49.attn.out_proj.weight 5.856091096080154e-08 0.0
+blocks.49.mlp.fc1.weight 5.650525802565866e-08 0.0
+blocks.49.mlp.fc2.weight 1.0917444506011918e-07 0.0

@@ -3059,10 +3059,17 @@ static int dit_gguf_stage(h3_dit *dit, const char *engine_name,
     const int direct = view && !strcmp(view, "1");
     uint16_t *owned = direct ? NULL : malloc(bf16_count * sizeof *owned);
     uint16_t *bf16 = owned;
-    float *act_f32 = malloc(in_count * sizeof *act_f32);
+    const char *in_view = getenv("H3_PACKED_F32_UPLOAD_VIEW");
+    const int stage_input = in_view && !strcmp(in_view, "1");
+    float *act_f32 = stage_input ?
+        h3_gguf_metal_stage_input(dit->gguf_metal, in_count) :
+        malloc(in_count * sizeof *act_f32);
     if ((!direct && !owned) || !act_f32) {
         fail(error, error_size, "GGUF stage %s: out of memory", label);
-        free(owned); free(act_f32);
+        free(owned);
+        if (stage_input && act_f32)
+            h3_gguf_metal_release_stage_input(dit->gguf_metal);
+        else if (!stage_input) free(act_f32);
         return 0;
     }
     int ok = 0;
@@ -3094,6 +3101,11 @@ static int dit_gguf_stage(h3_dit *dit, const char *engine_name,
         uint32_t bits = (uint32_t)source[index] << 16;
         memcpy(&act_f32[index], &bits, sizeof bits);
     }
+    if (stage_input && dit->dump_step == 0 &&
+        !strcmp(engine_name,"blocks.0.mlp.fc1.weight"))
+        fprintf(stderr, "[h3-packed-f32-view] sample FC1 "
+                "separate_host_alloc_elided=%zu upload_copy_elided=%zu bytes\n",
+                in_count*sizeof(float), in_count*sizeof(float));
     if (!h3_dit_mm_gguf(dit->gguf_metal, weight, act_f32, (int)tokens,
                         NULL, error, error_size)) {
         if (error && error_size && !error[0])
@@ -3136,7 +3148,9 @@ static int dit_gguf_stage(h3_dit *dit, const char *engine_name,
     }
     ok = 1;
 done:
-    free(owned); free(act_f32);
+    free(owned);
+    if (stage_input) h3_gguf_metal_release_stage_input(dit->gguf_metal);
+    else free(act_f32);
     return ok;
 }
 

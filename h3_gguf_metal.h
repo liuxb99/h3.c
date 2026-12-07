@@ -69,6 +69,12 @@ const h3_gguf_metal_weight *h3_gguf_metal_weight_bind_copy(
     h3_gguf_metal_ctx *ctx, const h3_gguf_tensor *tensor,
     const void *payload, char *error, size_t error_size);
 
+/* Borrow transient shared F32 input storage for a single synchronous stage.
+ * Commit via h3_dit_mm_gguf with the exact returned pointer and size, then
+ * release after any CPU reader. No second upload or retained high-water cache. */
+float *h3_gguf_metal_stage_input(h3_gguf_metal_ctx *ctx, size_t elements);
+void h3_gguf_metal_release_stage_input(h3_gguf_metal_ctx *ctx);
+
 /* The dispatcher: picks {kernel, pipeline} from the bound tensor's GGUF
    type metadata (h3_gguf_kernel_lookup), validates kernel-specific
    geometry, then computes dst[tokens][n] (token-major f32) = act @ Wᵀ.

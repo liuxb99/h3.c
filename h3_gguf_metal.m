@@ -91,6 +91,8 @@ struct h3_gguf_metal_ctx {
     id<MTLComputePipelineState> pipe_oracle;
     id<MTLBuffer> grid_buffer;  /* iq1s codebook, constant buffer 4 (+1) */
     id<MTLBuffer> out_buffer;   /* grow cache for matmul outputs (+1/nil) */
+    id<MTLBuffer> stage_input;  /* transient shared F32 input (+1/nil) */
+    size_t stage_input_count;
     uint64_t out_capacity;      /* floats */
     h3_mmap_region *regions;
     size_t region_count, region_cap;
@@ -198,7 +200,30 @@ h3_gguf_metal_ctx *h3_gguf_metal_ctx_create(const char *shaders_source_path,
     }
 }
 
+float *h3_gguf_metal_stage_input(h3_gguf_metal_ctx *ctx, size_t elements) {
+    if (!ctx || ctx->stage_input || !elements ||
+        elements > SIZE_MAX/sizeof(float)) return NULL;
+    ctx->stage_input = [ctx->device newBufferWithLength:elements*sizeof(float)
+                                               options:MTLResourceStorageModeShared];
+    if (!ctx->stage_input) return NULL;
+    void *contents = ctx->stage_input.contents;
+    if (!contents) {
+        h3_gguf_metal_release_stage_input(ctx);
+        return NULL;
+    }
+    ctx->stage_input_count = elements;
+    return contents;
+}
+
+void h3_gguf_metal_release_stage_input(h3_gguf_metal_ctx *ctx) {
+    if (!ctx) return;
+    [ctx->stage_input release];
+    ctx->stage_input = nil;
+    ctx->stage_input_count = 0;
+}
+
 void h3_gguf_metal_ctx_destroy(h3_gguf_metal_ctx *ctx) {
+    h3_gguf_metal_release_stage_input(ctx);
     if (!ctx) return;
     @autoreleasepool {
         /* noCopy buffers carry deallocator:nil — release them first, then
@@ -560,9 +585,18 @@ int h3_dit_mm_gguf(h3_gguf_metal_ctx *ctx,
         id<MTLComputeCommandEncoder> enc = nil;
         float *tmp_expand = NULL;
 
-        act_buffer = [ctx->device newBufferWithBytes:activations
-                             length:(NSUInteger)((uint64_t)tokens * k *
-                                                  sizeof(float)) options:0];
+        const size_t act_count = (size_t)tokens * (size_t)k;
+        if (ctx->stage_input && activations == ctx->stage_input.contents) {
+            if (act_count != ctx->stage_input_count) {
+                h3_gm_err(error, error_size, "staged activation size mismatch");
+                goto cleanup;
+            }
+            act_buffer = [ctx->stage_input retain];
+        } else {
+            act_buffer = [ctx->device newBufferWithBytes:activations
+                                length:(NSUInteger)(act_count*sizeof(float))
+                                               options:0];
+        }
         if (!act_buffer) {
             h3_gm_err(error, error_size, "activation upload failed (tokens=%d k=%d)",
                       tokens, k);
