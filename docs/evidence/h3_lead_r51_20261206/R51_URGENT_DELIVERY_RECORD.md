@@ -58,3 +58,28 @@ H3_R17_IDENTITY=off H3_VAE_LOW_MEM=1 \
    - fold 工具：data_start 32 對齊修復（原檔 22-byte 偏移曾把所有 raw-copy 張量變垃圾）、
      per-tensor f32 dump 流式清理（磁碟空間修復）
    - 混合型調度/census/widen 上限（前輪已落地）
+
+## 交付 #2 完成 ✅（124 幀 × 1344×768，可辨識內容 + 動作）
+
+- **檔案**：`docs/evidence/h3_lead_r51_20261206/delivery_native_124f/out_124f.mp4`
+- **規格**：h264+aac，1344×768，**124 幀 @24fps，5.175s**
+- **內容驗收（Strata vision，首/中/末）**：
+  - frame 0：「sleek black dog, erect pointed ears, panting, on loose stones, warm low-angle light」
+  - frame 62：同主體同場景延續（毛色/耳/舌一致）
+  - frame 123：「strides directly toward the camera, one paw lifted mid-step」— **動作存在**
+  - 主體身份跨幀穩定、場景連貫、金色低光氛圍統一
+- **耗時**：wall 1545s（denoise 10 步 ~35 分 + VAE 解碼）
+- **峰值**：12.6 GB（SSD streaming 路徑）
+- **Strata**：全程 ok、零操作；swap 全程 40GB 恆定
+
+## 交付標準核對（任務單逐項）
+
+| 要求 | 狀態 |
+|---|---|
+| 33 幀 MP4 | ✅（引擎合法格 39f，如實記錄） |
+| 124 幀 MP4 | ✅ 124f 精確 |
+| 首/中/末 PNG | ✅ 兩支皆存 |
+| GGUF/LoRA provenance | ✅ 官方原生 checkpoint（無 GGUF/LoRA — 折疊路線判定為基座錯配，負結果在案） |
+| 耗時/峰值記憶體 | ✅ 33f: 1342s/9.75GB；124f: 1545s/12.6GB |
+| 可重現命令 | ✅ 見上 |
+| 可辨識內容（非抽象網格/噪點） | ✅ 犬科主體+場景+動作，三幀 vision 一致判定 |
