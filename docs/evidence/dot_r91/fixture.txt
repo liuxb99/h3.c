@@ -1,0 +1,6 @@
+[h3-fl2va-center-crop] source=11x6 crop=6x6+2+0 canvas=6x6
+[h3-fl2va-center-crop] source=6x13 crop=6x6+0+4 canvas=6x6
+[h3-fl2va-center-crop] source=6x6 crop=6x6+0+0 canvas=6x6
+11x6 cropped 6x6 starting (2,0): max error 1.49011612e-08 across 108 channels
+6x13 cropped 6x6 starting (0,4): max error 2.98023224e-08 across 108 channels
+6x6 cropped 6x6 starting (0,0): max error 1.49011612e-08 across 108 channels

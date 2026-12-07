@@ -163,6 +163,11 @@ static int h3_sample_keyframe_posterior(int ref2va) {
     return !ref2va && mode && strcmp(mode, "1") == 0;
 }
 
+static int h3_center_crop_keyframe(int ref2va) {
+    const char *mode=getenv("H3_FL2VA_CENTER_CROP");
+    return !ref2va && mode && !strcmp(mode,"1");
+}
+
 static char *h3_conditioning_key(const char *prompt, const h3_params *params,
                                  int render_width, int render_height,
                                  int ref2va) {
@@ -177,6 +182,8 @@ static char *h3_conditioning_key(const char *prompt, const h3_params *params,
         !h3_key_file(&key, "last", params->last_frame)) goto failed;
     if (h3_sample_keyframe_posterior(ref2va) &&
         !h3_key_append(&key, "|native-keyframe-posterior-seed42-f16-v1")) goto failed;
+    if (h3_center_crop_keyframe(ref2va) &&
+        !h3_key_append(&key,"|fl2va-center-crop-source-first-v1")) goto failed;
     for (size_t index = 0; index < params->reference_count; index++) {
         const h3_reference *reference = &params->references[index];
         if (!h3_key_append(&key, "|ref=%d:%d", reference->kind,
@@ -1666,7 +1673,8 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
             keyframes[keyframe_count++] = 0;
             if (!h3_ffmpeg_read_image_f32(
                     params->first_frame, render_width, render_height,
-                    H3_IMAGE_FIT_STRETCH, &condition_pixels[visual_count],
+                    h3_center_crop_keyframe(ref2va) ?
+                        H3_IMAGE_FIT_CENTER_CROP_FIRST : H3_IMAGE_FIT_STRETCH, &condition_pixels[visual_count],
                     detail, sizeof(detail))) {
                 h3_set_error(ctx, "%s", detail);
                 goto cleanup;
@@ -1680,7 +1688,8 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
             keyframes[keyframe_count++] = temporal.frame_count - 1;
             if (!h3_ffmpeg_read_image_f32(
                     params->last_frame, render_width, render_height,
-                    H3_IMAGE_FIT_COVER, &condition_pixels[visual_count],
+                    h3_center_crop_keyframe(ref2va) ?
+                        H3_IMAGE_FIT_CENTER_CROP_FIRST : H3_IMAGE_FIT_COVER, &condition_pixels[visual_count],
                     detail, sizeof(detail))) {
                 h3_set_error(ctx, "%s", detail);
                 goto cleanup;

@@ -150,13 +150,21 @@ int h3_ffprobe_visual_size(const char *path, int *width, int *height,
     return 1;
 }
 
+/* Nearest, ties to even, on positive integer ratios; no dependence on the
+   calling process's floating-point rounding mode. */
+static int h3_ratio_round_even(int64_t n, int64_t d) {
+    const int64_t q=n/d, r=n%d;
+    return (int)(q + (2*r>d || (2*r==d && q%2!=0)));
+}
+
 int h3_ffmpeg_read_image_f32(const char *path, int width, int height,
                              h3_image_fit fit, float **pixels,
                              char *error, size_t error_size) {
     if (error && error_size) error[0] = '\0';
     if (pixels) *pixels = NULL;
     if (!path || !*path || !pixels || width < 1 || height < 1 ||
-        (fit != H3_IMAGE_FIT_STRETCH && fit != H3_IMAGE_FIT_COVER)) {
+        (fit != H3_IMAGE_FIT_STRETCH && fit != H3_IMAGE_FIT_COVER &&
+         fit != H3_IMAGE_FIT_CENTER_CROP_FIRST)) {
         fail(error, error_size, "invalid FFmpeg image input arguments");
         return 0;
     }
@@ -171,6 +179,9 @@ int h3_ffmpeg_read_image_f32(const char *path, int width, int height,
         return 0;
     }
     size_t bytes = area * 3;
+    int src_w=0, src_h=0;
+    if (fit == H3_IMAGE_FIT_CENTER_CROP_FIRST &&
+        !h3_ffprobe_visual_size(path,&src_w,&src_h,error,error_size)) return 0;
     uint8_t *rgb = malloc(bytes);
     float *channel_major = malloc(bytes * sizeof(*channel_major));
     if (!rgb || !channel_major) {
@@ -183,6 +194,20 @@ int h3_ffmpeg_read_image_f32(const char *path, int width, int height,
     if (fit == H3_IMAGE_FIT_STRETCH) {
         snprintf(filter, sizeof(filter), "scale=%d:%d:flags=lanczos",
                  width, height);
+    } else if (fit == H3_IMAGE_FIT_CENTER_CROP_FIRST) {
+        int cw=src_w,ch=src_h;
+        if ((int64_t)src_w*height > (int64_t)src_h*width)
+            cw=h3_ratio_round_even((int64_t)src_h*width,height);
+        else
+            ch=h3_ratio_round_even((int64_t)src_w*height,width);
+        if (cw<1) cw=1;
+        if (ch<1) ch=1;
+        const int x=h3_ratio_round_even(src_w-cw,2);
+        const int y=h3_ratio_round_even(src_h-ch,2);
+        snprintf(filter,sizeof filter,"format=rgb24,crop=%d:%d:%d:%d:exact=1,"
+                 "scale=%d:%d:flags=lanczos",cw,ch,x,y,width,height);
+        fprintf(stderr,"[h3-fl2va-center-crop] source=%dx%d crop=%dx%d+%d+%d canvas=%dx%d\n",
+                src_w,src_h,cw,ch,x,y,width,height);
     } else {
         snprintf(filter, sizeof(filter),
                  "scale=%d:%d:force_original_aspect_ratio=increase:flags=lanczos,"
