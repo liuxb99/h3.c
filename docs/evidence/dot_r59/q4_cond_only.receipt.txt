@@ -1,0 +1,8 @@
+[h3] TE GGUF chunked loader attached: 707 weights, 64 TE layers, 16k-element chunks (mmap, MADV_RANDOM)
+text encoder                50/64  h3: cond-dump: ./.local-r59/condfix_q4.cond: 2 tensors, 226544 payload bytes, SHA256 880d883d228d8f7fc60d99f6b0e0e3347229a2ad2b8d336f95bf040fb49e1c8e
+       82.62 real        11.60 user        41.21 sys
+         20284129280  maximum resident set size
+          3272160264  peak memory footprint
+exit=0
+status=PASS
+no_output_video=YES

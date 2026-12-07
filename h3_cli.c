@@ -457,6 +457,10 @@ static int generate(h3_cli_state *state, const char *prompt) {
     h3_result_free(result);
     double elapsed = (double)(end.tv_sec - begin.tv_sec) +
         (double)(end.tv_nsec - begin.tv_nsec) / 1e9;
+    if (params.dump_cond_only) {
+        printf("Conditioning -> %s [%.2fs]\n", params.dump_cond_path, elapsed);
+        return 1;
+    }
     snprintf(state->last_output, sizeof(state->last_output), "%s", output);
     free(state->last_prompt);
     state->last_prompt = strdup(prompt);

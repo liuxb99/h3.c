@@ -644,6 +644,12 @@ static int h3_valid_params(h3_ctx *ctx, const h3_params *params) {
         h3_set_error(ctx, "token reduction must be zero or one");
         return 0;
     }
+    if (params->dump_cond_only && (!params->dump_cond_path ||
+                                   !*params->dump_cond_path ||
+                                   params->cond_file_path)) {
+        h3_set_error(ctx, "conditioning-only export takes one non-empty dump path");
+        return 0;
+    }
     if (params->use_int8_row_fc2 != 0 &&
         params->use_int8_row_fc2 != 1) {
         h3_set_error(ctx, "int8 row FC2 must be zero or one");
@@ -1835,6 +1841,16 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
         fprintf(stderr, "h3: cond-dump: %s: %zu tensors, %llu payload "
                         "bytes, SHA256 %s\n", params->dump_cond_path,
                 cond_tensors, (unsigned long long)cond_bytes, cond_sha);
+        if (params->dump_cond_only) {
+            /* The dump is complete; do not load DiT or VAE merely to report
+             * success. The common cleanup releases the mapped Q4 encoder. */
+            result = calloc(1, sizeof(*result));
+            if (!result)
+                h3_set_error(ctx, "out of memory creating conditioning result");
+            else
+                result->seed = params->seed;
+            goto cleanup;
+        }
     }
     if (ctx->cache_enabled) {
         if (!h3_conditioning_cache_store(

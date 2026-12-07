@@ -1,0 +1,1 @@
+test_h3.c L102, base=0.5, actual=0.750000119 expected=.750000000 abs=1.19209289551e-07 threshold=1e-7

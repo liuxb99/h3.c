@@ -1,0 +1,35 @@
+{
+  "minimax_h3_fl2va_pruned-IQ1_S.gguf": {
+    "gguf_version": 3,
+    "tensors": 532,
+    "bytes": 4062866976,
+    "tensor_types": {
+      "0": 10,
+      "1": 102,
+      "30": 212,
+      "19": 208
+    },
+    "id_map": {
+      "0": "F32",
+      "1": "F16",
+      "19": "IQ1_S",
+      "30": "BF16"
+    }
+  },
+  "minimax_h3_fl2va_pruned-IQ1_S_pikaflex_trueplain.gguf": {
+    "gguf_version": 3,
+    "tensors": 532,
+    "bytes": 40225714208,
+    "tensor_types": {
+      "0": 10,
+      "1": 310,
+      "30": 212
+    },
+    "id_map": {
+      "0": "F32",
+      "1": "F16",
+      "19": "IQ1_S",
+      "30": "BF16"
+    }
+  }
+}

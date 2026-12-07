@@ -515,7 +515,10 @@ int main(int argc, char **argv) {
             case OPT_PROFILE: profile = 1; break;
             case OPT_INFO: info = 1; break;
             case OPT_PRINT_BUDGET: print_budget = 1; break;
-            case OPT_DUMP_COND: params.dump_cond_path = optarg; break;
+            case OPT_DUMP_COND:
+                params.dump_cond_path = optarg;
+                params.dump_cond_only = 1;
+                break;
             case OPT_COND_FILE: params.cond_file_path = optarg; break;
             case OPT_GGUF: setenv("H3_GGUF_MODEL", optarg, 1); break;
             case OPT_LORA: setenv("H3_LORA", optarg, 1); break;
@@ -607,8 +610,9 @@ int main(int argc, char **argv) {
             return 1;
         }
         h3_result_free(result);
-        if (output && *output) fprintf(stderr, "h3: wrote %s\n", output);
-        if (cli.frames_dir)
+        if (!params.dump_cond_only && output && *output)
+            fprintf(stderr, "h3: wrote %s\n", output);
+        if (!params.dump_cond_only && cli.frames_dir)
             fprintf(stderr, "h3: wrote frames to %s\n", cli.frames_dir);
     } else if (!info) {
         int cli_status = h3_cli_run(ctx, model_dir, &params, show, seed_given);

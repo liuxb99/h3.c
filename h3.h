@@ -138,13 +138,16 @@ typedef struct {
      * cond-file path rejects frame-bearing cond files only in that case
      * (stored text conditioning is frame-count independent). */
     int frames_explicit;
+    /* CLI --dump-cond: return a successful zero-frame result after export.
+     * A library caller can leave this off to generate and dump together. */
+    int dump_cond_only;
 } h3_params;
 
 #define H3_PARAMS_DEFAULT { \
     H3_DEFAULT_WIDTH, H3_DEFAULT_HEIGHT, H3_DEFAULT_FRAMES, H3_DEFAULT_STEPS, \
     UINT64_C(42), NULL, NULL, NULL, NULL, 0, H3_REFERENCE_IMAGE_MATCH, \
     1, H3_DEFAULT_DIT_LAYERS, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, \
-    0, 0, 0, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, 0, 0 \
+    0, 0, 0, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, 0, 0, 0 \
 }
 
 typedef struct {
