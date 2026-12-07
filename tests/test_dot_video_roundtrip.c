@@ -4,6 +4,7 @@
 #include "h3_video_encoder.h"
 #include "h3_video_vae.h"
 #include "h3_dit.h"
+#include "h3_host.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -59,6 +60,16 @@ int main(int argc,char **argv) {
     check(h3_dit_patchify_video(one.values,C,1,16,16,rows,C*LW),"patchify");
     check(h3_dit_unpatchify_video(rows,C,1,16,16,unpacked,C*LW),"unpatchify");
     check(memcmp(one.values,unpacked,sizeof(unpacked))==0,"anchor rows not bit exact");
+    const char *dump=getenv("H3_DOT_ANCHOR_DUMP");
+    if(dump && *dump) {
+        h3_rng rng; h3_rng_seed(&rng, UINT64_C(20261207));
+        for(size_t i=0;i<C*LW;i++)
+            rows[i]=.999f*rows[i]+.001f*h3_rng_normal(&rng);
+        FILE *fd=fopen(dump,"wb");check(fd!=NULL,"open augmented anchor dump");
+        check(fwrite(rows,sizeof(float),C*LW,fd)==C*LW && fclose(fd)==0,
+              "write augmented anchor dump");
+    }
+
     double ma=0.,sq=0.,se=0.;
     for(int c=0;c<C;c++)for(int i=0;i<LW;i++){
         const float a=unpacked[c*LW+i],b=seq.values[2*c*LW+i];

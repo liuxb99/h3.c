@@ -1,0 +1,5 @@
+       90.96 real        29.99 user        10.87 sys
+         28132507648  maximum resident set size
+          8646223208  peak memory footprint
+framesets:       32 framemd5 lines (including headers)
+Strata 8080 health before/after identical

@@ -1,0 +1,173 @@
+{
+  "slices": {
+    "text": {
+      "native_vs_reference_packed_plus_adapter": {
+        "n": 48,
+        "rel_l2": 0.0018587294772241237,
+        "cos": 0.9999982777535646,
+        "rms_first": 237.7893180225407,
+        "rms_second": 237.76549716185693
+      },
+      "native_vs_fused_f32_sum_control": {
+        "n": 48,
+        "rel_l2": 0.0,
+        "cos": 1.0,
+        "rms_first": 237.7893180225407,
+        "rms_second": 237.7893180225407
+      },
+      "native_vs_dense_plus_same_adapter": {
+        "n": 48,
+        "rel_l2": 0.4966855672409266,
+        "cos": 0.8823976568822126,
+        "rms_first": 237.7893180225407,
+        "rms_second": 228.30833640532703
+      },
+      "packed_base_vs_dense_same_activation": {
+        "n": 48,
+        "rel_l2": 0.4964668893328972,
+        "cos": 0.8824639875626901,
+        "rms_first": 237.68584535714282,
+        "rms_second": 228.26346323111378
+      },
+      "adapter_delta_vs_dense_base": {
+        "n": 48,
+        "rel_l2": 0.9999367067396472,
+        "cos": 0.01285054846440327,
+        "rms_first": 1.5159787353293803,
+        "rms_second": 228.26346323111378
+      }
+    },
+    "anchor": {
+      "native_vs_reference_packed_plus_adapter": {
+        "n": 48,
+        "rel_l2": 0.0022212273578720875,
+        "cos": 0.9999975342557283,
+        "rms_first": 296.5440726844339,
+        "rms_second": 296.55923667856814
+      },
+      "native_vs_fused_f32_sum_control": {
+        "n": 48,
+        "rel_l2": 0.0,
+        "cos": 1.0,
+        "rms_first": 296.5440726844339,
+        "rms_second": 296.5440726844339
+      },
+      "native_vs_dense_plus_same_adapter": {
+        "n": 48,
+        "rel_l2": 0.5295857901094844,
+        "cos": 0.9236380386328131,
+        "rms_first": 296.5440726844339,
+        "rms_second": 230.0381808227288
+      },
+      "packed_base_vs_dense_same_activation": {
+        "n": 48,
+        "rel_l2": 0.5295216560944597,
+        "cos": 0.9238524206353375,
+        "rms_first": 296.79480688654166,
+        "rms_second": 230.11432575161632
+      },
+      "adapter_delta_vs_dense_base": {
+        "n": 48,
+        "rel_l2": 1.0001256996522956,
+        "cos": -0.0416940008991818,
+        "rms_first": 0.670375357466793,
+        "rms_second": 230.11432575161632
+      }
+    },
+    "audio": {
+      "native_vs_reference_packed_plus_adapter": {
+        "n": 48,
+        "rel_l2": 0.0021997831739820066,
+        "cos": 0.9999976261964935,
+        "rms_first": 128.41811837067488,
+        "rms_second": 128.3796013660881
+      },
+      "native_vs_fused_f32_sum_control": {
+        "n": 48,
+        "rel_l2": 0.0,
+        "cos": 1.0,
+        "rms_first": 128.41811837067488,
+        "rms_second": 128.41811837067488
+      },
+      "native_vs_dense_plus_same_adapter": {
+        "n": 48,
+        "rel_l2": 0.3497612396190478,
+        "cos": 0.9409159138319448,
+        "rms_first": 128.41811837067488,
+        "rms_second": 150.47484769630194
+      },
+      "packed_base_vs_dense_same_activation": {
+        "n": 48,
+        "rel_l2": 0.35052180866353205,
+        "cos": 0.9406689021395006,
+        "rms_first": 128.19394196568163,
+        "rms_second": 150.3238119493004
+      },
+      "adapter_delta_vs_dense_base": {
+        "n": 48,
+        "rel_l2": 0.9979774272474526,
+        "cos": 0.31228384308687995,
+        "rms_first": 0.9829096667147812,
+        "rms_second": 150.3238119493004
+      }
+    },
+    "target": {
+      "native_vs_reference_packed_plus_adapter": {
+        "n": 64,
+        "rel_l2": 0.002944670459519577,
+        "cos": 0.9999957283094566,
+        "rms_first": 170.7697735357216,
+        "rms_second": 170.83155525034263
+      },
+      "native_vs_fused_f32_sum_control": {
+        "n": 64,
+        "rel_l2": 0.0,
+        "cos": 1.0,
+        "rms_first": 170.7697735357216,
+        "rms_second": 170.7697735357216
+      },
+      "native_vs_dense_plus_same_adapter": {
+        "n": 64,
+        "rel_l2": 0.5255995541041504,
+        "cos": 0.8524746277247328,
+        "rms_first": 170.7697735357216,
+        "rms_second": 188.28957211412146
+      },
+      "packed_base_vs_dense_same_activation": {
+        "n": 64,
+        "rel_l2": 0.5255178046128953,
+        "cos": 0.8525602531111616,
+        "rms_first": 170.85780038461175,
+        "rms_second": 188.25500074149764
+      },
+      "adapter_delta_vs_dense_base": {
+        "n": 64,
+        "rel_l2": 1.0000083535104785,
+        "cos": -0.0005786724683945876,
+        "rms_first": 0.668214422981398,
+        "rms_second": 188.25500074149764
+      }
+    }
+  },
+  "source_weight_bytes_read": 458752,
+  "adapter_bytes_read": 3674112,
+  "out_channels_sampled": [
+    0,
+    358,
+    716,
+    1075,
+    1433,
+    1791,
+    2150,
+    2508,
+    2866,
+    3225,
+    3583,
+    3941,
+    4300,
+    4658,
+    5016,
+    5375
+  ],
+  "seconds": 0.6770937909604982
+}
