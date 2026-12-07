@@ -106,6 +106,19 @@ H3_SIGMA_VIDEO_CSV="1,0.972972973,0.923076923,0.8,0.571428571,0.333333333" \
 | 120 s | ❌ | 同上，且需 TE 常駐／NVFP4 |
 | 峰值 4–8 GB | ⚠️ 去噪期 6.3 GB，但載入期 RSS 36 GB | native int8 payload 需 RAM 複本（禁用檔映射）；要真正壓到 8 GB 以下需 SSD streaming 或 GGUF 常駐 |
 
+### 交付物清單
+
+| 檔案 | 內容 |
+|---|---|
+| `delivery_6step_lora/r52_1344x768_124f_6step_lora.mp4` | 主交付（2.44 MB，124 幀） |
+| `delivery_6step_lora/frame_{0,62,123}.png` | 首／中／末原始幀 |
+| `delivery_6step_lora/strip5.png` | 五格接觸表 |
+| `delivery_6step_lora/r52_*.log` | 逐階段 `h3 profile:`、sigma 表、208 條折疊 provenance |
+| `ab/` | A/C/D/G/H 五臂 A/B（含 log、MP4、strip）：排錯全紀錄 |
+
+AI-Skills 已更新：`~/.hermes/skills/h3c-native-video-engine`（v1.4.0 新增 R52 章節）
+與 `references/run_recipes.md`（可直接複製的生產命令）。
+
 ## 7. 未完成項（誠實列帳）
 
 * **SelfLift 兩段式**：權重（`minimax_h3_latent_upscaler_3d_conv_v1_fp16`）在盤，
