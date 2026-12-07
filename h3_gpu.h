@@ -32,6 +32,12 @@ typedef struct {
     double gpu_seconds;
 } h3_gpu_stats;
 
+/* R52: a caller that mutates weights after load (the LoRA fold) must force
+ * RAM copies for transformer payloads.  The default M5 path maps them with
+ * newBufferWithBytesNoCopy over a MAP_PRIVATE file mapping, and CPU writes
+ * to that view are not guaranteed to reach the GPU view (P3-C). */
+void h3_gpu_disable_weight_mapping(void);
+
 h3_gpu *h3_gpu_create(const char *shader_source_path,
                       char *error, size_t error_size);
 void h3_gpu_free(h3_gpu *gpu);

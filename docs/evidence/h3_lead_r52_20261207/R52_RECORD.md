@@ -1,0 +1,119 @@
+# R52 — Pika H3 Flex (Ref2VA convrot-int8 + 6-step adapter) 移植記錄
+
+日期：2026-12-07 ｜ 主機：Mac Studio M5 Max 128 GB（macOS 27.2.1）
+分支：`lead_r40`（基線 3f03b56）｜工作樹：`~/AI/wt-h3c-lead`
+Strata 8080：全程只讀 health 探針，零操作。
+
+## 1. 本輪落地的四項源碼改動
+
+| # | 改動 | 檔案 | 目的 |
+|---|---|---|---|
+| 1 | 單檔 Comfy 佈局辨識 Ref2VA 主幹 + 輔助件回退 FL2VA | `h3.c` (`h3_load_dir`, `h3_generate`) | `-d` 指向 `MiniMax-H3-h3c-built/`（34 GB convrot 單檔）時，`--ref-image` 不再被「requires the Ref2VA checkpoint」拒絕；tokenizer／TE／VAE 走 FL2VA 輔助包 |
+| 2 | Ref2VA 條件重播（H3C1） | `h3.c` (`h3_generate`) | H3C1 檔已含 `cond_text_values` + `cond_video_rows`（patchified 參考列）；重播時以 ffprobe 幾何重建 `layout_references`，**完全跳過 62 GiB Qwen3-VL 載入、vision pass 與參考圖 VAE encode** |
+| 3 | 執行期 Pika Flex LoRA 折疊 | `h3_lora.c/.h`（新）、`h3_dit.c`、`main.c --lora`、`Makefile` | 208 個目標（50 blocks × 4 + 2 refiners × 4），rank 128／qkv 384，`W += strength·B@A`。qkv/fc1 折進 BF16；out_proj/fc2 折進 **native convrot int8 payload**（dequant → BF16 加 delta → 融合旋轉+量化回原 payload/scales） |
+| 4 | 折疊時禁用權重檔映射 | `h3_gpu.h/.m` (`h3_gpu_disable_weight_mapping`) | M5 預設把 transformer 權重以 `newBufferWithBytesNoCopy` 映射 `MAP_PRIVATE` 檔（P3-C：CPU 寫入不保證對 GPU 可見）；折疊路徑強制 RAM 複本 |
+
+## 2. 取樣契約（本輪最關鍵的畫質根因）
+
+O87 生產 workflow 的 6 步不是「均勻格點」而是官方 Flex knots：
+
+```
+knots [1000,750,500,250,100,40,0] /1000 → t = [1,.75,.5,.25,.1,.04,0]
+video_shift 12 → sigma = 12t/(1+11t)
+             → [1, .972972973, .923076923, .8, .571428571, .333333333, 0]
+```
+
+* 引擎預設 `h3_serving_schedule_build` 的 6 步格點是
+  `[1,.9836,.96,.923,.857,.706,0]`（均勻 1/6 再 shift）——**四步都停在 σ≈1**，
+  Euler 幾乎不動，VAE 解出「平坦灰」。
+* 以 `H3_SIGMA_VIDEO_CSV` 覆寫成上表後，同一 base、同一 seed、同一 cond
+  立刻輸出可辨識主體（見 §4 A/B）。
+* 官方 manifest 的 `method:"renoise"` 未實作；生產 workflow 實跑 euler，
+  本輪同構（確定性 Euler、CFG=1）。
+
+## 3. int8 路徑判定（負結果，如實記錄）
+
+同 base、同 cond、同 6 步 knots、1344×768×22f：
+
+| 配置 | 結果 |
+|---|---|
+| `H3_NATIVE_INT8=1`（out/fc2 原生 convrot payload、qkv/fc1 BF16） | ✅ 可辨識（機庫內的飛行員，主體跨幀一致） |
+| 預設（out/fc2/qkv 由 BF16 重新量化成 row-scale int8） | ❌ 平坦灰（三次獨立重跑同值） |
+
+→ **在此 checkpoint 上，重複量化（dequant→bf16→requant int8）路徑會崩壞**，
+native convrot 路徑才是可用路線。R52 因此把 LoRA 折進 native payload（改動 #3），
+而不是把 native 關掉；R41 的 qkv 成果與 native A8W8 全數保留。
+
+## 4. A/B 證據（全部 1344×768，22f 或 124f，seed 20261207）
+
+| 代號 | 配置 | 檔案 | 判定 |
+|---|---|---|---|
+| A | LoRA + 均勻格點 + requant | `ab/a_lora_6step_22f.mp4` | ❌ 平坦灰 |
+| C | LoRA + Flex knots + requant | `ab/c_lora_knots_6step_22f.mp4` | ❌ 平坦灰（σ 正確，量化路徑錯） |
+| D | 無 LoRA + knots + native | `ab/d_native_nolora_6step_22f.mp4` | ✅ 機庫飛行員、暖光、主體一致 |
+| G | 無 LoRA + knots + requant | `ab/g_requant_nolora_22f.mp4` | ❌ 平坦灰（證明與 LoRA 無關） |
+| H | **LoRA + knots + native + payload fold** | `ab/h_native_lora_6step_22f.mp4` | ✅ Flex 風格飛行員，頭部緩慢轉向鏡頭 |
+
+## 5. 交付（真實 MP4）
+
+`delivery_6step_lora/r52_1344x768_124f_6step_lora.mp4`
+
+* 規格：**1344×768、124 幀、24 fps、5.175 s、h264 + aac**（ffprobe 實測）
+* 內容（首/中/末取樣）：昏暗車庫／展間，飛行員自遠處走向鏡頭，最後停在
+  頭盔發光面罩的特寫；主體身份（黑頭盔＋橙色面罩光條＋深色飛行服）跨 124 幀一致，
+  場景（車輛、沙發、天花燈）連貫，無崩壞、無抽象網格、無噪音。
+* 配方：官方 `minimax_h3_ref2va_int8_convrot`（34 GB 單檔、native A8W8）
+  ＋ `pika_h3_flex_ref2va_comfy_bf16` strength 1.0（208 targets 全折）
+  ＋ Flex knots 6 步 shift 12 ＋ euler ＋ CFG 1 ＋ ref2va 參考圖。
+
+可重現命令（`run_delivery.sh` 已封裝）：
+
+```bash
+H3_R17_IDENTITY=off H3_NATIVE_INT8=1 \
+H3_LORA="/Volumes/SSD2T/models/Pika h3 flex加速模型/models/loar/pika_h3_flex_ref2va_comfy_bf16.safetensors" \
+H3_SIGMA_VIDEO_CSV="1,0.972972973,0.923076923,0.8,0.571428571,0.333333333" \
+./h3 -d /Volumes/SSD2T/models/MiniMax-H3-h3c-built \
+  --cond-file docs/evidence/h3_lead_r52_20261207/delivery_6step/cond_r52.cond \
+  --ref-image /Users/cyliu99/ComfyUI-Shared/input/ref_pilot_profile.png \
+  -p "$(cat docs/evidence/h3_lead_r52_20261207/delivery_6step/prompt.txt)" \
+  --width 1344 --height 768 --frames 124 --steps 6 --seed 20261207 \
+  --profile -o out.mp4
+```
+
+## 6. 實測（本輪）
+
+| 階段 | wall | 備註 |
+|---|---:|---|
+| 條件重播（H3C1） | 3 s | TE **完全未載入**（62 GiB 省下） |
+| DiT 載入 + 208 目標折疊 | **154 s** | 34 GB convrot + qkv/fc1 BF16 折疊 + out/fc2 payload 折疊 |
+| 6 步 Euler 去噪 | **472 s**（≈79 s/步） | 1344×768×124，dense attention |
+| Video VAE 解碼 | **153 s** | MPS conv 匯入失敗 → matmul 分解（既有問題） |
+| 音訊 VAE + FFmpeg 封裝 | 3 s | h264 crf19 + aac |
+| **全程** | **798.7 s** | `/usr/bin/time -l real` |
+
+* 峰值：`time -l` maximum resident 35.97 GB、peak memory footprint 54.45 GB；
+  行程取樣 RSS 於去噪期約 **6.3 GB**（RSS 峰值出現在 native int8 payload 以 RAM
+  複本載入的瞬時段）。
+* Strata 8080：前後 health 逐字相同，全程零操作。
+
+### 與目標的差距（誠實判定）
+
+| 目標 | 現況 | 缺口原因 |
+|---|---|---|
+| 可辨識場景量化影片 | ✅ 已交付 | — |
+| 1344×768×124f | ✅ 124 幀精確 | — |
+| ≤300 s | ❌ 798.7 s | 無 SelfLift（6 步全在高解析度）；VAE 解碼走 matmul 分解 |
+| 120 s | ❌ | 同上，且需 TE 常駐／NVFP4 |
+| 峰值 4–8 GB | ⚠️ 去噪期 6.3 GB，但載入期 RSS 36 GB | native int8 payload 需 RAM 複本（禁用檔映射）；要真正壓到 8 GB 以下需 SSD streaming 或 GGUF 常駐 |
+
+## 7. 未完成項（誠實列帳）
+
+* **SelfLift 兩段式**：權重（`minimax_h3_latent_upscaler_3d_conv_v1_fp16`）在盤，
+  引擎端 3D-conv upscaler 尚未實作 → 6 步目前全在高解析度跑，是 300 秒目標的主要缺口。
+* **sol_attn**：本機 ComfyUI 路徑在 macOS 直接 fallback dense（`not on CUDA`），
+  ODA 生產實際也是 dense；引擎 `H3_SOL_ATTN` v1 較 dense 慢 3.4×（既有證據），
+  本輪不啟用。
+* **sol_vae**：權重本機不存在（上游僅有），生產實際用 `int8_convrot` VAE；
+  本輪沿用 FL2VA fp32 VAE（解碼 153 s @1344×768×124，MPS conv 匯入失敗 → matmul 分解）。
+* **NVFP4 TE**：TE 走 bf16 62 GiB（單次 256–363 s）；NVFP4-AWQ 15.7 GiB 在盤但
+  引擎無 fp4 dequant + AWQ `pre_quant_scale` 的輸入縮放實作 → 未接。

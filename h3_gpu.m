@@ -611,6 +611,12 @@ h3_gpu_tensor *h3_gpu_tensor_from_i8(h3_gpu *gpu, const int8_t *values,
     return h3_gpu_tensor_new(gpu, values, elements, sizeof(int8_t), H3_GPU_I8);
 }
 
+static int g_weight_mapping_disabled;
+
+void h3_gpu_disable_weight_mapping(void) {
+    g_weight_mapping_disabled = 1;
+}
+
 static h3_gpu_tensor *h3_gpu_tensor_load_file(h3_gpu *opaque, const char *path,
                                               uint64_t file_offset,
                                               size_t elements,
@@ -633,7 +639,7 @@ static h3_gpu_tensor *h3_gpu_tensor_load_file(h3_gpu *opaque, const char *path,
      * mode must load into RAM copies; explicit H3_ZERO_COPY_WEIGHTS=1/
      * transformer still opts in. */
     int native_int8 = getenv("H3_NATIVE_INT8") != NULL;
-    int map_weight = bytes &&
+    int map_weight = bytes && !g_weight_mapping_disabled &&
         ((zero_copy && !strcmp(zero_copy, "1")) ||
          (transformer_weight &&
           ((zero_copy && !strcmp(zero_copy, "transformer")) ||

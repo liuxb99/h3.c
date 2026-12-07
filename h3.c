@@ -513,6 +513,11 @@ h3_ctx *h3_load_dir(const char *model_dir) {
             h3_free(ctx);
             return NULL;
         }
+        /* A single-file convrot checkpoint whose name carries "ref2va" is the
+           Ref2VA trunk; ordered-reference requests resolve their weights
+           through dit_weights_relative (".") exactly like the split layout. */
+        if (strstr(dit_file, "ref2va"))
+            ctx->model.ref2va_transformer = ctx->model.fl2va_transformer;
     } else {
         if (!h3_require_file(ctx, "FL2VA/transformer/config.json") ||
             !h3_require_file(ctx, "FL2VA/tokenizer/tokenizer.json") ||
@@ -1117,15 +1122,18 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
     int conditioned = 0;
     int dit_is_cached = 0;
     int decoder_is_cached = 0;
-    char *tokenizer_path = h3_path(ctx->model_dir, ref2va ?
+    /* Single-file layout: the quantized checkpoint at the model-dir root is
+       the trunk; tokenizer/TE/VAEs stay in the FL2VA auxiliary pack. */
+    int ref_aux = ref2va && !ctx->single_file_layout;
+    char *tokenizer_path = h3_path(ctx->model_dir, ref_aux ?
         "Ref2VA/tokenizer/tokenizer.json" : "FL2VA/tokenizer/tokenizer.json");
-    char *text_path = h3_path(ctx->model_dir, ref2va ?
+    char *text_path = h3_path(ctx->model_dir, ref_aux ?
         "Ref2VA/text_encoder" : "FL2VA/text_encoder");
-    char *dit_path = h3_path(ctx->model_dir, ref2va ?
+    char *dit_path = h3_path(ctx->model_dir, ref_aux ?
         "Ref2VA/transformer" : ctx->dit_weights_relative);
-    char *vae_path = h3_path(ctx->model_dir, ref2va ?
+    char *vae_path = h3_path(ctx->model_dir, ref_aux ?
         "Ref2VA/video_vae/source" : "FL2VA/video_vae/source");
-    char *audio_vae_path = h3_path(ctx->model_dir, ref2va ?
+    char *audio_vae_path = h3_path(ctx->model_dir, ref_aux ?
         "Ref2VA/audio_vae" : "FL2VA/audio_vae");
     if (!tokenizer_path || !text_path || !dit_path || !vae_path ||
         !audio_vae_path) {
@@ -1238,6 +1246,86 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
         }
         fprintf(stderr, "h3: conditioning cache hit\n");
     } else {
+    /* R52: typed Ref2VA conditioning replay.  The H3C1 file already carries
+       the exact text embedding plus the patchified reference rows, so a
+       ref2va run can skip the 62 GiB Qwen3-VL load, the vision pass and the
+       reference VAE encode entirely.  Reference *layout* is rebuilt from the
+       reference files' geometry (cheap ffprobe + canvas math), which is the
+       only thing the file does not store. */
+    int replayed_conditions = 0;
+    h3_cond_io_result replay;
+    memset(&replay, 0, sizeof replay);
+    if (params->cond_file_path && ref2va) {
+        char replay_error[1024];
+        if (!h3_cond_io_load(params->cond_file_path, text_path, tokenizer_path,
+                             prompt, &replay, replay_error,
+                             sizeof replay_error)) {
+            h3_set_error(ctx, "cond-file: %s", replay_error);
+            goto cleanup;
+        }
+        if (!replay.conditioned || !replay.video_rows ||
+            replay.video_elements == 0) {
+            h3_set_error(ctx,
+                "cond-file: file carries no reference conditioning rows");
+            goto cleanup;
+        }
+        layout_references = calloc(params->reference_count,
+                                   sizeof(*layout_references));
+        if (!layout_references) {
+            h3_set_error(ctx, "out of memory rebuilding reference layout");
+            goto cleanup;
+        }
+        for (size_t index = 0; index < params->reference_count; index++) {
+            const h3_reference *reference = &params->references[index];
+            if (reference->kind == H3_REFERENCE_AUDIO) {
+                layout_references[index] = (h3_layout_ref){
+                    H3_LAYOUT_REF_AUDIO, 0, 0, 0, 0};
+                continue;
+            }
+            int source_width = 0, source_height = 0;
+            int media_width = 0, media_height = 0;
+            if (!h3_ffprobe_visual_size(reference->path, &source_width,
+                                        &source_height, detail, sizeof detail)) {
+                h3_set_error(ctx, "%s", detail);
+                goto cleanup;
+            }
+            if (reference->kind == H3_REFERENCE_IMAGE) {
+                if (!h3_reference_image_canvas(
+                        source_width, source_height, render_width,
+                        render_height,
+                        params->reference_image_size == H3_REFERENCE_IMAGE_MAX ?
+                        2048 : 0, &media_width, &media_height)) {
+                    h3_set_error(ctx, "cannot resolve replayed reference canvas");
+                    goto cleanup;
+                }
+            } else if (!h3_reference_video_canvas(source_width, source_height,
+                                                  &media_width, &media_height)) {
+                h3_set_error(ctx, "cannot resolve replayed reference video canvas");
+                goto cleanup;
+            }
+            int ref_latent_w = 0, ref_latent_h = 0;
+            h3_latent_canvas(media_width, media_height,
+                             &ref_latent_w, &ref_latent_h);
+            int ref_latent_t = reference->kind == H3_REFERENCE_IMAGE ?
+                1 : h3_video_encoder_latent_t(temporal.frame_count);
+            layout_references[index] = (h3_layout_ref){
+                reference->kind == H3_REFERENCE_IMAGE ?
+                    H3_LAYOUT_REF_IMAGE : H3_LAYOUT_REF_VIDEO,
+                ref_latent_t, ref_latent_h, ref_latent_w, 0};
+        }
+        text = replay.text;
+        condition_video_rows = replay.video_rows;
+        condition_video_elements = replay.video_elements;
+        condition_audio_rows = replay.audio_rows;
+        condition_audio_elements = replay.audio_elements;
+        conditioned = 1;
+        replayed_conditions = 1;
+        fprintf(stderr,
+                "h3: cond replay: text %zu tokens, %zu reference rows "
+                "restored from %s (text encoder never loaded)\n",
+                text.tokens, condition_video_elements, params->cond_file_path);
+    }
+    if (!replayed_conditions) {
     if (visual_capacity) {
         condition_pixels = calloc(visual_capacity, sizeof(*condition_pixels));
         condition_widths = calloc(visual_capacity, sizeof(*condition_widths));
@@ -1706,7 +1794,8 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
             goto cleanup;
         }
     }
-    conditioned = visual_count != 0 || condition_audio_elements != 0;
+    conditioned = visual_count != 0 || condition_audio_elements != 0 ||
+                  replayed_conditions;
     if (params->unload_te_after_encode) {
         /* The text encoder's weights, Metal slots and tokenizer-side
          * scratch are released inside h3_text_encode_* /
@@ -1757,6 +1846,7 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
             fprintf(stderr, "h3: warning: could not retain conditioning cache\n");
         else
             fprintf(stderr, "h3: conditioning cache miss; stored exact BF16\n");
+    }
     }
     }
     if (conditioned && !h3_augment_conditions(

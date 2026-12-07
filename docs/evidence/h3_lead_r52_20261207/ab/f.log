@@ -1,0 +1,34 @@
+h3: note: --cond-file + explicit frame count (R10-iter); files that actually carry frame conditioning rows are refused inside the engine
+
+[h3-layout mode=1 te_files=14 te_bytes=66714912872 dit_files=2]
+h3: cond replay: text 1504 tokens, 96768 reference rows restored from docs/evidence/h3_lead_r52_20261207/delivery_6step/cond_r52.cond (text encoder never loaded)
+h3: sigma schedule steps=6 video_shift=12.0 audio_shift=3.0 csv=on
+h3:   sigma[0] video=1 audio=1
+h3:   sigma[1] video=0.972972989 audio=0.900000095
+h3:   sigma[2] video=0.923076928 audio=0.750000119
+h3:   sigma[3] video=0.800000012 audio=0.50000006
+h3:   sigma[4] video=0.571428597 audio=0.25
+h3:   sigma[5] video=0.333333343 audio=0.111111112
+h3:   sigma[6] video=0 audio=0
+
+[h3-lora] /Volumes/SSD2T/models/Pika h3 flex加速模型/models/loar/pika_h3_flex_ref2va_comfy_bf16.safetensors: 208 targets (208 complete pairs), strength 1.000
+refine text                  0/1   Failed to import MPS module
+refine text                  1/1   
+precompute AdaLN             1/50  precompute AdaLN             2/50  precompute AdaLN             3/50  precompute AdaLN             4/50  precompute AdaLN             5/50  precompute AdaLN             6/50  precompute AdaLN             7/50  precompute AdaLN             8/50  precompute AdaLN             9/50  precompute AdaLN            10/50  precompute AdaLN            11/50  precompute AdaLN            12/50  precompute AdaLN            13/50  precompute AdaLN            14/50  precompute AdaLN            15/50  precompute AdaLN            16/50  precompute AdaLN            17/50  precompute AdaLN            18/50  precompute AdaLN            19/50  precompute AdaLN            20/50  precompute AdaLN            21/50  precompute AdaLN            22/50  precompute AdaLN            23/50  precompute AdaLN            24/50  precompute AdaLN            25/50  precompute AdaLN            26/50  precompute AdaLN            27/50  precompute AdaLN            28/50  precompute AdaLN            29/50  precompute AdaLN            30/50  precompute AdaLN            31/50  precompute AdaLN            32/50  precompute AdaLN            33/50  precompute AdaLN            34/50  precompute AdaLN            35/50  precompute AdaLN            36/50  precompute AdaLN            37/50  precompute AdaLN            38/50  precompute AdaLN            39/50  precompute AdaLN            40/50  precompute AdaLN            41/50  precompute AdaLN            42/50  precompute AdaLN            43/50  precompute AdaLN            44/50  precompute AdaLN            45/50  precompute AdaLN            46/50  precompute AdaLN            47/50  precompute AdaLN            48/50  precompute AdaLN            49/50  precompute AdaLN            50/50  
+
+[comfy-int8 dequant #1 blocks.0.attn.qkv_proj.weight]
+load transformer core        1/50  load transformer core        2/50  load transformer core        3/50  load transformer core        4/50  load transformer core        5/50  load transformer core        6/50  load transformer core        7/50  load transformer core        8/50  load transformer core        9/50  load transformer core       10/50  load transformer core       11/50  load transformer core       12/50  
+[comfy-int8 dequant #51 blocks.12.mlp.fc1.weight]
+load transformer core       13/50  load transformer core       14/50  load transformer core       15/50  load transformer core       16/50  load transformer core       17/50  load transformer core       18/50  load transformer core       19/50  load transformer core       20/50  load transformer core       21/50  load transformer core       22/50  load transformer core       23/50  load transformer core       24/50  load transformer core       25/50  
+[comfy-int8 dequant #101 blocks.25.attn.qkv_proj.weight]
+load transformer core       26/50  load transformer core       27/50  load transformer core       28/50  load transformer core       29/50  load transformer core       30/50  load transformer core       31/50  load transformer core       32/50  load transformer core       33/50  load transformer core       34/50  load transformer core       35/50  load transformer core       36/50  load transformer core       37/50  
+[comfy-int8 dequant #151 blocks.37.mlp.fc1.weight]
+load transformer core       38/50  load transformer core       39/50  load transformer core       40/50  load transformer core       41/50  load transformer core       42/50  load transformer core       43/50  load transformer core       44/50  load transformer core       45/50  load transformer core       46/50  load transformer core       47/50  load transformer core       48/50  load transformer core       49/50  load transformer core       50/50  
+denoise enqueue              0/6   Failed to import MPS module
+denoise enqueue              1/6   denoise enqueue              2/6   denoise enqueue              3/6   denoise enqueue              4/6   denoise enqueue              5/6   denoise enqueue              6/6   
+denoise                      6/6   
+audio VAE                    0/7   audio VAE                    1/7   audio VAE                    2/7   audio VAE                    3/7   audio VAE                    4/7   audio VAE                    5/7   audio VAE                    6/7   audio VAE                    7/7   
+video VAE load               1/36  video VAE load               2/36  video VAE load               3/36  video VAE load               4/36  video VAE load               5/36  video VAE load               6/36  video VAE load               7/36  video VAE load               8/36  video VAE load               9/36  video VAE load              10/36  video VAE load              11/36  video VAE load              12/36  video VAE load              13/36  video VAE load              14/36  video VAE load              15/36  video VAE load              16/36  video VAE load              17/36  video VAE load              18/36  video VAE load              19/36  video VAE load              20/36  video VAE load              21/36  video VAE load              22/36  video VAE load              23/36  video VAE load              24/36  video VAE load              25/36  video VAE load              26/36  video VAE load              27/36  video VAE load              28/36  video VAE load              29/36  video VAE load              30/36  video VAE load              31/36  video VAE load              32/36  video VAE load              33/36  video VAE load              34/36  video VAE load              35/36  video VAE load              36/36  
+Failed to import MPS module
+FFmpeg                       0/22  FFmpeg                      22/22  
+h3: wrote docs/evidence/h3_lead_r52_20261207/ab/f_lora_mapped_6step_22f.mp4

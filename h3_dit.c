@@ -4,6 +4,7 @@
 
 #include "h3_dit_schedule.h"
 #include "h3_weights.h"
+#include "h3_lora.h"
 #include "h3_dit_gguf.h"   /* R5b opt-in GGUF binding; inert unless H3_GGUF_MODEL is set */
 
 #include <sys/statvfs.h>
@@ -124,6 +125,9 @@ struct h3_dit {
        default h3c-built weight path — nothing here runs when unset). */
     h3_dit_gguf *gguf;
     h3_gguf_metal_ctx *gguf_metal;
+    /* R52 runtime Pika Flex adapter fold (H3_LORA); NULL keeps the
+       pre-R52 load path bit-identical. */
+    h3_lora *lora;
     /* Cached +-1 Hadamard matrices (transposed storage) for convrot
        int8 weight dequantization, one slot per group size. */
     h3_gpu_tensor *had_tensors[4];
@@ -385,7 +389,7 @@ static h3_gpu_tensor *dit_had(h3_dit *dit, uint32_t groupsize,
     return tensor;
 }
 
-static h3_gpu_tensor *bf2(h3_dit *dit, const char *name, uint64_t rows,
+static h3_gpu_tensor *bf2_raw(h3_dit *dit, const char *name, uint64_t rows,
                           uint64_t columns, char *error, size_t error_size) {
     if (dit->gguf && h3_weights_gguf_packed_iq1s(name)) {
         /* IQ1_S matmul weights stay packed for the resident Metal GGUF
@@ -524,6 +528,29 @@ static h3_gpu_tensor *bf2(h3_dit *dit, const char *name, uint64_t rows,
     return h3_weight_load_bf16(dit->weights, dit->gpu, name, 2, shape,
                                error, error_size);
 }
+
+/* R52: every main-block linear weight funnels through here, so the Pika
+ * Flex LoRA delta lands in the BF16 copy before any int8 requantizer runs.
+ * The R41 qkv layout and the W8A8 quantizers are therefore unchanged. */
+static h3_gpu_tensor *bf2(h3_dit *dit, const char *name, uint64_t rows,
+                          uint64_t columns, char *error, size_t error_size) {
+    h3_gpu_tensor *weight = bf2_raw(dit, name, rows, columns, error,
+                                    error_size);
+    if (!weight || !dit->lora || !h3_lora_has(dit->lora, name)) return weight;
+    /* R52 native convrot mode binds out-proj / fc2 payloads directly; their
+       delta is folded into the rotated int8 payload after load_native_int8
+       (a BF16 fold here would only be discarded). */
+    if (dit->native_int8 &&
+        (strstr(name, ".attn.out_proj.weight") || strstr(name, ".mlp.fc2.weight")))
+        return weight;
+    if (!h3_lora_apply(dit->lora, dit->gpu, weight, name, rows, columns,
+                       error, error_size)) {
+        h3_gpu_tensor_free(weight);
+        return NULL;
+    }
+    return weight;
+}
+
 
 static h3_gpu_tensor *f1(h3_dit *dit, const char *name, uint64_t width,
                          char *error, size_t error_size) {
@@ -833,6 +860,46 @@ static int load_native_int8_pair(h3_dit *dit, h3_gpu_tensor **weight_out,
     return 1;
 }
 
+/* R52: fold the adapter into a native convrot payload.  The payload stores
+ * W_true * H/sqrt(G) per 256-column group, so the delta is added in true
+ * space (dequant -> BF16 add -> fused rotate+quantize back into the same
+ * payload/scales pair the A8W8 kernel consumes). */
+static int fold_native_convrot(h3_dit *dit, h3_gpu_tensor *int8,
+                               h3_gpu_tensor *scales, const char *name,
+                               uint64_t rows, uint64_t columns, char *error,
+                               size_t error_size) {
+    char detail[512];
+    const h3_gpu_tensor *had = dit_had(dit, 256, detail, sizeof detail);
+    if (!had) {
+        fail(error, error_size, "%s: %s", name, detail);
+        return 0;
+    }
+    h3_gpu_tensor *truth = h3_gpu_tensor_new_bf16(dit->gpu,
+                                                  (size_t)(rows * columns));
+    if (!truth) {
+        fail(error, error_size, "out of memory folding %s", name);
+        return 0;
+    }
+    int ok = h3_gpu_begin(dit->gpu) &&
+             h3_gpu_dequant_convrot(dit->gpu, truth, int8, scales, had, NULL,
+                                    (uint32_t)rows, (uint32_t)columns, 256) &&
+             h3_gpu_submit(dit->gpu);
+    if (ok)
+        ok = h3_lora_apply(dit->lora, dit->gpu, truth, name, rows, columns,
+                           error, error_size);
+    if (ok)
+        ok = h3_gpu_begin(dit->gpu) &&
+             h3_gpu_quantize_bf16_int8_rotated_rows(
+                 dit->gpu, int8, scales, truth, (uint32_t)rows,
+                 (uint32_t)rows, (uint32_t)columns, 0.999f) &&
+             h3_gpu_submit(dit->gpu);
+    if (!ok && error && error_size && !error[0])
+        snprintf(error, error_size, "%s: native fold failed: %s", name,
+                 h3_gpu_error(dit->gpu));
+    h3_gpu_tensor_free(truth);
+    return ok;
+}
+
 static int load_native_int8(h3_dit *dit, h3_dit_block *block,
                             const char *prefix, char *error,
                             size_t error_size) {
@@ -841,9 +908,19 @@ static int load_native_int8(h3_dit *dit, h3_dit_block *block,
     if (!load_native_int8_pair(dit, &block->out_int8, &block->out_scales,
                                name, HIDDEN, INNER, error, error_size))
         return 0;
+    if (dit->lora) {
+        snprintf(name, sizeof name, "%sattn.out_proj.weight", prefix);
+        if (!fold_native_convrot(dit, block->out_int8, block->out_scales,
+                                 name, HIDDEN, INNER, error, error_size))
+            return 0;
+    }
     snprintf(name, sizeof name, "%smlp.fc2.weight", prefix);
     if (!load_native_int8_pair(dit, &block->fc2_int8, &block->fc2_scales,
                                name, HIDDEN, FFN, error, error_size))
+        return 0;
+    if (dit->lora &&
+        !fold_native_convrot(dit, block->fc2_int8, block->fc2_scales, name,
+                             HIDDEN, FFN, error, error_size))
         return 0;
     return 1;
 }
@@ -2081,6 +2158,16 @@ static h3_dit *load_dit(const char *weight_directory,
     if (!dit->weights) goto failed;
     dit->gpu = h3_gpu_create(shader_source_path, error, error_size);
     if (!dit->gpu) goto failed;
+    {
+        const char *lora_path = getenv("H3_LORA");
+        if (lora_path != NULL && lora_path[0] != '\0') {
+            dit->lora = h3_lora_open(lora_path, error, error_size);
+            if (!dit->lora) goto failed;
+            /* Folded weights are rewritten on the CPU before quantization:
+               transformer payloads must be RAM copies, never file mappings. */
+            h3_gpu_disable_weight_mapping();
+        }
+    }
     /* R5b opt-in GGUF binding: scan + dispatch the GGUF and bind its
        IQ1_S weights resident on the Metal side.  Unset H3_GGUF_MODEL
        keeps the default path byte-for-byte identical; set means the GGUF
@@ -4567,6 +4654,7 @@ void h3_dit_free(h3_dit *dit) {
                     ? gib / dit->stream_read_seconds : 0.0,
                 dit->stream_wait_seconds);
     }
+    h3_lora_free(dit->lora);
     h3_gpu_free(dit->gpu);
     h3_weight_store_free(dit->weights);
     h3_layout_free(&dit->layout);

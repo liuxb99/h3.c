@@ -41,6 +41,7 @@ static void usage(const char *program) {
         "      --token-reduction  Pair video tokens in middle DiT blocks\n"
         "      --ssd-streaming    Stream original BF16 DiT layers from SSD\n"
         "      --use-int8-row-fc2 Faster one-scale int8 FC2 (M5)\n"
+        "      --lora PATH        Fold a Pika H3 Flex LoRA at load time\n"
         "      --use-reference-rope  Disable native 256 RoPE adaptation\n"
         "      --use-slower-bf16-mlp  Force close-reference BF16/MPS MLP\n"
         "      --use-slower-bf16-qkv  Force close-reference BF16 QKV\n"
@@ -293,7 +294,7 @@ int main(int argc, char **argv) {
            OPT_REF_AUDIO, OPT_FRAMES_DIR, OPT_SHOW, OPT_ZOOM,
            OPT_PROFILE, OPT_INFO, OPT_PRINT_BUDGET,
            OPT_DUMP_COND, OPT_COND_FILE, OPT_UNLOAD_TE_AFTER_ENCODE,
-           OPT_GGUF };
+           OPT_GGUF, OPT_LORA };
     static const struct option options[] = {
         {"model-dir", required_argument, NULL, 'd'},
         {"prompt", required_argument, NULL, 'p'},
@@ -350,6 +351,7 @@ int main(int argc, char **argv) {
         {"dump-cond", required_argument, NULL, OPT_DUMP_COND},
         {"cond-file", required_argument, NULL, OPT_COND_FILE},
         {"gguf", required_argument, NULL, OPT_GGUF},
+        {"lora", required_argument, NULL, OPT_LORA},
         {"unload-te-after-encode", no_argument, NULL,
          OPT_UNLOAD_TE_AFTER_ENCODE},
         {"help", no_argument, NULL, 'h'},
@@ -516,6 +518,7 @@ int main(int argc, char **argv) {
             case OPT_DUMP_COND: params.dump_cond_path = optarg; break;
             case OPT_COND_FILE: params.cond_file_path = optarg; break;
             case OPT_GGUF: setenv("H3_GGUF_MODEL", optarg, 1); break;
+            case OPT_LORA: setenv("H3_LORA", optarg, 1); break;
             case OPT_UNLOAD_TE_AFTER_ENCODE:
                 params.unload_te_after_encode = 1; break;
             default: usage(argv[0]); return 2;
