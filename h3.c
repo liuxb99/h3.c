@@ -337,6 +337,29 @@ static int h3_conditioning_cache_load(
     return 1;
 }
 
+/* Pika FL2VA prompt-dtype conditioning happens after VAE normalization,
+ * before F32 augmentation. Operate on the per-request copy, not its cache.
+ * The later shared DiT BF16 input cast does not move this boundary earlier. */
+static void h3_round_keyframe_bf16(float *values, size_t count) {
+    double delta_sq = 0.0;
+    size_t changed = 0;
+    for (size_t i = 0; i < count; i++) {
+        uint32_t bits;
+        const float value = values[i];
+        memcpy(&bits, &value, sizeof(bits));
+        if ((bits & UINT32_C(0x7f800000)) == UINT32_C(0x7f800000)) continue;
+        bits += UINT32_C(0x7fff) + ((bits >> 16) & UINT32_C(1));
+        bits &= UINT32_C(0xffff0000);
+        memcpy(values+i, &bits, sizeof(bits));
+        const double d = (double)values[i] - value;
+        changed += d != 0.0;
+        delta_sq += d*d;
+    }
+    if (count)
+        fprintf(stderr, "[h3-keyframe-bf16] elements=%zu changed=%zu "
+                "pre_augment_rms=%.8g\n", count, changed, sqrt(delta_sq/count));
+}
+
 static void h3_augment_span(float *values, size_t count, uint64_t seed) {
     h3_rng rng;
     h3_rng_seed(&rng, seed);
@@ -361,7 +384,10 @@ static int h3_augment_conditions(const h3_params *params, int ref2va,
                        (size_t)(params->last_frame != NULL);
         if (count && (span > SIZE_MAX / count || span * count != video_elements))
             return 0;
+        const char *bf16 = getenv("H3_FL2VA_BF16_CONDITION");
         for (size_t index = 0; index < count; index++) {
+            if (bf16 && strcmp(bf16, "1") == 0)
+                h3_round_keyframe_bf16(video + video_offset, span);
             h3_augment_span(video + video_offset, span, params->seed);
             video_offset += span;
         }

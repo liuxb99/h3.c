@@ -1,0 +1,33 @@
+{
+    "programs": [
+
+    ],
+    "stream_groups": [
+
+    ],
+    "streams": [
+        {
+            "codec_name": "h264",
+            "width": 256,
+            "height": 256,
+            "avg_frame_rate": "24/1",
+            "nb_read_frames": "22"
+        },
+        {
+            "codec_name": "aac",
+            "avg_frame_rate": "0/0",
+            "nb_read_frames": "29"
+        }
+    ]
+}
+3a5c6f215fbd1929e01fd2d5d7523d6f88e00711b5b8d1713abb59d8faebdf2e  ref_pilot_profile.png
+45d587f3cb221d8a9878813edc32b23fc1d0bfc69fff95f16fb5b5bc4c3634c3  h3
+6ea232b678552be4fd504cea3c9e2a893bedb0edf7baa68971de2ecd14e24e08  matched.mp4
+f0d716979631dae23ecfcce14cd765f7547135d44b3edab324d7cd6607ec0ca3  strip.png
+[h3-keyframe-posterior] seed=42 elements=6144 normalized_std_rms=0.038208943 sample_vs_mean_rms=0.038323562
+[h3-keyframe-bf16] elements=6144 changed=6143 pre_augment_rms=0.0018448088
+       90.29 real        29.38 user        11.02 sys
+         28093136896  maximum resident set size
+          8903217936  peak memory footprint
+Strata read-only health SHA256: 8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c
+[Parsed_psnr_0 @ 0x780ce0c180] PSNR y:35.892955 u:39.967286 v:40.070469 average:36.886086 min:35.004830 max:39.847627
