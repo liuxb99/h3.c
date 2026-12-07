@@ -432,3 +432,30 @@ W[r,c] = e2m1(code) * weight_scale_blocked[r, c//16] * weight_scale_2 * pre_quan
 反量化後仍要上傳 62 GiB 的 bf16 權重，估計 cold-start 省 ~95 s（425→330 s）；
 而生產線用 cond 重播時 TE 根本不載入。因此**語義已解、但不值得現在改 loader**，
 留給需要「每個新 prompt 都要跑 TE」的情境。
+
+## 20. R63 — 最終回歸冒煙測試與幾何重用評估
+
+### 冒煙測試（全部改動後、乾淨編譯）
+1344×768×22f、2 步、45 blocks、tr 2:48、bf16 解碼、cond 重播：
+
+```
+denoise 8.685 s ｜ video VAE decoder 34.127 s ｜ wrote smoke_22f.mp4
+```
+
+22 幀輸出、無錯誤 → LoRA 折疊、native convrot、knots、tr、bf16 解碼、封裝全鏈在
+所有修補後仍正常。
+
+### DiT 幾何重用（SelfLift 前置）：評估後**不做**
+實際清點 `struct h3_dit` 後：幾何相關張量約 50 個，且存在別名
+（`attention_heads = qkv`、`mod_mlp = qkv`、`hidden = attention_output/mod_attention`），
+正確的 free 必須鏡射 `allocate_activations` 裡所有條件分支，否則就是 double-free 或
+記憶體洩漏；而 SelfLift 的收益（3 步低解析）在目前 216 s 的常駐單鏡上只剩 ~30%，
+且還要再寫一個 3D-conv upscaler。**風險/收益不划算**，因此僅建立過
+`r63_dit_rebind` 實驗分支、未做任何改動即刪除，主線保持乾淨。
+
+### 目前阻塞（量測過）
+* 120 s：去噪 GEMM 下限 ≈110 s／6 步（36 TFLOPS ≈ M5 bf16 峰值 50%）＋解碼 ~65 s。
+* 4–8 GB：34 GB int8 trunk 必須常駐（折疊不可用檔映射）；streaming 可降到 ~10 GB
+  但每步要重讀 34 GB（352 MB/s 實測）→ 6 步 ≈580 s。
+* SelfLift：見上。
+* NVFP4 TE：語義已解（§19），但只省 TE 讀取 I/O，生產線用 cond 重播 → 零收益。
