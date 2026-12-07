@@ -95,6 +95,9 @@ int h3_gpu_tensor_write_f32_range(h3_gpu_tensor *tensor,
                                   const float *values, size_t elements);
 int h3_gpu_tensor_write_bf16(h3_gpu_tensor *tensor, const uint16_t *values,
                              size_t elements);
+/* Shared contents; caller must drain all producer/consumer GPU work.
+ * No submitted commands may read/write this view while the CPU uses it. */
+uint16_t *h3_gpu_tensor_bf16_host_view(const h3_gpu_tensor *tensor, size_t elements);
 int h3_gpu_tensor_write_bf16_range(h3_gpu_tensor *tensor,
                                    size_t destination_offset,
                                    const uint16_t *values, size_t elements);

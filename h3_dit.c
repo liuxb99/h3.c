@@ -3055,11 +3055,14 @@ static int dit_gguf_stage(h3_dit *dit, const char *engine_name,
     /* The input BF16 is dead once widened. Reuse its allocation for the
        rounded output; read the completed shared Metal output directly. */
     const size_t bf16_count = in_count > out_count ? in_count : out_count;
-    uint16_t *bf16 = malloc(bf16_count * sizeof *bf16);
+    const char *view = getenv("H3_PACKED_BF16_HOST_VIEW");
+    const int direct = view && !strcmp(view, "1");
+    uint16_t *owned = direct ? NULL : malloc(bf16_count * sizeof *owned);
+    uint16_t *bf16 = owned;
     float *act_f32 = malloc(in_count * sizeof *act_f32);
-    if (!bf16 || !act_f32) {
+    if ((!direct && !owned) || !act_f32) {
         fail(error, error_size, "GGUF stage %s: out of memory", label);
-        free(bf16); free(act_f32);
+        free(owned); free(act_f32);
         return 0;
     }
     int ok = 0;
@@ -3068,13 +3071,27 @@ static int dit_gguf_stage(h3_dit *dit, const char *engine_name,
              h3_gpu_error(dit->gpu));
         goto done;
     }
-    if (!h3_gpu_tensor_read_bf16(act, bf16, in_count)) {
+    const uint16_t *source = direct ?
+        h3_gpu_tensor_bf16_host_view(act, in_count) : owned;
+    if (!source || (!direct && !h3_gpu_tensor_read_bf16(act, owned, in_count))) {
         fail(error, error_size, "%s: activation readback failed: %s", label,
              h3_gpu_error(dit->gpu));
         goto done;
     }
+    if (direct) {
+        bf16 = h3_gpu_tensor_bf16_host_view(out, out_count);
+        if (!bf16) {
+            fail(error, error_size, "%s: output BF16 view failed", label);
+            goto done;
+        }
+        if (dit->dump_step == 0 && !strcmp(engine_name,"blocks.0.mlp.fc1.weight"))
+            fprintf(stderr, "[h3-packed-bf16-view] sample FC1 scratch_elided=%zu "
+                    "input_copy_elided=%zu output_copy_elided=%zu bytes\n",
+                    bf16_count*sizeof(uint16_t),in_count*sizeof(uint16_t),
+                    out_count*sizeof(uint16_t));
+    }
     for (size_t index = 0; index < in_count; index++) {
-        uint32_t bits = (uint32_t)bf16[index] << 16;
+        uint32_t bits = (uint32_t)source[index] << 16;
         memcpy(&act_f32[index], &bits, sizeof bits);
     }
     if (!h3_dit_mm_gguf(dit->gguf_metal, weight, act_f32, (int)tokens,
@@ -3112,14 +3129,14 @@ static int dit_gguf_stage(h3_dit *dit, const char *engine_name,
         fail(error, error_size, "packed audit write failed for %s", engine_name);
         goto done;
     }
-    if (!h3_gpu_tensor_write_bf16(out, bf16, out_count)) {
+    if (!direct && !h3_gpu_tensor_write_bf16(out, bf16, out_count)) {
         fail(error, error_size, "%s: output write failed: %s", label,
              h3_gpu_error(dit->gpu));
         goto done;
     }
     ok = 1;
 done:
-    free(bf16); free(act_f32);
+    free(owned); free(act_f32);
     return ok;
 }
 

@@ -859,6 +859,12 @@ int h3_gpu_tensor_read_f32_range(const h3_gpu_tensor *tensor,
     return 1;
 }
 
+uint16_t *h3_gpu_tensor_bf16_host_view(const h3_gpu_tensor *tensor, size_t elements) {
+    if (!tensor || TENSOR(tensor).dtype != H3_GPU_BF16 ||
+        elements > TENSOR(tensor).elements) return NULL;
+    return TENSOR(tensor).buffer.contents;
+}
+
 int h3_gpu_tensor_read_bf16(const h3_gpu_tensor *tensor, uint16_t *values,
                             size_t elements) {
     if (!tensor || !values || TENSOR(tensor).dtype != H3_GPU_BF16 ||
