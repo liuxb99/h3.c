@@ -1,0 +1,46 @@
+{
+  "artifact": "h3c watchdog cron 089104bd6b59 monitor-diff attribution r11 (20261207)",
+  "trigger": "monitor diff 08:22 CST: FREE5GB 72670 -> 100285 (+27615 MiB); only changed line (P4/AUDIT/BUILDER/PRODSHA/REVERT identical to 20261206 settled state)",
+  "verdict": "PASS root cause found: mainline wt-h3c-lead replaced pikaflex_f16 GGUF with new plain fold; SSD2T AND root ledgers both close to <0.2% at r11 timepoints; watchdog made zero disk changes",
+  "strata_zero_op": "55912/55853/55889 etime 3d06:41 unchanged (Dec 4 01:41 boot), /v1/models shows minimax-m3-27b-gsq-rco-iq3_xxs max_context 262144, /health ok; watchdog issued no stop/unload/restart/kickstart/config op; director 10424 alive 6d01h",
+  "baseline_fact": "r10 terminal avail 74418688KiB=72674MiB@2026-12-06 19:1x; monitor band stayed exactly 72670 all night 19:25->07:41 (all snapshots 157-byte no_change) -> avail flat within [72670,72675)MiB 2026-12-06 19:2x -> 2026-12-07 07:41; no hidden SSD2T event in that window",
+  "deleted_component": {
+    "fact": "MiniMax-H3-gguf/pikaflex_f16.gguf absent at 08:24 (ls -laT dir complete listing, dir mtime 08:20:39); present+header-read 19:1x by r10; allocation du 39283200KiB (r9 ledger, 18:26 build); GGUF name was NOT in 08:22 monitor diff -> deletion inside window",
+    "window": "deletion in (2026-12-06 19:2x band-flat start, 2026-12-07 08:20:39] (dir mtime 08:20:39 = last directory-entry change = plain.gguf creation; entry-add/entry-del both bump dir mtime, file growth does not, so f16 entry removal <= 08:20:39; band-flat pushes lower bound to previous-day 19:2x)",
+    "release_MiB": 38362.5
+  },
+  "written_component_fact": {
+    "writer": "PID 35097+/Users/cyliu99/AI/wt-h3c-lead/h3_gguf_dump mainline worktree per-block dumper (ps aux; wt-h3c-lead git log today: 'R51 handover: store lookup order ... native -d first so folds are unconsumed', modified build_flex_gguf.py/h3_dit.c/h3_weights.c, new evidence dirs probe_fold/delivery_flexfold_33f/delivery_ssdfold_33f/ab_flex_fold_256_2step)",
+    "staging": "SSD2T/tmp/fold_tmp dir birth 2026-12-07 08:20:33, du 49675264KiB@08:35 (134 per-block f32 dequant raw dumps incl token_refiner_*), still filling",
+    "output": "MiniMax-H3-gguf/minimax_h3_fl2va_pruned-IQ1_S_pikaflex_plain.gguf birth 08:20:39, apparent 23.9GiB@08:34:57 growing ~1.5-1.9GB/min (target likely ~40GiB)",
+    "excluded": "tmp/h3_r41_* pair dirs dir-mtime unchanged 12-06 15:06/15:14 -> not in window; no other SSD2T top-level tmp entries changed (tmp mtime 08:20:33 = fold_tmp creation); TE 104.6GiB unchanged since Dec 5 21:39"
+  },
+  "single_timepoint_closure": {
+    "ts": "2026-12-07 08:34:57 CST (df/du/probe same instant)",
+    "avail_KiB": 40720896,
+    "visible_new_alloc_KiB": 72910848,
+    "implied_release_KiB_range": [39213104, 39218304],
+    "f16_alloc_KiB": 39283200,
+    "shortfall_KiB": "64896-70096 (~65-70MiB = 0.17%; metadata/mds indexing growth of the brand-new ~50GiB dump set + fseventsd; same mechanism as r5-r8 residuals, growth unmeasurable per r9 finding)",
+    "conclusion": "no unexplained SSD2T component; monitor delta +27615MiB at 08:22:5x sample = f16 release 38363MiB - fold writes ~10.7-12.4GB present at sample (INFERENCE from measured growth rates, closes within sample slack)"
+  },
+  "root_volume_closure": {
+    "fact": "h3r51_fold_* scratch globs in /var/folders now EMPTY (all 5 dirs from r10 ledger deleted); root avail 128516096KiB(122.56GiB)@r10 -> 285686288KiB(278991MiB)@08:24",
+    "arithmetic": "r10 scratch ledger 5 dirs = 149.85GiB (78274564KiB x2 + 301132 + 301132 + 12); predicted root avail 272.41GiB vs measured 272.70GiB -> closes within +283MiB (0.02%) of spill/APFS-compression slack; r10 residual +6.6GiB now absorbed/closed at r11 timepoint",
+    "agent": "INFERENCE mainline wt-h3c-lead fold driver cleanup (its scratch naming); cleanup commit/log line not captured; mainline decision, watchdog zero-touch"
+  },
+  "header_probe_plain_gguf": {
+    "method": "read-only first 4MiB mid-write parse (CPU-light, no lock)",
+    "result": "magic GGUF ver 3 n_tensors 532 n_kv 0; ALL 532 tensor names contain embedded NUL (r9 NUL-in-name flag propagates to new artifact class); tensor-info type histogram F32 x10, type0x01(F16) x310, type0x1e(30) x212 (310 F16 + 212 type-30 mixture differs from f16 artifact's 208-F16 mix; type-30 mapping UNKNOWN, flag for mainline); parse completed all 532 infos inside 4MiB read",
+    "note": "n_kv 0 (no metadata) same defect class as f16 artifact"
+  },
+  "governance": {
+    "events": "governor events.jsonl last-50 = 50x heartbeat_ok, window 1796588831-1796603542, zero admit/deny/new/admitted/matrix_rebuild; dump+fold writer ran 07:41-08:35 (56GiB written so far) with NO gate record -> ungated heavy-I/O streak continues (observation for ledger; watchdog takes no action on mainline)",
+    "emu_arm": "scratch/sol/chain_timeshare_r08b.sh NOT live; R08B record 0..49 intact at h3_r08b_w -> chain complete per its own protocol, NOT restarted (rule: alive=do not restart; complete=no restart)",
+    "probe": "head-emu /admit probe not sent: swap 42.3GB > 25GB hard floor -> would re-emit DENY noise (r8-r10 precedent); emu remains honest BLOCKED_RESOURCE",
+    "disk_gate_outlook": "avail 39766MiB and falling ~2-4GB/min mid-fold; pool 111.0GiB (72.7 baseline + 38.4 release) is ample IF mainline prunes the 47GiB fold_tmp staging after fold; if pruning lags, avail could approach the 15GB warn line before fold_tmp cleanup -> watchdog monitors, intervenes never; next monitor tick will show a much lower line, expected, not a new anomaly"
+  },
+  "p4h_lines": "rc-pattern unchanged vs settled r6-r10 state (1280 rc=1 known mainline engine failures, 544 cat/corgi rc=0 105120B); no new failure signal to attribute",
+  "methodology_note": "carry r9-r10: exact-KiB single-timepoint closure, monitor-band continuity for window bounding, mtime-vs-birth discipline (dir mtime = entry-change bound for deletion window), read-only evidence files on root volume, SSD2T zero writes",
+  "epoch_ref": "date +%s at 2026-12-07 08:37:22 CST = 1796603842 (governor raw-epoch offsets are systematic; use deltas not absolutes)"
+}
