@@ -129,6 +129,7 @@ struct h3_dit {
        pre-R52 load path bit-identical. */
     h3_lora *lora;
     h3_lora *packed_lora_probe;
+    int packed_lora_all;
     /* Cached +-1 Hadamard matrices (transposed storage) for convrot
        int8 weight dequantization, one slot per group size. */
     h3_gpu_tensor *had_tensors[4];
@@ -2162,6 +2163,12 @@ static h3_dit *load_dit(const char *weight_directory,
     {
         const char *lora_path = getenv("H3_LORA");
         const char *probe = getenv("H3_PACKED_LORA_FC2_PROBE");
+        const char *all = getenv("H3_PACKED_LORA_ALL");
+        if (all && *all && probe && *probe) {
+            fail(error,error_size,"choose either full packed adapter or one FC2 probe");
+            goto failed;
+        }
+        if (all && *all) { dit->packed_lora_all=1; probe=all; }
         if (probe && *probe) {
             const char *packed = getenv("H3_GGUF_MODEL");
             if ((lora_path && *lora_path) || !packed || !*packed) {
@@ -2205,6 +2212,29 @@ static h3_dit *load_dit(const char *weight_directory,
             }
             dit->gguf = h3_dit_gguf_scan(gguf_model, error, error_size);
             if (dit->gguf == NULL) goto failed;
+            if (dit->packed_lora_all) {
+                size_t matched=0;
+                if (!h3_dit_gguf_identity_qkv(dit->gguf)) {
+                    fail(error,error_size,"packed adapter identity-row layout required");
+                    goto failed;
+                }
+                for (size_t j=0;j<h3_dit_gguf_entry_count(dit->gguf);++j) {
+                    const h3_dit_gguf_entry *entry=h3_dit_gguf_entry_at(dit->gguf,j);
+                    if (!entry || !h3_lora_has(dit->packed_lora_probe,entry->engine_name)) continue;
+                    if (entry->disp!=H3_GGUF_DISP_IQ1S_METAL ||
+                        !h3_lora_packed_shape(dit->packed_lora_probe,entry->engine_name,entry->rows,entry->cols)) {
+                        fail(error,error_size,"unsupported packed adapter target: %s",entry->engine_name);
+                        goto failed;
+                    }
+                    matched++;
+                }
+                if (!matched || matched!=h3_lora_targets(dit->packed_lora_probe)) {
+                    fail(error,error_size,"packed adapter coverage incomplete: %zu/%zu",
+                         matched,h3_lora_targets(dit->packed_lora_probe));
+                    goto failed;
+                }
+                fprintf(stderr,"\n[h3-packed-lora-all] validated %zu adapter pairs on resident IQ1_S, identity rows\n",matched);
+            }
             dit->gguf_metal = h3_gguf_metal_ctx_create(gguf_shaders, error, error_size);
             if (dit->gguf_metal == NULL) goto failed;
             if (!h3_dit_gguf_bind_iq1s_metal(dit->gguf, dit->gguf_metal,
@@ -3018,7 +3048,9 @@ static int dit_gguf_stage(h3_dit *dit, const char *engine_name,
              h3_gpu_error(dit->gpu));
         goto done;
     }
-    if (dit->packed_lora_probe && strcmp(engine_name, "blocks.0.mlp.fc2.weight")==0) {
+    if (dit->packed_lora_probe &&
+        (dit->packed_lora_all ? h3_lora_has(dit->packed_lora_probe,engine_name) :
+                               strcmp(engine_name,"blocks.0.mlp.fc2.weight")==0)) {
         if (!h3_lora_add_activation_bf16(dit->packed_lora_probe,engine_name,act_f32,
               out_f32,bf16,tokens,entry->rows,entry->cols,error,error_size))
             goto done;

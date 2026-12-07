@@ -431,6 +431,10 @@ static int gguf_qkv_split_layout(const h3_gguf_file *store) {
     return h3_gguf_find(store, GGUF_PREFIX "adaln_t_table") == NULL;
 }
 
+int h3_dit_gguf_identity_qkv(const h3_dit_gguf *g) {
+    return g && !gguf_qkv_split_layout(&g->store);
+}
+
 /* Bind one qkv weight with rows gathered into engine interleaved order:
    engine row r <- file row ((r/128 % 3) * hpc + (r/128) / 3) * 128 + r % 128,
    hpc = rows / 384 (identical map to h3_dit.c mainline, h3_dit.c:458-461).

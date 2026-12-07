@@ -215,6 +215,22 @@ int h3_lora_has(const h3_lora *lora, const char *weight_name) {
     return find_target(lora, weight_name) != NULL;
 }
 
+int h3_lora_packed_shape(const h3_lora *lora, const char *weight_name,
+                        uint64_t rows, uint64_t cols) {
+    const h3_lora_target *p = find_target(lora,weight_name);
+    const uint64_t cap = 32u * 1024u * 1024u;
+    if (!p || !p->a || !p->b || !isfinite(lora->strength) ||
+        p->a->ndim != 2 || p->b->ndim != 2 ||
+        p->a->dtype != H3_DTYPE_BF16 || p->b->dtype != H3_DTYPE_BF16 ||
+        !rows || !cols || rows > INT_MAX || cols > INT_MAX)
+        return 0;
+    const uint64_t rank = p->a->shape[0];
+    return rank && rank <= 1024 && p->a->shape[1] == cols &&
+           p->b->shape[0] == rows && p->b->shape[1] == rank &&
+           cols <= cap / (rank * sizeof(float)) &&
+           rows <= cap / (rank * sizeof(uint16_t));
+}
+
 int h3_lora_apply(const h3_lora *lora, h3_gpu *gpu, h3_gpu_tensor *weight,
                   const char *weight_name, uint64_t rows, uint64_t cols,
                   char *error, size_t error_size) {
@@ -318,43 +334,50 @@ int h3_lora_add_activation_bf16(const h3_lora *lora, const char *weight_name,
         return 0;
     }
     const uint64_t rank=target->a->shape[0];
-    if (!rank || rank>1024 || target->a->shape[1]!=cols ||
-        target->b->shape[0]!=rows || target->b->shape[1]!=rank ||
-        rows+cols > (32u*1024u*1024u)/((size_t)rank*sizeof(float)) ||
-        !isfinite(lora->strength)) {
+    if (!h3_lora_packed_shape(lora,weight_name,rows,cols)) {
         fail(error,error_size,"%s: unsupported packed adapter shape or budget",weight_name);
         return 0;
     }
     const double t0=now_seconds();
     float *a=read_f32(&lora->header,target->a,error,error_size);
-    float *b=read_f32(&lora->header,target->b,error,error_size);
-    enum { TILE=64 };
-    float *z=malloc(TILE*(size_t)rank*sizeof(float));
-    float *dy=malloc(TILE*(size_t)rows*sizeof(float));
-    if (!a || !b || !z || !dy) {
-        free(a);free(b);free(z);free(dy);
+    const size_t bn=(size_t)(rows*rank);
+    uint16_t *b=malloc(bn*sizeof(*b));
+    enum { TILE=192, BAND=512 };
+    float *z=malloc(TILE*(size_t)rank*sizeof(*z));
+    float *bband=malloc(BAND*(size_t)rank*sizeof(*bband));
+    float *dy=malloc(TILE*(size_t)BAND*sizeof(*dy));
+    int ok=0;
+    if (!a || !b || !z || !bband || !dy) {
         fail(error,error_size,"%s: cannot allocate bounded adapter staging",weight_name);
-        return 0;
+        goto done;
     }
+    if (h3_st_read_data(&lora->header,target->b,b,bn*sizeof(*b),error,error_size)!=1) goto done;
     double energy=0.0;
     for (size_t pos=0;pos<tokens;pos+=TILE) {
         const int m=(tokens-pos<TILE)?(int)(tokens-pos):TILE;
         cblas_sgemm(CblasRowMajor,CblasNoTrans,CblasTrans,m,(int)rank,(int)cols,
                     1.f,x+pos*cols,(int)cols,a,(int)cols,0.f,z,(int)rank);
-        cblas_sgemm(CblasRowMajor,CblasNoTrans,CblasTrans,m,(int)rows,(int)rank,
-                    lora->strength,z,(int)rank,b,(int)rank,0.f,dy,(int)rows);
-        for (size_t j=0;j<(size_t)m*rows;++j) {
-            if (!isfinite(dy[j])) {
-                free(a);free(b);free(z);free(dy);
-                fail(error,error_size,"%s: nonfinite adapter update",weight_name);
-                return 0;
+        for (size_t row=0;row<rows;row+=BAND) {
+            const int k=(rows-row<BAND)?(int)(rows-row):BAND;
+            for (size_t j=0;j<(size_t)k*rank;++j) bband[j]=to_f32(b[row*rank+j]);
+            cblas_sgemm(CblasRowMajor,CblasNoTrans,CblasTrans,m,k,(int)rank,
+                        lora->strength,z,(int)rank,bband,(int)rank,0.f,dy,k);
+            for (int tr=0;tr<m;++tr) for (int c=0;c<k;++c) {
+                const float update=dy[(size_t)tr*(size_t)k+(size_t)c];
+                if (!isfinite(update)) {
+                    fail(error,error_size,"%s: nonfinite adapter update",weight_name);
+                    goto done;
+                }
+                const size_t dst=(pos+(size_t)tr)*rows+row+(size_t)c;
+                energy+=(double)update*update;
+                out[dst]=from_f32(base[dst]+update);
             }
-            energy+=(double)dy[j]*dy[j];
-            out[pos*rows+j]=from_f32(base[pos*rows+j]+dy[j]);
         }
     }
     fprintf(stderr,"\n[h3-packed-lora-probe] %s tokens=%zu rank=%llu delta_rms=%.9g sec=%.4f\n",
-            weight_name,tokens,(unsigned long long)rank,sqrt(energy/((double)tokens*rows)),now_seconds()-t0);
-    free(a);free(b);free(z);free(dy);
-    return 1;
+            weight_name,tokens,(unsigned long long)rank,sqrt(energy/((double)tokens*(double)rows)),now_seconds()-t0);
+    ok=1;
+done:
+    free(a);free(b);free(z);free(bband);free(dy);
+    return ok;
 }

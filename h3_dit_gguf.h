@@ -73,6 +73,8 @@ h3_dit_gguf *h3_dit_gguf_scan(const char *gguf_path,
 h3_dit_gguf *h3_dit_gguf_scan_te(const char *gguf_path, char *error,
                                  size_t error_size);
 
+/* LoRA row order is supported only when binding does no QKV row gather. */
+int h3_dit_gguf_identity_qkv(const h3_dit_gguf *g);
 size_t h3_dit_gguf_entry_count(const h3_dit_gguf *g);
 const h3_dit_gguf_entry *h3_dit_gguf_entry_at(const h3_dit_gguf *g,
                                               size_t index);

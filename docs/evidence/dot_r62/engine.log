@@ -1,0 +1,2624 @@
+h3: note: --cond-file + explicit frame count (R10-iter); files that actually carry frame conditioning rows are refused inside the engine
+
+[h3-layout mode=1 te_files=14 te_bytes=66714912872 dit_files=2]
+
+tokenizer                    0/1
+tokenizer                    1/1
+h3: cond-file: text conditioning replayed from /Users/cyliu99/AI/wt-dot-h3c-metal/.local-r59/te_q4.cond (22 tokens, width 5120); tokenizer verified; TE re-hash skipped (H3_R17_IDENTITY=off)
+h3: sigma schedule steps=6 video_shift=12.0 audio_shift=3.0 csv=on
+h3:   sigma[0] video=1 audio=1
+h3:   sigma[1] video=0.972972989 audio=0.900000095
+h3:   sigma[2] video=0.923076928 audio=0.750000119
+h3:   sigma[3] video=0.800000012 audio=0.50000006
+h3:   sigma[4] video=0.571428597 audio=0.25
+h3:   sigma[5] video=0.333333343 audio=0.111111112
+h3:   sigma[6] video=0 audio=0
+
+[h3-lora] /Volumes/SSD2T/models/Pika h3 flex加速模型/models/loar/pika_h3_flex_ref2va_comfy_bf16.safetensors: 208 targets (208 complete pairs), strength 1.000
+
+[h3-packed-lora-all] validated 208 adapter pairs on resident IQ1_S, identity rows
+h3 gguf: qkv layout=identity
+
+[H3_GGUF_MODEL] /Volumes/SSD2T/models/MiniMax-H3-gguf/minimax_h3_fl2va_pruned-IQ1_S.gguf: 532 tensors mapped, 208 IQ1_S weights resident (3.64 GiB packed), 102 adaln-table basis rows; DiT forward routed through GGUF Metal matmul (R01)
+
+refine text                  0/1
+[h3-packed-lora-probe] token_refiner.blocks.0.attn.qkv_proj.weight tokens=22 rank=384 delta_rms=0.499873917 sec=0.0761
+Failed to import MPS module
+
+[h3-packed-lora-probe] token_refiner.blocks.0.attn.out_proj.weight tokens=22 rank=128 delta_rms=1.56055758 sec=0.0130
+
+[h3-packed-lora-probe] token_refiner.blocks.0.mlp.fc1.weight tokens=22 rank=128 delta_rms=0.338726886 sec=0.0043
+
+[h3-packed-lora-probe] token_refiner.blocks.0.mlp.fc2.weight tokens=22 rank=128 delta_rms=0.285691944 sec=0.0030
+
+[h3-packed-lora-probe] token_refiner.blocks.1.attn.qkv_proj.weight tokens=22 rank=384 delta_rms=0.416383114 sec=0.0718
+
+[h3-packed-lora-probe] token_refiner.blocks.1.attn.out_proj.weight tokens=22 rank=128 delta_rms=4.47598548 sec=0.0038
+
+[h3-packed-lora-probe] token_refiner.blocks.1.mlp.fc1.weight tokens=22 rank=128 delta_rms=0.368018995 sec=0.0061
+
+[h3-packed-lora-probe] token_refiner.blocks.1.mlp.fc2.weight tokens=22 rank=128 delta_rms=0.766320782 sec=0.0031
+
+refine text                  1/1
+
+precompute AdaLN             1/50
+precompute AdaLN             2/50
+precompute AdaLN             3/50
+precompute AdaLN             4/50
+precompute AdaLN             5/50
+precompute AdaLN             6/50
+precompute AdaLN             7/50
+precompute AdaLN             8/50
+precompute AdaLN             9/50
+precompute AdaLN            10/50
+precompute AdaLN            11/50
+precompute AdaLN            12/50
+precompute AdaLN            13/50
+precompute AdaLN            14/50
+precompute AdaLN            15/50
+precompute AdaLN            16/50
+precompute AdaLN            17/50
+precompute AdaLN            18/50
+precompute AdaLN            19/50
+precompute AdaLN            20/50
+precompute AdaLN            21/50
+precompute AdaLN            22/50
+precompute AdaLN            23/50
+precompute AdaLN            24/50
+precompute AdaLN            25/50
+precompute AdaLN            26/50
+precompute AdaLN            27/50
+precompute AdaLN            28/50
+precompute AdaLN            29/50
+precompute AdaLN            30/50
+precompute AdaLN            31/50
+precompute AdaLN            32/50
+precompute AdaLN            33/50
+precompute AdaLN            34/50
+precompute AdaLN            35/50
+precompute AdaLN            36/50
+precompute AdaLN            37/50
+precompute AdaLN            38/50
+precompute AdaLN            39/50
+precompute AdaLN            40/50
+precompute AdaLN            41/50
+precompute AdaLN            42/50
+precompute AdaLN            43/50
+precompute AdaLN            44/50
+precompute AdaLN            45/50
+precompute AdaLN            46/50
+precompute AdaLN            47/50
+precompute AdaLN            48/50
+precompute AdaLN            49/50
+precompute AdaLN            50/50
+
+load transformer core        1/50
+load transformer core        2/50
+load transformer core        3/50
+load transformer core        4/50
+load transformer core        5/50
+load transformer core        6/50
+load transformer core        7/50
+load transformer core        8/50
+load transformer core        9/50
+load transformer core       10/50
+load transformer core       11/50
+load transformer core       12/50
+load transformer core       13/50
+load transformer core       14/50
+load transformer core       15/50
+load transformer core       16/50
+load transformer core       17/50
+load transformer core       18/50
+load transformer core       19/50
+load transformer core       20/50
+load transformer core       21/50
+load transformer core       22/50
+load transformer core       23/50
+load transformer core       24/50
+load transformer core       25/50
+load transformer core       26/50
+load transformer core       27/50
+load transformer core       28/50
+load transformer core       29/50
+load transformer core       30/50
+load transformer core       31/50
+load transformer core       32/50
+load transformer core       33/50
+load transformer core       34/50
+load transformer core       35/50
+load transformer core       36/50
+load transformer core       37/50
+load transformer core       38/50
+load transformer core       39/50
+load transformer core       40/50
+load transformer core       41/50
+load transformer core       42/50
+load transformer core       43/50
+load transformer core       44/50
+load transformer core       45/50
+load transformer core       46/50
+load transformer core       47/50
+load transformer core       48/50
+load transformer core       49/50
+load transformer core       50/50
+
+denoise enqueue              0/6
+[h3-packed-lora-probe] blocks.0.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.0366932842 sec=0.0562
+Failed to import MPS module
+
+[h3-packed-lora-probe] blocks.0.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.160310011 sec=0.0077
+
+[h3-packed-lora-probe] blocks.0.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.010230899 sec=0.0534
+
+[h3-packed-lora-probe] blocks.0.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.831193253 sec=0.0091
+
+[h3-packed-lora-probe] blocks.1.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.0479319986 sec=0.0555
+
+[h3-packed-lora-probe] blocks.1.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.504189207 sec=0.0073
+
+[h3-packed-lora-probe] blocks.1.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0216303727 sec=0.0503
+
+[h3-packed-lora-probe] blocks.1.mlp.fc2.weight tokens=880 rank=128 delta_rms=1.18865575 sec=0.0301
+
+[h3-packed-lora-probe] blocks.2.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.12478392 sec=0.0516
+
+[h3-packed-lora-probe] blocks.2.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.06695132 sec=0.0074
+
+[h3-packed-lora-probe] blocks.2.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0246958248 sec=0.0514
+
+[h3-packed-lora-probe] blocks.2.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.483614391 sec=0.0254
+
+[h3-packed-lora-probe] blocks.3.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.0919866584 sec=0.0569
+
+[h3-packed-lora-probe] blocks.3.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.228655498 sec=0.0078
+
+[h3-packed-lora-probe] blocks.3.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0367600313 sec=0.0540
+
+[h3-packed-lora-probe] blocks.3.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.485302262 sec=0.0181
+
+[h3-packed-lora-probe] blocks.4.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.126544113 sec=0.1195
+
+[h3-packed-lora-probe] blocks.4.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.746845542 sec=0.0171
+
+[h3-packed-lora-probe] blocks.4.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.101214512 sec=0.0513
+
+[h3-packed-lora-probe] blocks.4.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.455039689 sec=0.0260
+
+[h3-packed-lora-probe] blocks.5.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.462143461 sec=0.0551
+
+[h3-packed-lora-probe] blocks.5.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.531617657 sec=0.0074
+
+[h3-packed-lora-probe] blocks.5.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0827020076 sec=0.0519
+
+[h3-packed-lora-probe] blocks.5.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.302788889 sec=0.0194
+
+[h3-packed-lora-probe] blocks.6.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.338090207 sec=0.0530
+
+[h3-packed-lora-probe] blocks.6.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.673023122 sec=0.0072
+
+[h3-packed-lora-probe] blocks.6.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.137723528 sec=0.0513
+
+[h3-packed-lora-probe] blocks.6.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.921809584 sec=0.0091
+
+[h3-packed-lora-probe] blocks.7.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.225803589 sec=0.0537
+
+[h3-packed-lora-probe] blocks.7.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.3055952 sec=0.0073
+
+[h3-packed-lora-probe] blocks.7.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0532590688 sec=0.0519
+
+[h3-packed-lora-probe] blocks.7.mlp.fc2.weight tokens=880 rank=128 delta_rms=2.60485859 sec=0.0203
+
+[h3-packed-lora-probe] blocks.8.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.194045472 sec=0.0528
+
+[h3-packed-lora-probe] blocks.8.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.699039164 sec=0.0073
+
+[h3-packed-lora-probe] blocks.8.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.135174926 sec=0.0516
+
+[h3-packed-lora-probe] blocks.8.mlp.fc2.weight tokens=880 rank=128 delta_rms=1.60760174 sec=0.0179
+
+[h3-packed-lora-probe] blocks.9.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.25043202 sec=0.0564
+
+[h3-packed-lora-probe] blocks.9.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.436558012 sec=0.0074
+
+[h3-packed-lora-probe] blocks.9.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.071327827 sec=0.0482
+
+[h3-packed-lora-probe] blocks.9.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.778105798 sec=0.0090
+
+[h3-packed-lora-probe] blocks.10.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.185345133 sec=0.0548
+
+[h3-packed-lora-probe] blocks.10.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.30600976 sec=0.0073
+
+[h3-packed-lora-probe] blocks.10.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.303371896 sec=0.0492
+
+[h3-packed-lora-probe] blocks.10.mlp.fc2.weight tokens=880 rank=128 delta_rms=1.23161004 sec=0.0090
+
+[h3-packed-lora-probe] blocks.11.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.151772593 sec=0.0536
+
+[h3-packed-lora-probe] blocks.11.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.851456116 sec=0.0074
+
+[h3-packed-lora-probe] blocks.11.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0602166393 sec=0.0516
+
+[h3-packed-lora-probe] blocks.11.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.653388803 sec=0.0091
+
+[h3-packed-lora-probe] blocks.12.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.323610093 sec=0.0540
+
+[h3-packed-lora-probe] blocks.12.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.479837768 sec=0.0075
+
+[h3-packed-lora-probe] blocks.12.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.202390471 sec=0.0508
+
+[h3-packed-lora-probe] blocks.12.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.482567509 sec=0.0207
+
+[h3-packed-lora-probe] blocks.13.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.416530517 sec=0.1177
+
+[h3-packed-lora-probe] blocks.13.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.877481786 sec=0.0141
+
+[h3-packed-lora-probe] blocks.13.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.307154018 sec=0.0492
+
+[h3-packed-lora-probe] blocks.13.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.244408114 sec=0.0247
+
+[h3-packed-lora-probe] blocks.14.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.433939691 sec=0.1197
+
+[h3-packed-lora-probe] blocks.14.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.942441456 sec=0.0094
+
+[h3-packed-lora-probe] blocks.14.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0968872616 sec=0.0483
+
+[h3-packed-lora-probe] blocks.14.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.415781804 sec=0.0091
+
+[h3-packed-lora-probe] blocks.15.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.324663052 sec=0.0498
+
+[h3-packed-lora-probe] blocks.15.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.08392624 sec=0.0099
+
+[h3-packed-lora-probe] blocks.15.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.049759036 sec=0.0500
+
+[h3-packed-lora-probe] blocks.15.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.458002987 sec=0.0141
+
+[h3-packed-lora-probe] blocks.16.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.305596133 sec=0.1190
+
+[h3-packed-lora-probe] blocks.16.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.587150004 sec=0.0145
+
+[h3-packed-lora-probe] blocks.16.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.118051876 sec=0.0490
+
+[h3-packed-lora-probe] blocks.16.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.341020086 sec=0.0251
+
+[h3-packed-lora-probe] blocks.17.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.493349182 sec=0.1173
+
+[h3-packed-lora-probe] blocks.17.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.480991717 sec=0.0147
+
+[h3-packed-lora-probe] blocks.17.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.122335792 sec=0.0476
+
+[h3-packed-lora-probe] blocks.17.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.905482692 sec=0.0255
+
+[h3-packed-lora-probe] blocks.18.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.25392283 sec=0.0552
+
+[h3-packed-lora-probe] blocks.18.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.824751071 sec=0.0073
+
+[h3-packed-lora-probe] blocks.18.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0627580492 sec=0.0523
+
+[h3-packed-lora-probe] blocks.18.mlp.fc2.weight tokens=880 rank=128 delta_rms=1.11391531 sec=0.0175
+
+[h3-packed-lora-probe] blocks.19.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.301955509 sec=0.0546
+
+[h3-packed-lora-probe] blocks.19.attn.out_proj.weight tokens=880 rank=128 delta_rms=2.93156098 sec=0.0073
+
+[h3-packed-lora-probe] blocks.19.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.277664377 sec=0.0479
+
+[h3-packed-lora-probe] blocks.19.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.582515208 sec=0.0262
+
+[h3-packed-lora-probe] blocks.20.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.416350308 sec=0.0539
+
+[h3-packed-lora-probe] blocks.20.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.44369285 sec=0.0074
+
+[h3-packed-lora-probe] blocks.20.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.348490033 sec=0.0500
+
+[h3-packed-lora-probe] blocks.20.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.580672727 sec=0.0239
+
+[h3-packed-lora-probe] blocks.21.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.234362149 sec=0.0549
+
+[h3-packed-lora-probe] blocks.21.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.45236661 sec=0.0073
+
+[h3-packed-lora-probe] blocks.21.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.144879379 sec=0.0491
+
+[h3-packed-lora-probe] blocks.21.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.34675374 sec=0.0235
+
+[h3-packed-lora-probe] blocks.22.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.513597434 sec=0.0342
+
+[h3-packed-lora-probe] blocks.22.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.77544669 sec=0.0075
+
+[h3-packed-lora-probe] blocks.22.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.132823183 sec=0.0491
+
+[h3-packed-lora-probe] blocks.22.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.575460936 sec=0.0245
+
+[h3-packed-lora-probe] blocks.23.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.335650208 sec=0.0528
+
+[h3-packed-lora-probe] blocks.23.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.4569046 sec=0.0078
+
+[h3-packed-lora-probe] blocks.23.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0541127701 sec=0.0502
+
+[h3-packed-lora-probe] blocks.23.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.391964198 sec=0.0246
+
+[h3-packed-lora-probe] blocks.24.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.133037751 sec=0.0563
+
+[h3-packed-lora-probe] blocks.24.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.807771868 sec=0.0074
+
+[h3-packed-lora-probe] blocks.24.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.137482092 sec=0.0513
+
+[h3-packed-lora-probe] blocks.24.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.501501936 sec=0.0129
+
+[h3-packed-lora-probe] blocks.25.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.462203998 sec=0.0536
+
+[h3-packed-lora-probe] blocks.25.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.559122866 sec=0.0074
+
+[h3-packed-lora-probe] blocks.25.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0929771297 sec=0.0541
+
+[h3-packed-lora-probe] blocks.25.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.612857257 sec=0.0186
+
+[h3-packed-lora-probe] blocks.26.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.637472674 sec=0.0527
+
+[h3-packed-lora-probe] blocks.26.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.77291745 sec=0.0073
+
+[h3-packed-lora-probe] blocks.26.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0339787024 sec=0.0658
+
+[h3-packed-lora-probe] blocks.26.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.822820743 sec=0.0192
+
+[h3-packed-lora-probe] blocks.27.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.242559363 sec=0.0721
+
+[h3-packed-lora-probe] blocks.27.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.6338774 sec=0.0115
+
+[h3-packed-lora-probe] blocks.27.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0370673963 sec=0.0664
+
+[h3-packed-lora-probe] blocks.27.mlp.fc2.weight tokens=880 rank=128 delta_rms=1.10470337 sec=0.0198
+
+[h3-packed-lora-probe] blocks.28.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.264887003 sec=0.0735
+
+[h3-packed-lora-probe] blocks.28.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.12845231 sec=0.0096
+
+[h3-packed-lora-probe] blocks.28.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0281545784 sec=0.0679
+
+[h3-packed-lora-probe] blocks.28.mlp.fc2.weight tokens=880 rank=128 delta_rms=4.18599307 sec=0.0182
+
+[h3-packed-lora-probe] blocks.29.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.430356912 sec=0.0729
+
+[h3-packed-lora-probe] blocks.29.attn.out_proj.weight tokens=880 rank=128 delta_rms=2.29031627 sec=0.0110
+
+[h3-packed-lora-probe] blocks.29.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.029101141 sec=0.0650
+
+[h3-packed-lora-probe] blocks.29.mlp.fc2.weight tokens=880 rank=128 delta_rms=2.2799242 sec=0.0176
+
+[h3-packed-lora-probe] blocks.30.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.199206197 sec=0.0800
+
+[h3-packed-lora-probe] blocks.30.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.934204809 sec=0.0123
+
+[h3-packed-lora-probe] blocks.30.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0222693314 sec=0.0682
+
+[h3-packed-lora-probe] blocks.30.mlp.fc2.weight tokens=880 rank=128 delta_rms=1.39276133 sec=0.0178
+
+[h3-packed-lora-probe] blocks.31.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.287204121 sec=0.0725
+
+[h3-packed-lora-probe] blocks.31.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.952328501 sec=0.0107
+
+[h3-packed-lora-probe] blocks.31.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0165484659 sec=0.0693
+
+[h3-packed-lora-probe] blocks.31.mlp.fc2.weight tokens=880 rank=128 delta_rms=1.08308009 sec=0.0129
+
+[h3-packed-lora-probe] blocks.32.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.588134022 sec=0.0713
+
+[h3-packed-lora-probe] blocks.32.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.10233567 sec=0.0117
+
+[h3-packed-lora-probe] blocks.32.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0240965463 sec=0.0674
+
+[h3-packed-lora-probe] blocks.32.mlp.fc2.weight tokens=880 rank=128 delta_rms=1.58676148 sec=0.0174
+
+[h3-packed-lora-probe] blocks.33.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.285973403 sec=0.0711
+
+[h3-packed-lora-probe] blocks.33.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.864337322 sec=0.0113
+
+[h3-packed-lora-probe] blocks.33.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0184175146 sec=0.0692
+
+[h3-packed-lora-probe] blocks.33.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.815905665 sec=0.0180
+
+[h3-packed-lora-probe] blocks.34.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.557477318 sec=0.0654
+
+[h3-packed-lora-probe] blocks.34.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.14223399 sec=0.0121
+
+[h3-packed-lora-probe] blocks.34.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0212215426 sec=0.0689
+
+[h3-packed-lora-probe] blocks.34.mlp.fc2.weight tokens=880 rank=128 delta_rms=1.99739557 sec=0.0178
+
+[h3-packed-lora-probe] blocks.35.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.409517173 sec=0.0691
+
+[h3-packed-lora-probe] blocks.35.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.92278642 sec=0.0111
+
+[h3-packed-lora-probe] blocks.35.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0441101881 sec=0.0674
+
+[h3-packed-lora-probe] blocks.35.mlp.fc2.weight tokens=880 rank=128 delta_rms=9.25143909 sec=0.0148
+
+[h3-packed-lora-probe] blocks.36.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.318729731 sec=0.0731
+
+[h3-packed-lora-probe] blocks.36.attn.out_proj.weight tokens=880 rank=128 delta_rms=2.40178481 sec=0.0111
+
+[h3-packed-lora-probe] blocks.36.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0432369191 sec=0.0665
+
+[h3-packed-lora-probe] blocks.36.mlp.fc2.weight tokens=880 rank=128 delta_rms=10.5460355 sec=0.0180
+
+[h3-packed-lora-probe] blocks.37.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.172504773 sec=0.0723
+
+[h3-packed-lora-probe] blocks.37.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.05027941 sec=0.0111
+
+[h3-packed-lora-probe] blocks.37.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0631821179 sec=0.0648
+
+[h3-packed-lora-probe] blocks.37.mlp.fc2.weight tokens=880 rank=128 delta_rms=22.0332436 sec=0.0201
+
+[h3-packed-lora-probe] blocks.38.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.200237734 sec=0.0765
+
+[h3-packed-lora-probe] blocks.38.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.811320949 sec=0.0104
+
+[h3-packed-lora-probe] blocks.38.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0437191037 sec=0.0530
+
+[h3-packed-lora-probe] blocks.38.mlp.fc2.weight tokens=880 rank=128 delta_rms=9.93181249 sec=0.0266
+
+[h3-packed-lora-probe] blocks.39.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.238539064 sec=0.0718
+
+[h3-packed-lora-probe] blocks.39.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.642813136 sec=0.0113
+
+[h3-packed-lora-probe] blocks.39.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0275246062 sec=0.0680
+
+[h3-packed-lora-probe] blocks.39.mlp.fc2.weight tokens=880 rank=128 delta_rms=6.99881362 sec=0.0160
+
+[h3-packed-lora-probe] blocks.40.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.162138397 sec=0.0707
+
+[h3-packed-lora-probe] blocks.40.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.22203773 sec=0.0111
+
+[h3-packed-lora-probe] blocks.40.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0623997649 sec=0.0640
+
+[h3-packed-lora-probe] blocks.40.mlp.fc2.weight tokens=880 rank=128 delta_rms=15.1358289 sec=0.0182
+
+[h3-packed-lora-probe] blocks.41.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.224737913 sec=0.0674
+
+[h3-packed-lora-probe] blocks.41.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.29694111 sec=0.0112
+
+[h3-packed-lora-probe] blocks.41.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0717602045 sec=0.0687
+
+[h3-packed-lora-probe] blocks.41.mlp.fc2.weight tokens=880 rank=128 delta_rms=16.8956961 sec=0.0191
+
+[h3-packed-lora-probe] blocks.42.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.1855896 sec=0.0712
+
+[h3-packed-lora-probe] blocks.42.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.97295328 sec=0.0111
+
+[h3-packed-lora-probe] blocks.42.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.113316754 sec=0.0660
+
+[h3-packed-lora-probe] blocks.42.mlp.fc2.weight tokens=880 rank=128 delta_rms=16.8816136 sec=0.0180
+
+[h3-packed-lora-probe] blocks.43.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.250996875 sec=0.0545
+
+[h3-packed-lora-probe] blocks.43.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.882784147 sec=0.0144
+
+[h3-packed-lora-probe] blocks.43.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.202898678 sec=0.0694
+
+[h3-packed-lora-probe] blocks.43.mlp.fc2.weight tokens=880 rank=128 delta_rms=33.0440975 sec=0.0183
+
+[h3-packed-lora-probe] blocks.44.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.228616348 sec=0.0680
+
+[h3-packed-lora-probe] blocks.44.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.959918176 sec=0.0110
+
+[h3-packed-lora-probe] blocks.44.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.247615038 sec=0.0696
+
+[h3-packed-lora-probe] blocks.44.mlp.fc2.weight tokens=880 rank=128 delta_rms=22.5155832 sec=0.0178
+
+[h3-packed-lora-probe] blocks.45.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.311832353 sec=0.0763
+
+[h3-packed-lora-probe] blocks.45.attn.out_proj.weight tokens=880 rank=128 delta_rms=2.78466635 sec=0.0112
+
+[h3-packed-lora-probe] blocks.45.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.296826467 sec=0.0689
+
+[h3-packed-lora-probe] blocks.45.mlp.fc2.weight tokens=880 rank=128 delta_rms=41.5385947 sec=0.0176
+
+[h3-packed-lora-probe] blocks.46.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.467002605 sec=0.0713
+
+[h3-packed-lora-probe] blocks.46.attn.out_proj.weight tokens=880 rank=128 delta_rms=4.19941135 sec=0.0112
+
+[h3-packed-lora-probe] blocks.46.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.296167147 sec=0.0706
+
+[h3-packed-lora-probe] blocks.46.mlp.fc2.weight tokens=880 rank=128 delta_rms=24.8520544 sec=0.0175
+
+[h3-packed-lora-probe] blocks.47.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=1.41604866 sec=0.0732
+
+[h3-packed-lora-probe] blocks.47.attn.out_proj.weight tokens=880 rank=128 delta_rms=5.51556188 sec=0.0096
+
+[h3-packed-lora-probe] blocks.47.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.331691194 sec=0.0684
+
+[h3-packed-lora-probe] blocks.47.mlp.fc2.weight tokens=880 rank=128 delta_rms=45.4543996 sec=0.0198
+
+[h3-packed-lora-probe] blocks.48.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=4.2388225 sec=0.0685
+
+[h3-packed-lora-probe] blocks.48.attn.out_proj.weight tokens=880 rank=128 delta_rms=25.2735313 sec=0.0111
+
+[h3-packed-lora-probe] blocks.48.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.365014069 sec=0.0692
+
+[h3-packed-lora-probe] blocks.48.mlp.fc2.weight tokens=880 rank=128 delta_rms=435.152058 sec=0.0145
+
+[h3-packed-lora-probe] blocks.49.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=1.20933336 sec=0.0726
+
+[h3-packed-lora-probe] blocks.49.attn.out_proj.weight tokens=880 rank=128 delta_rms=23.2746754 sec=0.0116
+
+[h3-packed-lora-probe] blocks.49.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0613411263 sec=0.0659
+
+[h3-packed-lora-probe] blocks.49.mlp.fc2.weight tokens=880 rank=128 delta_rms=753.564966 sec=0.0178
+
+denoise enqueue              1/6
+[h3-packed-lora-probe] blocks.0.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.0366038748 sec=0.0425
+
+[h3-packed-lora-probe] blocks.0.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.179467218 sec=0.0072
+
+[h3-packed-lora-probe] blocks.0.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.00959479872 sec=0.0313
+
+[h3-packed-lora-probe] blocks.0.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.840195865 sec=0.0088
+
+[h3-packed-lora-probe] blocks.1.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.0462920317 sec=0.0326
+
+[h3-packed-lora-probe] blocks.1.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.427030227 sec=0.0072
+
+[h3-packed-lora-probe] blocks.1.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0218732233 sec=0.0305
+
+[h3-packed-lora-probe] blocks.1.mlp.fc2.weight tokens=880 rank=128 delta_rms=1.25250858 sec=0.0088
+
+[h3-packed-lora-probe] blocks.2.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.125145145 sec=0.0330
+
+[h3-packed-lora-probe] blocks.2.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.11852548 sec=0.0073
+
+[h3-packed-lora-probe] blocks.2.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0246491037 sec=0.0304
+
+[h3-packed-lora-probe] blocks.2.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.530752619 sec=0.0088
+
+[h3-packed-lora-probe] blocks.3.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.092878862 sec=0.0326
+
+[h3-packed-lora-probe] blocks.3.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.193541221 sec=0.0072
+
+[h3-packed-lora-probe] blocks.3.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0372511832 sec=0.0358
+
+[h3-packed-lora-probe] blocks.3.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.491414645 sec=0.0089
+
+[h3-packed-lora-probe] blocks.4.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.127605649 sec=0.0330
+
+[h3-packed-lora-probe] blocks.4.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.750209667 sec=0.0072
+
+[h3-packed-lora-probe] blocks.4.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.10165271 sec=0.0337
+
+[h3-packed-lora-probe] blocks.4.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.456280065 sec=0.0093
+
+[h3-packed-lora-probe] blocks.5.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.472797455 sec=0.0334
+
+[h3-packed-lora-probe] blocks.5.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.528223534 sec=0.0073
+
+[h3-packed-lora-probe] blocks.5.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0837963524 sec=0.0360
+
+[h3-packed-lora-probe] blocks.5.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.301054416 sec=0.0101
+
+[h3-packed-lora-probe] blocks.6.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.346305084 sec=0.0353
+
+[h3-packed-lora-probe] blocks.6.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.655381703 sec=0.0088
+
+[h3-packed-lora-probe] blocks.6.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.13917432 sec=0.0306
+
+[h3-packed-lora-probe] blocks.6.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.638993335 sec=0.0090
+
+[h3-packed-lora-probe] blocks.7.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.230655143 sec=0.0332
+
+[h3-packed-lora-probe] blocks.7.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.296018216 sec=0.0072
+
+[h3-packed-lora-probe] blocks.7.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0542903303 sec=0.0307
+
+[h3-packed-lora-probe] blocks.7.mlp.fc2.weight tokens=880 rank=128 delta_rms=1.66742444 sec=0.0090
+
+[h3-packed-lora-probe] blocks.8.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.201019718 sec=0.0330
+
+[h3-packed-lora-probe] blocks.8.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.69231413 sec=0.0072
+
+[h3-packed-lora-probe] blocks.8.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.13443242 sec=0.0315
+
+[h3-packed-lora-probe] blocks.8.mlp.fc2.weight tokens=880 rank=128 delta_rms=1.91007944 sec=0.0092
+
+[h3-packed-lora-probe] blocks.9.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.256251018 sec=0.0329
+
+[h3-packed-lora-probe] blocks.9.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.4515088 sec=0.0071
+
+[h3-packed-lora-probe] blocks.9.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.071511726 sec=0.0308
+
+[h3-packed-lora-probe] blocks.9.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.86457346 sec=0.0092
+
+[h3-packed-lora-probe] blocks.10.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.19164315 sec=0.0335
+
+[h3-packed-lora-probe] blocks.10.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.33114391 sec=0.0071
+
+[h3-packed-lora-probe] blocks.10.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.307580779 sec=0.0315
+
+[h3-packed-lora-probe] blocks.10.mlp.fc2.weight tokens=880 rank=128 delta_rms=1.3316347 sec=0.0089
+
+[h3-packed-lora-probe] blocks.11.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.155358908 sec=0.0333
+
+[h3-packed-lora-probe] blocks.11.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.845753697 sec=0.0072
+
+[h3-packed-lora-probe] blocks.11.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0607594423 sec=0.0309
+
+[h3-packed-lora-probe] blocks.11.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.797514065 sec=0.0089
+
+[h3-packed-lora-probe] blocks.12.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.330562612 sec=0.0334
+
+[h3-packed-lora-probe] blocks.12.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.465002196 sec=0.0071
+
+[h3-packed-lora-probe] blocks.12.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.206050444 sec=0.0310
+
+[h3-packed-lora-probe] blocks.12.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.515606685 sec=0.0089
+
+[h3-packed-lora-probe] blocks.13.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.423896394 sec=0.0332
+
+[h3-packed-lora-probe] blocks.13.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.875824347 sec=0.0074
+
+[h3-packed-lora-probe] blocks.13.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.312636646 sec=0.0309
+
+[h3-packed-lora-probe] blocks.13.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.270387862 sec=0.0090
+
+[h3-packed-lora-probe] blocks.14.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.457731414 sec=0.0335
+
+[h3-packed-lora-probe] blocks.14.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.907711443 sec=0.0071
+
+[h3-packed-lora-probe] blocks.14.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0986304854 sec=0.0306
+
+[h3-packed-lora-probe] blocks.14.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.429481078 sec=0.0090
+
+[h3-packed-lora-probe] blocks.15.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.338794266 sec=0.0337
+
+[h3-packed-lora-probe] blocks.15.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.09647783 sec=0.0073
+
+[h3-packed-lora-probe] blocks.15.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0504582661 sec=0.0309
+
+[h3-packed-lora-probe] blocks.15.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.508384368 sec=0.0091
+
+[h3-packed-lora-probe] blocks.16.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.315859755 sec=0.0330
+
+[h3-packed-lora-probe] blocks.16.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.628635803 sec=0.0073
+
+[h3-packed-lora-probe] blocks.16.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.120069488 sec=0.0315
+
+[h3-packed-lora-probe] blocks.16.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.432930775 sec=0.0089
+
+[h3-packed-lora-probe] blocks.17.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.497687944 sec=0.0331
+
+[h3-packed-lora-probe] blocks.17.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.509618086 sec=0.0074
+
+[h3-packed-lora-probe] blocks.17.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.129474222 sec=0.0305
+
+[h3-packed-lora-probe] blocks.17.mlp.fc2.weight tokens=880 rank=128 delta_rms=1.26578828 sec=0.0088
+
+[h3-packed-lora-probe] blocks.18.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.266087457 sec=0.0334
+
+[h3-packed-lora-probe] blocks.18.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.89164162 sec=0.0074
+
+[h3-packed-lora-probe] blocks.18.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0633450742 sec=0.0313
+
+[h3-packed-lora-probe] blocks.18.mlp.fc2.weight tokens=880 rank=128 delta_rms=1.07135727 sec=0.0091
+
+[h3-packed-lora-probe] blocks.19.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.308525798 sec=0.0335
+
+[h3-packed-lora-probe] blocks.19.attn.out_proj.weight tokens=880 rank=128 delta_rms=2.73356821 sec=0.0075
+
+[h3-packed-lora-probe] blocks.19.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.279932713 sec=0.0309
+
+[h3-packed-lora-probe] blocks.19.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.609151984 sec=0.0088
+
+[h3-packed-lora-probe] blocks.20.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.420895465 sec=0.0365
+
+[h3-packed-lora-probe] blocks.20.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.444493746 sec=0.0085
+
+[h3-packed-lora-probe] blocks.20.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.351498129 sec=0.0340
+
+[h3-packed-lora-probe] blocks.20.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.613623318 sec=0.0095
+
+[h3-packed-lora-probe] blocks.21.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.247428711 sec=0.0366
+
+[h3-packed-lora-probe] blocks.21.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.41028566 sec=0.0078
+
+[h3-packed-lora-probe] blocks.21.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.14295026 sec=0.0333
+
+[h3-packed-lora-probe] blocks.21.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.431501064 sec=0.0093
+
+[h3-packed-lora-probe] blocks.22.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.521393056 sec=0.0360
+
+[h3-packed-lora-probe] blocks.22.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.77677718 sec=0.0074
+
+[h3-packed-lora-probe] blocks.22.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.132596636 sec=0.0312
+
+[h3-packed-lora-probe] blocks.22.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.598674154 sec=0.0090
+
+[h3-packed-lora-probe] blocks.23.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.340775568 sec=0.0334
+
+[h3-packed-lora-probe] blocks.23.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.41922159 sec=0.0072
+
+[h3-packed-lora-probe] blocks.23.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0554961724 sec=0.0308
+
+[h3-packed-lora-probe] blocks.23.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.502714933 sec=0.0096
+
+[h3-packed-lora-probe] blocks.24.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.136535637 sec=0.0335
+
+[h3-packed-lora-probe] blocks.24.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.823372396 sec=0.0073
+
+[h3-packed-lora-probe] blocks.24.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.137095464 sec=0.0349
+
+[h3-packed-lora-probe] blocks.24.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.526753244 sec=0.0107
+
+[h3-packed-lora-probe] blocks.25.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.469354301 sec=0.0337
+
+[h3-packed-lora-probe] blocks.25.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.523144513 sec=0.0079
+
+[h3-packed-lora-probe] blocks.25.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0925204877 sec=0.0353
+
+[h3-packed-lora-probe] blocks.25.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.69880004 sec=0.0089
+
+[h3-packed-lora-probe] blocks.26.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.643312178 sec=0.0345
+
+[h3-packed-lora-probe] blocks.26.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.77832523 sec=0.0071
+
+[h3-packed-lora-probe] blocks.26.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0346061574 sec=0.0315
+
+[h3-packed-lora-probe] blocks.26.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.882736486 sec=0.0089
+
+[h3-packed-lora-probe] blocks.27.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.247443716 sec=0.0333
+
+[h3-packed-lora-probe] blocks.27.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.64427936 sec=0.0076
+
+[h3-packed-lora-probe] blocks.27.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.036007862 sec=0.0315
+
+[h3-packed-lora-probe] blocks.27.mlp.fc2.weight tokens=880 rank=128 delta_rms=1.15884353 sec=0.0089
+
+[h3-packed-lora-probe] blocks.28.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.270424183 sec=0.0330
+
+[h3-packed-lora-probe] blocks.28.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.14564866 sec=0.0073
+
+[h3-packed-lora-probe] blocks.28.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0287896268 sec=0.0308
+
+[h3-packed-lora-probe] blocks.28.mlp.fc2.weight tokens=880 rank=128 delta_rms=4.39286963 sec=0.0124
+
+[h3-packed-lora-probe] blocks.29.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.440651787 sec=0.0345
+
+[h3-packed-lora-probe] blocks.29.attn.out_proj.weight tokens=880 rank=128 delta_rms=2.36864249 sec=0.0072
+
+[h3-packed-lora-probe] blocks.29.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.030096492 sec=0.0317
+
+[h3-packed-lora-probe] blocks.29.mlp.fc2.weight tokens=880 rank=128 delta_rms=2.30130294 sec=0.0092
+
+[h3-packed-lora-probe] blocks.30.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.204539237 sec=0.0339
+
+[h3-packed-lora-probe] blocks.30.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.935543436 sec=0.0077
+
+[h3-packed-lora-probe] blocks.30.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0233011766 sec=0.0350
+
+[h3-packed-lora-probe] blocks.30.mlp.fc2.weight tokens=880 rank=128 delta_rms=1.46673156 sec=0.0092
+
+[h3-packed-lora-probe] blocks.31.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.290154536 sec=0.0337
+
+[h3-packed-lora-probe] blocks.31.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.971158522 sec=0.0075
+
+[h3-packed-lora-probe] blocks.31.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0161864246 sec=0.0314
+
+[h3-packed-lora-probe] blocks.31.mlp.fc2.weight tokens=880 rank=128 delta_rms=1.13843604 sec=0.0090
+
+[h3-packed-lora-probe] blocks.32.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.589262765 sec=0.0337
+
+[h3-packed-lora-probe] blocks.32.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.09765565 sec=0.0079
+
+[h3-packed-lora-probe] blocks.32.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0257825387 sec=0.0314
+
+[h3-packed-lora-probe] blocks.32.mlp.fc2.weight tokens=880 rank=128 delta_rms=1.61963723 sec=0.0090
+
+[h3-packed-lora-probe] blocks.33.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.293052706 sec=0.0337
+
+[h3-packed-lora-probe] blocks.33.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.828654762 sec=0.0076
+
+[h3-packed-lora-probe] blocks.33.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0210463684 sec=0.0315
+
+[h3-packed-lora-probe] blocks.33.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.928330254 sec=0.0090
+
+[h3-packed-lora-probe] blocks.34.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.548832048 sec=0.0371
+
+[h3-packed-lora-probe] blocks.34.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.17875872 sec=0.0074
+
+[h3-packed-lora-probe] blocks.34.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0189618893 sec=0.0317
+
+[h3-packed-lora-probe] blocks.34.mlp.fc2.weight tokens=880 rank=128 delta_rms=1.9288982 sec=0.0092
+
+[h3-packed-lora-probe] blocks.35.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.399847979 sec=0.0337
+
+[h3-packed-lora-probe] blocks.35.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.92933184 sec=0.0074
+
+[h3-packed-lora-probe] blocks.35.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0423004095 sec=0.0319
+
+[h3-packed-lora-probe] blocks.35.mlp.fc2.weight tokens=880 rank=128 delta_rms=9.48448504 sec=0.0093
+
+[h3-packed-lora-probe] blocks.36.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.315482592 sec=0.0339
+
+[h3-packed-lora-probe] blocks.36.attn.out_proj.weight tokens=880 rank=128 delta_rms=2.217031 sec=0.0074
+
+[h3-packed-lora-probe] blocks.36.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0448443235 sec=0.0313
+
+[h3-packed-lora-probe] blocks.36.mlp.fc2.weight tokens=880 rank=128 delta_rms=11.2103384 sec=0.0090
+
+[h3-packed-lora-probe] blocks.37.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.167465326 sec=0.0337
+
+[h3-packed-lora-probe] blocks.37.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.00927124 sec=0.0072
+
+[h3-packed-lora-probe] blocks.37.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0637450242 sec=0.0325
+
+[h3-packed-lora-probe] blocks.37.mlp.fc2.weight tokens=880 rank=128 delta_rms=23.4391845 sec=0.0090
+
+[h3-packed-lora-probe] blocks.38.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.201215736 sec=0.0336
+
+[h3-packed-lora-probe] blocks.38.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.861470566 sec=0.0082
+
+[h3-packed-lora-probe] blocks.38.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0505995479 sec=0.0315
+
+[h3-packed-lora-probe] blocks.38.mlp.fc2.weight tokens=880 rank=128 delta_rms=10.7787625 sec=0.0090
+
+[h3-packed-lora-probe] blocks.39.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.235156236 sec=0.0373
+
+[h3-packed-lora-probe] blocks.39.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.652073284 sec=0.0074
+
+[h3-packed-lora-probe] blocks.39.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0308131913 sec=0.0322
+
+[h3-packed-lora-probe] blocks.39.mlp.fc2.weight tokens=880 rank=128 delta_rms=7.59555723 sec=0.0090
+
+[h3-packed-lora-probe] blocks.40.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.164832094 sec=0.0337
+
+[h3-packed-lora-probe] blocks.40.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.22759088 sec=0.0074
+
+[h3-packed-lora-probe] blocks.40.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0577406148 sec=0.0321
+
+[h3-packed-lora-probe] blocks.40.mlp.fc2.weight tokens=880 rank=128 delta_rms=16.3269346 sec=0.0091
+
+[h3-packed-lora-probe] blocks.41.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.226590252 sec=0.0338
+
+[h3-packed-lora-probe] blocks.41.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.23191167 sec=0.0076
+
+[h3-packed-lora-probe] blocks.41.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0662104217 sec=0.0322
+
+[h3-packed-lora-probe] blocks.41.mlp.fc2.weight tokens=880 rank=128 delta_rms=18.7524291 sec=0.0090
+
+[h3-packed-lora-probe] blocks.42.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.194538927 sec=0.0343
+
+[h3-packed-lora-probe] blocks.42.attn.out_proj.weight tokens=880 rank=128 delta_rms=2.07736542 sec=0.0074
+
+[h3-packed-lora-probe] blocks.42.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.113429304 sec=0.0317
+
+[h3-packed-lora-probe] blocks.42.mlp.fc2.weight tokens=880 rank=128 delta_rms=18.7099932 sec=0.0093
+
+[h3-packed-lora-probe] blocks.43.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.255092626 sec=0.0350
+
+[h3-packed-lora-probe] blocks.43.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.927168431 sec=0.0074
+
+[h3-packed-lora-probe] blocks.43.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.194718018 sec=0.0319
+
+[h3-packed-lora-probe] blocks.43.mlp.fc2.weight tokens=880 rank=128 delta_rms=37.066244 sec=0.0092
+
+[h3-packed-lora-probe] blocks.44.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.245641885 sec=0.0340
+
+[h3-packed-lora-probe] blocks.44.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.956495995 sec=0.0073
+
+[h3-packed-lora-probe] blocks.44.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.243263421 sec=0.0322
+
+[h3-packed-lora-probe] blocks.44.mlp.fc2.weight tokens=880 rank=128 delta_rms=25.9574158 sec=0.0090
+
+[h3-packed-lora-probe] blocks.45.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.31594194 sec=0.0339
+
+[h3-packed-lora-probe] blocks.45.attn.out_proj.weight tokens=880 rank=128 delta_rms=2.81334483 sec=0.0073
+
+[h3-packed-lora-probe] blocks.45.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.289816925 sec=0.0332
+
+[h3-packed-lora-probe] blocks.45.mlp.fc2.weight tokens=880 rank=128 delta_rms=48.9602153 sec=0.0092
+
+[h3-packed-lora-probe] blocks.46.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.48427147 sec=0.0405
+
+[h3-packed-lora-probe] blocks.46.attn.out_proj.weight tokens=880 rank=128 delta_rms=4.41770581 sec=0.0085
+
+[h3-packed-lora-probe] blocks.46.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.295839915 sec=0.0317
+
+[h3-packed-lora-probe] blocks.46.mlp.fc2.weight tokens=880 rank=128 delta_rms=27.2484138 sec=0.0092
+
+[h3-packed-lora-probe] blocks.47.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=1.44488037 sec=0.0340
+
+[h3-packed-lora-probe] blocks.47.attn.out_proj.weight tokens=880 rank=128 delta_rms=5.54178911 sec=0.0074
+
+[h3-packed-lora-probe] blocks.47.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.333720223 sec=0.0354
+
+[h3-packed-lora-probe] blocks.47.mlp.fc2.weight tokens=880 rank=128 delta_rms=46.8109345 sec=0.0103
+
+[h3-packed-lora-probe] blocks.48.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=4.26139267 sec=0.0338
+
+[h3-packed-lora-probe] blocks.48.attn.out_proj.weight tokens=880 rank=128 delta_rms=25.2881377 sec=0.0073
+
+[h3-packed-lora-probe] blocks.48.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.378552254 sec=0.0356
+
+[h3-packed-lora-probe] blocks.48.mlp.fc2.weight tokens=880 rank=128 delta_rms=444.886606 sec=0.0090
+
+[h3-packed-lora-probe] blocks.49.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=1.1986399 sec=0.0346
+
+[h3-packed-lora-probe] blocks.49.attn.out_proj.weight tokens=880 rank=128 delta_rms=22.7295522 sec=0.0073
+
+[h3-packed-lora-probe] blocks.49.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0634098109 sec=0.0317
+
+[h3-packed-lora-probe] blocks.49.mlp.fc2.weight tokens=880 rank=128 delta_rms=754.874783 sec=0.0090
+
+denoise enqueue              2/6
+[h3-packed-lora-probe] blocks.0.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.036927856 sec=0.0341
+
+[h3-packed-lora-probe] blocks.0.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.1977549 sec=0.0073
+
+[h3-packed-lora-probe] blocks.0.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.00878793988 sec=0.0316
+
+[h3-packed-lora-probe] blocks.0.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.884080944 sec=0.0089
+
+[h3-packed-lora-probe] blocks.1.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.0442653562 sec=0.0336
+
+[h3-packed-lora-probe] blocks.1.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.336140223 sec=0.0074
+
+[h3-packed-lora-probe] blocks.1.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0221657866 sec=0.0316
+
+[h3-packed-lora-probe] blocks.1.mlp.fc2.weight tokens=880 rank=128 delta_rms=1.33083912 sec=0.0095
+
+[h3-packed-lora-probe] blocks.2.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.125253926 sec=0.0335
+
+[h3-packed-lora-probe] blocks.2.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.17740768 sec=0.0075
+
+[h3-packed-lora-probe] blocks.2.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0247792648 sec=0.0330
+
+[h3-packed-lora-probe] blocks.2.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.587052831 sec=0.0091
+
+[h3-packed-lora-probe] blocks.3.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.0943399691 sec=0.0336
+
+[h3-packed-lora-probe] blocks.3.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.186559496 sec=0.0073
+
+[h3-packed-lora-probe] blocks.3.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0378176749 sec=0.0317
+
+[h3-packed-lora-probe] blocks.3.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.497990573 sec=0.0089
+
+[h3-packed-lora-probe] blocks.4.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.129360892 sec=0.0362
+
+[h3-packed-lora-probe] blocks.4.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.752668718 sec=0.0082
+
+[h3-packed-lora-probe] blocks.4.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.102039811 sec=0.0322
+
+[h3-packed-lora-probe] blocks.4.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.464518405 sec=0.0093
+
+[h3-packed-lora-probe] blocks.5.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.479616457 sec=0.0338
+
+[h3-packed-lora-probe] blocks.5.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.521764656 sec=0.0074
+
+[h3-packed-lora-probe] blocks.5.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0852486086 sec=0.0316
+
+[h3-packed-lora-probe] blocks.5.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.296420258 sec=0.0090
+
+[h3-packed-lora-probe] blocks.6.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.352421616 sec=0.0339
+
+[h3-packed-lora-probe] blocks.6.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.672690925 sec=0.0072
+
+[h3-packed-lora-probe] blocks.6.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.13871602 sec=0.0335
+
+[h3-packed-lora-probe] blocks.6.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.505158345 sec=0.0090
+
+[h3-packed-lora-probe] blocks.7.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.235933766 sec=0.0337
+
+[h3-packed-lora-probe] blocks.7.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.292234944 sec=0.0075
+
+[h3-packed-lora-probe] blocks.7.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0552197913 sec=0.0318
+
+[h3-packed-lora-probe] blocks.7.mlp.fc2.weight tokens=880 rank=128 delta_rms=1.1532474 sec=0.0090
+
+[h3-packed-lora-probe] blocks.8.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.206344667 sec=0.0382
+
+[h3-packed-lora-probe] blocks.8.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.687317498 sec=0.0087
+
+[h3-packed-lora-probe] blocks.8.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.133090381 sec=0.0328
+
+[h3-packed-lora-probe] blocks.8.mlp.fc2.weight tokens=880 rank=128 delta_rms=1.9080769 sec=0.0090
+
+[h3-packed-lora-probe] blocks.9.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.26209903 sec=0.0338
+
+[h3-packed-lora-probe] blocks.9.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.480295514 sec=0.0073
+
+[h3-packed-lora-probe] blocks.9.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0716160563 sec=0.0320
+
+[h3-packed-lora-probe] blocks.9.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.779758083 sec=0.0089
+
+[h3-packed-lora-probe] blocks.10.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.197361735 sec=0.0339
+
+[h3-packed-lora-probe] blocks.10.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.37227732 sec=0.0072
+
+[h3-packed-lora-probe] blocks.10.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.308588999 sec=0.0328
+
+[h3-packed-lora-probe] blocks.10.mlp.fc2.weight tokens=880 rank=128 delta_rms=1.23078201 sec=0.0091
+
+[h3-packed-lora-probe] blocks.11.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.159838665 sec=0.0336
+
+[h3-packed-lora-probe] blocks.11.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.81048011 sec=0.0074
+
+[h3-packed-lora-probe] blocks.11.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.061133368 sec=0.0315
+
+[h3-packed-lora-probe] blocks.11.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.787342803 sec=0.0090
+
+[h3-packed-lora-probe] blocks.12.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.337640398 sec=0.0359
+
+[h3-packed-lora-probe] blocks.12.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.505062653 sec=0.0074
+
+[h3-packed-lora-probe] blocks.12.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.209743899 sec=0.0319
+
+[h3-packed-lora-probe] blocks.12.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.591122462 sec=0.0117
+
+[h3-packed-lora-probe] blocks.13.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.431585277 sec=0.0338
+
+[h3-packed-lora-probe] blocks.13.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.866401208 sec=0.0074
+
+[h3-packed-lora-probe] blocks.13.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.318436442 sec=0.0347
+
+[h3-packed-lora-probe] blocks.13.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.287900774 sec=0.0103
+
+[h3-packed-lora-probe] blocks.14.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.471717381 sec=0.0349
+
+[h3-packed-lora-probe] blocks.14.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.86222864 sec=0.0074
+
+[h3-packed-lora-probe] blocks.14.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0993785019 sec=0.0326
+
+[h3-packed-lora-probe] blocks.14.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.435142854 sec=0.0091
+
+[h3-packed-lora-probe] blocks.15.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.346929507 sec=0.0340
+
+[h3-packed-lora-probe] blocks.15.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.10563107 sec=0.0073
+
+[h3-packed-lora-probe] blocks.15.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0514876113 sec=0.0315
+
+[h3-packed-lora-probe] blocks.15.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.458694917 sec=0.0090
+
+[h3-packed-lora-probe] blocks.16.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.324741689 sec=0.0337
+
+[h3-packed-lora-probe] blocks.16.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.668600882 sec=0.0074
+
+[h3-packed-lora-probe] blocks.16.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.121766622 sec=0.0314
+
+[h3-packed-lora-probe] blocks.16.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.46911514 sec=0.0090
+
+[h3-packed-lora-probe] blocks.17.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.501039661 sec=0.0336
+
+[h3-packed-lora-probe] blocks.17.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.532351213 sec=0.0073
+
+[h3-packed-lora-probe] blocks.17.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.134724538 sec=0.0350
+
+[h3-packed-lora-probe] blocks.17.mlp.fc2.weight tokens=880 rank=128 delta_rms=1.48270722 sec=0.0099
+
+[h3-packed-lora-probe] blocks.18.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.274883368 sec=0.0347
+
+[h3-packed-lora-probe] blocks.18.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.787762987 sec=0.0073
+
+[h3-packed-lora-probe] blocks.18.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0667777877 sec=0.0322
+
+[h3-packed-lora-probe] blocks.18.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.878835138 sec=0.0091
+
+[h3-packed-lora-probe] blocks.19.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.313357721 sec=0.0376
+
+[h3-packed-lora-probe] blocks.19.attn.out_proj.weight tokens=880 rank=128 delta_rms=2.55890738 sec=0.0072
+
+[h3-packed-lora-probe] blocks.19.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.283518708 sec=0.0322
+
+[h3-packed-lora-probe] blocks.19.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.745789771 sec=0.0091
+
+[h3-packed-lora-probe] blocks.20.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.425527126 sec=0.0339
+
+[h3-packed-lora-probe] blocks.20.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.435868142 sec=0.0074
+
+[h3-packed-lora-probe] blocks.20.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.355795905 sec=0.0345
+
+[h3-packed-lora-probe] blocks.20.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.695550115 sec=0.0095
+
+[h3-packed-lora-probe] blocks.21.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.258809455 sec=0.0343
+
+[h3-packed-lora-probe] blocks.21.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.35075637 sec=0.0075
+
+[h3-packed-lora-probe] blocks.21.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.141028741 sec=0.0318
+
+[h3-packed-lora-probe] blocks.21.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.501202343 sec=0.0091
+
+[h3-packed-lora-probe] blocks.22.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.529265471 sec=0.0406
+
+[h3-packed-lora-probe] blocks.22.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.70719084 sec=0.0082
+
+[h3-packed-lora-probe] blocks.22.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.132273694 sec=0.0322
+
+[h3-packed-lora-probe] blocks.22.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.632897261 sec=0.0092
+
+[h3-packed-lora-probe] blocks.23.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.346770318 sec=0.0373
+
+[h3-packed-lora-probe] blocks.23.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.39492089 sec=0.0073
+
+[h3-packed-lora-probe] blocks.23.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0570740754 sec=0.0326
+
+[h3-packed-lora-probe] blocks.23.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.561620283 sec=0.0092
+
+[h3-packed-lora-probe] blocks.24.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.138632923 sec=0.0346
+
+[h3-packed-lora-probe] blocks.24.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.81983009 sec=0.0075
+
+[h3-packed-lora-probe] blocks.24.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.13740634 sec=0.0318
+
+[h3-packed-lora-probe] blocks.24.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.563779757 sec=0.0091
+
+[h3-packed-lora-probe] blocks.25.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.475671818 sec=0.0344
+
+[h3-packed-lora-probe] blocks.25.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.514860721 sec=0.0074
+
+[h3-packed-lora-probe] blocks.25.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0921897431 sec=0.0332
+
+[h3-packed-lora-probe] blocks.25.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.771313046 sec=0.0091
+
+[h3-packed-lora-probe] blocks.26.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.651600235 sec=0.0342
+
+[h3-packed-lora-probe] blocks.26.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.82371175 sec=0.0075
+
+[h3-packed-lora-probe] blocks.26.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0349569023 sec=0.0324
+
+[h3-packed-lora-probe] blocks.26.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.955128734 sec=0.0091
+
+[h3-packed-lora-probe] blocks.27.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.251672987 sec=0.0353
+
+[h3-packed-lora-probe] blocks.27.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.65542529 sec=0.0077
+
+[h3-packed-lora-probe] blocks.27.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0348337777 sec=0.0339
+
+[h3-packed-lora-probe] blocks.27.mlp.fc2.weight tokens=880 rank=128 delta_rms=1.25438632 sec=0.0092
+
+[h3-packed-lora-probe] blocks.28.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.277398717 sec=0.0343
+
+[h3-packed-lora-probe] blocks.28.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.14487547 sec=0.0073
+
+[h3-packed-lora-probe] blocks.28.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0294455203 sec=0.0330
+
+[h3-packed-lora-probe] blocks.28.mlp.fc2.weight tokens=880 rank=128 delta_rms=4.62820588 sec=0.0091
+
+[h3-packed-lora-probe] blocks.29.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.448485238 sec=0.0350
+
+[h3-packed-lora-probe] blocks.29.attn.out_proj.weight tokens=880 rank=128 delta_rms=2.40225735 sec=0.0073
+
+[h3-packed-lora-probe] blocks.29.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0314772929 sec=0.0320
+
+[h3-packed-lora-probe] blocks.29.mlp.fc2.weight tokens=880 rank=128 delta_rms=2.39632196 sec=0.0090
+
+[h3-packed-lora-probe] blocks.30.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.209854008 sec=0.0341
+
+[h3-packed-lora-probe] blocks.30.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.972173767 sec=0.0077
+
+[h3-packed-lora-probe] blocks.30.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0247453497 sec=0.0322
+
+[h3-packed-lora-probe] blocks.30.mlp.fc2.weight tokens=880 rank=128 delta_rms=1.62280097 sec=0.0099
+
+[h3-packed-lora-probe] blocks.31.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.291348413 sec=0.0347
+
+[h3-packed-lora-probe] blocks.31.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.00717998 sec=0.0073
+
+[h3-packed-lora-probe] blocks.31.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0158091492 sec=0.0322
+
+[h3-packed-lora-probe] blocks.31.mlp.fc2.weight tokens=880 rank=128 delta_rms=1.18126623 sec=0.0093
+
+[h3-packed-lora-probe] blocks.32.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.588060281 sec=0.0343
+
+[h3-packed-lora-probe] blocks.32.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.13055536 sec=0.0073
+
+[h3-packed-lora-probe] blocks.32.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0274101038 sec=0.0381
+
+[h3-packed-lora-probe] blocks.32.mlp.fc2.weight tokens=880 rank=128 delta_rms=1.76730763 sec=0.0091
+
+[h3-packed-lora-probe] blocks.33.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.297418682 sec=0.0413
+
+[h3-packed-lora-probe] blocks.33.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.782763893 sec=0.0077
+
+[h3-packed-lora-probe] blocks.33.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0232256381 sec=0.0341
+
+[h3-packed-lora-probe] blocks.33.mlp.fc2.weight tokens=880 rank=128 delta_rms=1.07792482 sec=0.0115
+
+[h3-packed-lora-probe] blocks.34.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.550244691 sec=0.0342
+
+[h3-packed-lora-probe] blocks.34.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.28597623 sec=0.0073
+
+[h3-packed-lora-probe] blocks.34.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0190104982 sec=0.0323
+
+[h3-packed-lora-probe] blocks.34.mlp.fc2.weight tokens=880 rank=128 delta_rms=1.94555164 sec=0.0109
+
+[h3-packed-lora-probe] blocks.35.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.396129817 sec=0.0335
+
+[h3-packed-lora-probe] blocks.35.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.80471844 sec=0.0074
+
+[h3-packed-lora-probe] blocks.35.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0409272638 sec=0.0359
+
+[h3-packed-lora-probe] blocks.35.mlp.fc2.weight tokens=880 rank=128 delta_rms=10.0995036 sec=0.0092
+
+[h3-packed-lora-probe] blocks.36.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.308680062 sec=0.0337
+
+[h3-packed-lora-probe] blocks.36.attn.out_proj.weight tokens=880 rank=128 delta_rms=2.17714207 sec=0.0073
+
+[h3-packed-lora-probe] blocks.36.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0467429011 sec=0.0317
+
+[h3-packed-lora-probe] blocks.36.mlp.fc2.weight tokens=880 rank=128 delta_rms=11.8578843 sec=0.0090
+
+[h3-packed-lora-probe] blocks.37.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.159533703 sec=0.0359
+
+[h3-packed-lora-probe] blocks.37.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.03182958 sec=0.0072
+
+[h3-packed-lora-probe] blocks.37.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0646965472 sec=0.0315
+
+[h3-packed-lora-probe] blocks.37.mlp.fc2.weight tokens=880 rank=128 delta_rms=25.3525698 sec=0.0090
+
+[h3-packed-lora-probe] blocks.38.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.204292551 sec=0.0338
+
+[h3-packed-lora-probe] blocks.38.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.88282624 sec=0.0075
+
+[h3-packed-lora-probe] blocks.38.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0570192434 sec=0.0315
+
+[h3-packed-lora-probe] blocks.38.mlp.fc2.weight tokens=880 rank=128 delta_rms=11.9162006 sec=0.0089
+
+[h3-packed-lora-probe] blocks.39.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.226887869 sec=0.0335
+
+[h3-packed-lora-probe] blocks.39.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.712687786 sec=0.0072
+
+[h3-packed-lora-probe] blocks.39.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0356192189 sec=0.0327
+
+[h3-packed-lora-probe] blocks.39.mlp.fc2.weight tokens=880 rank=128 delta_rms=8.28235434 sec=0.0095
+
+[h3-packed-lora-probe] blocks.40.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.169523798 sec=0.0353
+
+[h3-packed-lora-probe] blocks.40.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.23944206 sec=0.0073
+
+[h3-packed-lora-probe] blocks.40.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0528977863 sec=0.0313
+
+[h3-packed-lora-probe] blocks.40.mlp.fc2.weight tokens=880 rank=128 delta_rms=17.9522171 sec=0.0091
+
+[h3-packed-lora-probe] blocks.41.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.223878901 sec=0.0336
+
+[h3-packed-lora-probe] blocks.41.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.12803058 sec=0.0075
+
+[h3-packed-lora-probe] blocks.41.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0619220151 sec=0.0314
+
+[h3-packed-lora-probe] blocks.41.mlp.fc2.weight tokens=880 rank=128 delta_rms=20.9975052 sec=0.0090
+
+[h3-packed-lora-probe] blocks.42.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.198961817 sec=0.0367
+
+[h3-packed-lora-probe] blocks.42.attn.out_proj.weight tokens=880 rank=128 delta_rms=2.17214137 sec=0.0074
+
+[h3-packed-lora-probe] blocks.42.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.112923153 sec=0.0315
+
+[h3-packed-lora-probe] blocks.42.mlp.fc2.weight tokens=880 rank=128 delta_rms=21.1039964 sec=0.0095
+
+[h3-packed-lora-probe] blocks.43.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.256468939 sec=0.0338
+
+[h3-packed-lora-probe] blocks.43.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.95390132 sec=0.0080
+
+[h3-packed-lora-probe] blocks.43.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.183778799 sec=0.0330
+
+[h3-packed-lora-probe] blocks.43.mlp.fc2.weight tokens=880 rank=128 delta_rms=42.0328286 sec=0.0091
+
+[h3-packed-lora-probe] blocks.44.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.267459222 sec=0.0340
+
+[h3-packed-lora-probe] blocks.44.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.977530047 sec=0.0075
+
+[h3-packed-lora-probe] blocks.44.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.238342541 sec=0.0328
+
+[h3-packed-lora-probe] blocks.44.mlp.fc2.weight tokens=880 rank=128 delta_rms=29.9285357 sec=0.0090
+
+[h3-packed-lora-probe] blocks.45.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.321067465 sec=0.0339
+
+[h3-packed-lora-probe] blocks.45.attn.out_proj.weight tokens=880 rank=128 delta_rms=2.84262467 sec=0.0077
+
+[h3-packed-lora-probe] blocks.45.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.285139629 sec=0.0315
+
+[h3-packed-lora-probe] blocks.45.mlp.fc2.weight tokens=880 rank=128 delta_rms=57.7794803 sec=0.0090
+
+[h3-packed-lora-probe] blocks.46.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.501573844 sec=0.0371
+
+[h3-packed-lora-probe] blocks.46.attn.out_proj.weight tokens=880 rank=128 delta_rms=4.61662088 sec=0.0073
+
+[h3-packed-lora-probe] blocks.46.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.298175701 sec=0.0330
+
+[h3-packed-lora-probe] blocks.46.mlp.fc2.weight tokens=880 rank=128 delta_rms=29.79287 sec=0.0094
+
+[h3-packed-lora-probe] blocks.47.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=1.46928438 sec=0.0337
+
+[h3-packed-lora-probe] blocks.47.attn.out_proj.weight tokens=880 rank=128 delta_rms=5.49391408 sec=0.0073
+
+[h3-packed-lora-probe] blocks.47.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.330572879 sec=0.0357
+
+[h3-packed-lora-probe] blocks.47.mlp.fc2.weight tokens=880 rank=128 delta_rms=49.4322391 sec=0.0090
+
+[h3-packed-lora-probe] blocks.48.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=4.28638726 sec=0.0388
+
+[h3-packed-lora-probe] blocks.48.attn.out_proj.weight tokens=880 rank=128 delta_rms=25.3120698 sec=0.0080
+
+[h3-packed-lora-probe] blocks.48.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.40194966 sec=0.0313
+
+[h3-packed-lora-probe] blocks.48.mlp.fc2.weight tokens=880 rank=128 delta_rms=453.192152 sec=0.0089
+
+[h3-packed-lora-probe] blocks.49.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=1.18127593 sec=0.0333
+
+[h3-packed-lora-probe] blocks.49.attn.out_proj.weight tokens=880 rank=128 delta_rms=23.8370628 sec=0.0072
+
+[h3-packed-lora-probe] blocks.49.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0654903939 sec=0.0312
+
+[h3-packed-lora-probe] blocks.49.mlp.fc2.weight tokens=880 rank=128 delta_rms=734.308607 sec=0.0090
+
+denoise enqueue              3/6
+[h3-packed-lora-probe] blocks.0.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.0370507547 sec=0.0333
+
+[h3-packed-lora-probe] blocks.0.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.234299415 sec=0.0073
+
+[h3-packed-lora-probe] blocks.0.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.00792750165 sec=0.0312
+
+[h3-packed-lora-probe] blocks.0.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.940780099 sec=0.0089
+
+[h3-packed-lora-probe] blocks.1.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.0421595068 sec=0.0334
+
+[h3-packed-lora-probe] blocks.1.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.254756191 sec=0.0073
+
+[h3-packed-lora-probe] blocks.1.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0223836843 sec=0.0312
+
+[h3-packed-lora-probe] blocks.1.mlp.fc2.weight tokens=880 rank=128 delta_rms=1.41760504 sec=0.0091
+
+[h3-packed-lora-probe] blocks.2.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.12531945 sec=0.0334
+
+[h3-packed-lora-probe] blocks.2.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.25419751 sec=0.0073
+
+[h3-packed-lora-probe] blocks.2.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0249049008 sec=0.0324
+
+[h3-packed-lora-probe] blocks.2.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.632056696 sec=0.0089
+
+[h3-packed-lora-probe] blocks.3.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.0961342534 sec=0.0335
+
+[h3-packed-lora-probe] blocks.3.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.178884158 sec=0.0073
+
+[h3-packed-lora-probe] blocks.3.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0382265753 sec=0.0311
+
+[h3-packed-lora-probe] blocks.3.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.502756592 sec=0.0089
+
+[h3-packed-lora-probe] blocks.4.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.131274065 sec=0.0339
+
+[h3-packed-lora-probe] blocks.4.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.743389274 sec=0.0073
+
+[h3-packed-lora-probe] blocks.4.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.103075501 sec=0.0314
+
+[h3-packed-lora-probe] blocks.4.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.471057703 sec=0.0090
+
+[h3-packed-lora-probe] blocks.5.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.483812776 sec=0.0334
+
+[h3-packed-lora-probe] blocks.5.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.515622169 sec=0.0073
+
+[h3-packed-lora-probe] blocks.5.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0869644312 sec=0.0314
+
+[h3-packed-lora-probe] blocks.5.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.26833157 sec=0.0090
+
+[h3-packed-lora-probe] blocks.6.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.357523592 sec=0.0335
+
+[h3-packed-lora-probe] blocks.6.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.683451669 sec=0.0072
+
+[h3-packed-lora-probe] blocks.6.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.138224756 sec=0.0321
+
+[h3-packed-lora-probe] blocks.6.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.430314149 sec=0.0090
+
+[h3-packed-lora-probe] blocks.7.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.240095142 sec=0.0382
+
+[h3-packed-lora-probe] blocks.7.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.288811335 sec=0.0073
+
+[h3-packed-lora-probe] blocks.7.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0563498264 sec=0.0312
+
+[h3-packed-lora-probe] blocks.7.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.830750257 sec=0.0091
+
+[h3-packed-lora-probe] blocks.8.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.211518019 sec=0.0334
+
+[h3-packed-lora-probe] blocks.8.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.684659509 sec=0.0072
+
+[h3-packed-lora-probe] blocks.8.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.131836326 sec=0.0311
+
+[h3-packed-lora-probe] blocks.8.mlp.fc2.weight tokens=880 rank=128 delta_rms=2.08497198 sec=0.0091
+
+[h3-packed-lora-probe] blocks.9.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.267877786 sec=0.0335
+
+[h3-packed-lora-probe] blocks.9.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.498777211 sec=0.0073
+
+[h3-packed-lora-probe] blocks.9.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0716204047 sec=0.0314
+
+[h3-packed-lora-probe] blocks.9.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.686858758 sec=0.0090
+
+[h3-packed-lora-probe] blocks.10.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.203238634 sec=0.0336
+
+[h3-packed-lora-probe] blocks.10.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.41848953 sec=0.0072
+
+[h3-packed-lora-probe] blocks.10.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.309295525 sec=0.0311
+
+[h3-packed-lora-probe] blocks.10.mlp.fc2.weight tokens=880 rank=128 delta_rms=1.05520456 sec=0.0089
+
+[h3-packed-lora-probe] blocks.11.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.164079259 sec=0.0334
+
+[h3-packed-lora-probe] blocks.11.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.772369271 sec=0.0072
+
+[h3-packed-lora-probe] blocks.11.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.061435403 sec=0.0313
+
+[h3-packed-lora-probe] blocks.11.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.748239921 sec=0.0090
+
+[h3-packed-lora-probe] blocks.12.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.343204748 sec=0.0375
+
+[h3-packed-lora-probe] blocks.12.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.565001344 sec=0.0072
+
+[h3-packed-lora-probe] blocks.12.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.213778691 sec=0.0371
+
+[h3-packed-lora-probe] blocks.12.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.633754114 sec=0.0090
+
+[h3-packed-lora-probe] blocks.13.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.438359048 sec=0.0360
+
+[h3-packed-lora-probe] blocks.13.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.867989568 sec=0.0073
+
+[h3-packed-lora-probe] blocks.13.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.323707587 sec=0.0313
+
+[h3-packed-lora-probe] blocks.13.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.303277092 sec=0.0089
+
+[h3-packed-lora-probe] blocks.14.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.482445361 sec=0.0336
+
+[h3-packed-lora-probe] blocks.14.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.799033732 sec=0.0072
+
+[h3-packed-lora-probe] blocks.14.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0990732029 sec=0.0315
+
+[h3-packed-lora-probe] blocks.14.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.439504132 sec=0.0089
+
+[h3-packed-lora-probe] blocks.15.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.352716507 sec=0.0333
+
+[h3-packed-lora-probe] blocks.15.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.08344452 sec=0.0073
+
+[h3-packed-lora-probe] blocks.15.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0523602924 sec=0.0313
+
+[h3-packed-lora-probe] blocks.15.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.447706313 sec=0.0089
+
+[h3-packed-lora-probe] blocks.16.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.335213979 sec=0.0335
+
+[h3-packed-lora-probe] blocks.16.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.715517639 sec=0.0091
+
+[h3-packed-lora-probe] blocks.16.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.123716852 sec=0.0314
+
+[h3-packed-lora-probe] blocks.16.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.459703094 sec=0.0089
+
+[h3-packed-lora-probe] blocks.17.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.503239883 sec=0.0335
+
+[h3-packed-lora-probe] blocks.17.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.541917074 sec=0.0073
+
+[h3-packed-lora-probe] blocks.17.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.138486498 sec=0.0312
+
+[h3-packed-lora-probe] blocks.17.mlp.fc2.weight tokens=880 rank=128 delta_rms=1.433231 sec=0.0095
+
+[h3-packed-lora-probe] blocks.18.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.282411078 sec=0.0378
+
+[h3-packed-lora-probe] blocks.18.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.654636315 sec=0.0073
+
+[h3-packed-lora-probe] blocks.18.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0685243196 sec=0.0315
+
+[h3-packed-lora-probe] blocks.18.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.795948971 sec=0.0090
+
+[h3-packed-lora-probe] blocks.19.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.318450685 sec=0.0334
+
+[h3-packed-lora-probe] blocks.19.attn.out_proj.weight tokens=880 rank=128 delta_rms=2.38541959 sec=0.0072
+
+[h3-packed-lora-probe] blocks.19.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.28728734 sec=0.0312
+
+[h3-packed-lora-probe] blocks.19.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.812855979 sec=0.0090
+
+[h3-packed-lora-probe] blocks.20.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.429681572 sec=0.0335
+
+[h3-packed-lora-probe] blocks.20.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.415322981 sec=0.0074
+
+[h3-packed-lora-probe] blocks.20.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.360849841 sec=0.0312
+
+[h3-packed-lora-probe] blocks.20.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.785847989 sec=0.0090
+
+[h3-packed-lora-probe] blocks.21.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.268491043 sec=0.0336
+
+[h3-packed-lora-probe] blocks.21.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.28889151 sec=0.0072
+
+[h3-packed-lora-probe] blocks.21.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.138894647 sec=0.0314
+
+[h3-packed-lora-probe] blocks.21.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.633692484 sec=0.0090
+
+[h3-packed-lora-probe] blocks.22.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.532837662 sec=0.0373
+
+[h3-packed-lora-probe] blocks.22.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.54935339 sec=0.0078
+
+[h3-packed-lora-probe] blocks.22.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.131456671 sec=0.0315
+
+[h3-packed-lora-probe] blocks.22.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.691965651 sec=0.0090
+
+[h3-packed-lora-probe] blocks.23.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.353873817 sec=0.0336
+
+[h3-packed-lora-probe] blocks.23.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.30631821 sec=0.0072
+
+[h3-packed-lora-probe] blocks.23.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0590717082 sec=0.0312
+
+[h3-packed-lora-probe] blocks.23.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.59419956 sec=0.0090
+
+[h3-packed-lora-probe] blocks.24.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.13951225 sec=0.0343
+
+[h3-packed-lora-probe] blocks.24.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.795373725 sec=0.0072
+
+[h3-packed-lora-probe] blocks.24.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.13756723 sec=0.0313
+
+[h3-packed-lora-probe] blocks.24.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.614156651 sec=0.0089
+
+[h3-packed-lora-probe] blocks.25.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.479764749 sec=0.0336
+
+[h3-packed-lora-probe] blocks.25.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.483780637 sec=0.0072
+
+[h3-packed-lora-probe] blocks.25.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.092138663 sec=0.0313
+
+[h3-packed-lora-probe] blocks.25.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.91945064 sec=0.0088
+
+[h3-packed-lora-probe] blocks.26.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.657983289 sec=0.0330
+
+[h3-packed-lora-probe] blocks.26.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.8882822 sec=0.0072
+
+[h3-packed-lora-probe] blocks.26.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0348706657 sec=0.0308
+
+[h3-packed-lora-probe] blocks.26.mlp.fc2.weight tokens=880 rank=128 delta_rms=1.06981648 sec=0.0088
+
+[h3-packed-lora-probe] blocks.27.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.254903199 sec=0.0329
+
+[h3-packed-lora-probe] blocks.27.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.64904796 sec=0.0072
+
+[h3-packed-lora-probe] blocks.27.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0337255365 sec=0.0308
+
+[h3-packed-lora-probe] blocks.27.mlp.fc2.weight tokens=880 rank=128 delta_rms=1.36213487 sec=0.0088
+
+[h3-packed-lora-probe] blocks.28.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.283798379 sec=0.0328
+
+[h3-packed-lora-probe] blocks.28.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.15430305 sec=0.0072
+
+[h3-packed-lora-probe] blocks.28.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0301768201 sec=0.0308
+
+[h3-packed-lora-probe] blocks.28.mlp.fc2.weight tokens=880 rank=128 delta_rms=4.86948352 sec=0.0088
+
+[h3-packed-lora-probe] blocks.29.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.453968937 sec=0.0329
+
+[h3-packed-lora-probe] blocks.29.attn.out_proj.weight tokens=880 rank=128 delta_rms=2.39450837 sec=0.0072
+
+[h3-packed-lora-probe] blocks.29.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.032809071 sec=0.0320
+
+[h3-packed-lora-probe] blocks.29.mlp.fc2.weight tokens=880 rank=128 delta_rms=2.53039081 sec=0.0089
+
+[h3-packed-lora-probe] blocks.30.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.215155214 sec=0.0327
+
+[h3-packed-lora-probe] blocks.30.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.993186288 sec=0.0072
+
+[h3-packed-lora-probe] blocks.30.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0264572397 sec=0.0307
+
+[h3-packed-lora-probe] blocks.30.mlp.fc2.weight tokens=880 rank=128 delta_rms=1.86085417 sec=0.0088
+
+[h3-packed-lora-probe] blocks.31.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.292483275 sec=0.0326
+
+[h3-packed-lora-probe] blocks.31.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.06965989 sec=0.0072
+
+[h3-packed-lora-probe] blocks.31.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0157009567 sec=0.0306
+
+[h3-packed-lora-probe] blocks.31.mlp.fc2.weight tokens=880 rank=128 delta_rms=1.27176565 sec=0.0088
+
+[h3-packed-lora-probe] blocks.32.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.587118678 sec=0.0328
+
+[h3-packed-lora-probe] blocks.32.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.29768466 sec=0.0072
+
+[h3-packed-lora-probe] blocks.32.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0292415751 sec=0.0308
+
+[h3-packed-lora-probe] blocks.32.mlp.fc2.weight tokens=880 rank=128 delta_rms=2.06714136 sec=0.0089
+
+[h3-packed-lora-probe] blocks.33.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.30301913 sec=0.0328
+
+[h3-packed-lora-probe] blocks.33.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.879110546 sec=0.0076
+
+[h3-packed-lora-probe] blocks.33.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0257125371 sec=0.0308
+
+[h3-packed-lora-probe] blocks.33.mlp.fc2.weight tokens=880 rank=128 delta_rms=1.27494013 sec=0.0087
+
+[h3-packed-lora-probe] blocks.34.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.55426649 sec=0.0327
+
+[h3-packed-lora-probe] blocks.34.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.43894051 sec=0.0072
+
+[h3-packed-lora-probe] blocks.34.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0226391686 sec=0.0345
+
+[h3-packed-lora-probe] blocks.34.mlp.fc2.weight tokens=880 rank=128 delta_rms=2.1375524 sec=0.0088
+
+[h3-packed-lora-probe] blocks.35.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.404396318 sec=0.0327
+
+[h3-packed-lora-probe] blocks.35.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.9361305 sec=0.0071
+
+[h3-packed-lora-probe] blocks.35.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0413488022 sec=0.0307
+
+[h3-packed-lora-probe] blocks.35.mlp.fc2.weight tokens=880 rank=128 delta_rms=11.2885866 sec=0.0088
+
+[h3-packed-lora-probe] blocks.36.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.309430115 sec=0.0328
+
+[h3-packed-lora-probe] blocks.36.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.89329105 sec=0.0071
+
+[h3-packed-lora-probe] blocks.36.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0499848926 sec=0.0307
+
+[h3-packed-lora-probe] blocks.36.mlp.fc2.weight tokens=880 rank=128 delta_rms=13.1137963 sec=0.0088
+
+[h3-packed-lora-probe] blocks.37.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.16371592 sec=0.0328
+
+[h3-packed-lora-probe] blocks.37.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.13759859 sec=0.0072
+
+[h3-packed-lora-probe] blocks.37.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0657770639 sec=0.0307
+
+[h3-packed-lora-probe] blocks.37.mlp.fc2.weight tokens=880 rank=128 delta_rms=26.4794006 sec=0.0088
+
+[h3-packed-lora-probe] blocks.38.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.216444349 sec=0.0327
+
+[h3-packed-lora-probe] blocks.38.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.914173537 sec=0.0072
+
+[h3-packed-lora-probe] blocks.38.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.063379638 sec=0.0306
+
+[h3-packed-lora-probe] blocks.38.mlp.fc2.weight tokens=880 rank=128 delta_rms=12.7098819 sec=0.0088
+
+[h3-packed-lora-probe] blocks.39.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.23396452 sec=0.0328
+
+[h3-packed-lora-probe] blocks.39.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.783365588 sec=0.0072
+
+[h3-packed-lora-probe] blocks.39.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0427218094 sec=0.0306
+
+[h3-packed-lora-probe] blocks.39.mlp.fc2.weight tokens=880 rank=128 delta_rms=8.63115102 sec=0.0088
+
+[h3-packed-lora-probe] blocks.40.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.177504028 sec=0.0328
+
+[h3-packed-lora-probe] blocks.40.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.31024364 sec=0.0072
+
+[h3-packed-lora-probe] blocks.40.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0497554833 sec=0.0306
+
+[h3-packed-lora-probe] blocks.40.mlp.fc2.weight tokens=880 rank=128 delta_rms=18.6567058 sec=0.0089
+
+[h3-packed-lora-probe] blocks.41.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.237022768 sec=0.0328
+
+[h3-packed-lora-probe] blocks.41.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.16915182 sec=0.0072
+
+[h3-packed-lora-probe] blocks.41.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0587351807 sec=0.0321
+
+[h3-packed-lora-probe] blocks.41.mlp.fc2.weight tokens=880 rank=128 delta_rms=22.6203937 sec=0.0089
+
+[h3-packed-lora-probe] blocks.42.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.201609839 sec=0.0330
+
+[h3-packed-lora-probe] blocks.42.attn.out_proj.weight tokens=880 rank=128 delta_rms=2.27879774 sec=0.0072
+
+[h3-packed-lora-probe] blocks.42.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.112013158 sec=0.0359
+
+[h3-packed-lora-probe] blocks.42.mlp.fc2.weight tokens=880 rank=128 delta_rms=23.2571429 sec=0.0089
+
+[h3-packed-lora-probe] blocks.43.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.266503321 sec=0.0358
+
+[h3-packed-lora-probe] blocks.43.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.972618443 sec=0.0072
+
+[h3-packed-lora-probe] blocks.43.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.171553811 sec=0.0356
+
+[h3-packed-lora-probe] blocks.43.mlp.fc2.weight tokens=880 rank=128 delta_rms=46.8890696 sec=0.0105
+
+[h3-packed-lora-probe] blocks.44.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.283389017 sec=0.0329
+
+[h3-packed-lora-probe] blocks.44.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.965287277 sec=0.0072
+
+[h3-packed-lora-probe] blocks.44.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.229227371 sec=0.0309
+
+[h3-packed-lora-probe] blocks.44.mlp.fc2.weight tokens=880 rank=128 delta_rms=34.7461102 sec=0.0089
+
+[h3-packed-lora-probe] blocks.45.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.331358495 sec=0.0328
+
+[h3-packed-lora-probe] blocks.45.attn.out_proj.weight tokens=880 rank=128 delta_rms=2.96732343 sec=0.0072
+
+[h3-packed-lora-probe] blocks.45.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.274355468 sec=0.0308
+
+[h3-packed-lora-probe] blocks.45.mlp.fc2.weight tokens=880 rank=128 delta_rms=68.3425206 sec=0.0088
+
+[h3-packed-lora-probe] blocks.46.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.520280894 sec=0.0329
+
+[h3-packed-lora-probe] blocks.46.attn.out_proj.weight tokens=880 rank=128 delta_rms=4.76519935 sec=0.0072
+
+[h3-packed-lora-probe] blocks.46.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.299356819 sec=0.0307
+
+[h3-packed-lora-probe] blocks.46.mlp.fc2.weight tokens=880 rank=128 delta_rms=32.9070933 sec=0.0088
+
+[h3-packed-lora-probe] blocks.47.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=1.50945032 sec=0.0327
+
+[h3-packed-lora-probe] blocks.47.attn.out_proj.weight tokens=880 rank=128 delta_rms=5.50948578 sec=0.0072
+
+[h3-packed-lora-probe] blocks.47.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.331934856 sec=0.0307
+
+[h3-packed-lora-probe] blocks.47.mlp.fc2.weight tokens=880 rank=128 delta_rms=53.3278946 sec=0.0088
+
+[h3-packed-lora-probe] blocks.48.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=4.37621383 sec=0.0327
+
+[h3-packed-lora-probe] blocks.48.attn.out_proj.weight tokens=880 rank=128 delta_rms=24.7594601 sec=0.0072
+
+[h3-packed-lora-probe] blocks.48.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.411005685 sec=0.0307
+
+[h3-packed-lora-probe] blocks.48.mlp.fc2.weight tokens=880 rank=128 delta_rms=447.341961 sec=0.0088
+
+[h3-packed-lora-probe] blocks.49.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=1.1736602 sec=0.0326
+
+[h3-packed-lora-probe] blocks.49.attn.out_proj.weight tokens=880 rank=128 delta_rms=23.1034745 sec=0.0072
+
+[h3-packed-lora-probe] blocks.49.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0683971434 sec=0.0307
+
+[h3-packed-lora-probe] blocks.49.mlp.fc2.weight tokens=880 rank=128 delta_rms=547.71677 sec=0.0088
+
+denoise enqueue              4/6
+[h3-packed-lora-probe] blocks.0.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.0366372989 sec=0.0331
+
+[h3-packed-lora-probe] blocks.0.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.30614568 sec=0.0072
+
+[h3-packed-lora-probe] blocks.0.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0079719205 sec=0.0307
+
+[h3-packed-lora-probe] blocks.0.mlp.fc2.weight tokens=880 rank=128 delta_rms=1.00827805 sec=0.0088
+
+[h3-packed-lora-probe] blocks.1.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.0408753198 sec=0.0329
+
+[h3-packed-lora-probe] blocks.1.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.197696015 sec=0.0072
+
+[h3-packed-lora-probe] blocks.1.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0224639567 sec=0.0307
+
+[h3-packed-lora-probe] blocks.1.mlp.fc2.weight tokens=880 rank=128 delta_rms=1.49118445 sec=0.0089
+
+[h3-packed-lora-probe] blocks.2.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.125902017 sec=0.0328
+
+[h3-packed-lora-probe] blocks.2.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.32580439 sec=0.0071
+
+[h3-packed-lora-probe] blocks.2.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0248312902 sec=0.0308
+
+[h3-packed-lora-probe] blocks.2.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.652446558 sec=0.0103
+
+[h3-packed-lora-probe] blocks.3.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.0985955414 sec=0.0384
+
+[h3-packed-lora-probe] blocks.3.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.183462087 sec=0.0072
+
+[h3-packed-lora-probe] blocks.3.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0383321897 sec=0.0308
+
+[h3-packed-lora-probe] blocks.3.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.500503202 sec=0.0088
+
+[h3-packed-lora-probe] blocks.4.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.13293909 sec=0.0332
+
+[h3-packed-lora-probe] blocks.4.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.735375046 sec=0.0073
+
+[h3-packed-lora-probe] blocks.4.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.104744293 sec=0.0309
+
+[h3-packed-lora-probe] blocks.4.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.474352441 sec=0.0089
+
+[h3-packed-lora-probe] blocks.5.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.48510702 sec=0.0328
+
+[h3-packed-lora-probe] blocks.5.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.487375405 sec=0.0072
+
+[h3-packed-lora-probe] blocks.5.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0884262169 sec=0.0306
+
+[h3-packed-lora-probe] blocks.5.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.248330195 sec=0.0089
+
+[h3-packed-lora-probe] blocks.6.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.36009404 sec=0.0328
+
+[h3-packed-lora-probe] blocks.6.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.693099704 sec=0.0071
+
+[h3-packed-lora-probe] blocks.6.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.14054334 sec=0.0307
+
+[h3-packed-lora-probe] blocks.6.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.451800314 sec=0.0088
+
+[h3-packed-lora-probe] blocks.7.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.244108092 sec=0.0328
+
+[h3-packed-lora-probe] blocks.7.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.29269266 sec=0.0072
+
+[h3-packed-lora-probe] blocks.7.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0570634493 sec=0.0308
+
+[h3-packed-lora-probe] blocks.7.mlp.fc2.weight tokens=880 rank=128 delta_rms=1.03102771 sec=0.0088
+
+[h3-packed-lora-probe] blocks.8.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.213571698 sec=0.0330
+
+[h3-packed-lora-probe] blocks.8.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.639675666 sec=0.0071
+
+[h3-packed-lora-probe] blocks.8.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.130395814 sec=0.0307
+
+[h3-packed-lora-probe] blocks.8.mlp.fc2.weight tokens=880 rank=128 delta_rms=3.73804731 sec=0.0089
+
+[h3-packed-lora-probe] blocks.9.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.270998032 sec=0.0327
+
+[h3-packed-lora-probe] blocks.9.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.500153829 sec=0.0073
+
+[h3-packed-lora-probe] blocks.9.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0720871628 sec=0.0307
+
+[h3-packed-lora-probe] blocks.9.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.838903984 sec=0.0088
+
+[h3-packed-lora-probe] blocks.10.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.206055809 sec=0.0331
+
+[h3-packed-lora-probe] blocks.10.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.44110558 sec=0.0072
+
+[h3-packed-lora-probe] blocks.10.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.311774248 sec=0.0308
+
+[h3-packed-lora-probe] blocks.10.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.962547218 sec=0.0088
+
+[h3-packed-lora-probe] blocks.11.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.167887608 sec=0.0328
+
+[h3-packed-lora-probe] blocks.11.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.732920378 sec=0.0071
+
+[h3-packed-lora-probe] blocks.11.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0609033908 sec=0.0307
+
+[h3-packed-lora-probe] blocks.11.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.713581784 sec=0.0093
+
+[h3-packed-lora-probe] blocks.12.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.344045474 sec=0.0334
+
+[h3-packed-lora-probe] blocks.12.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.503171396 sec=0.0072
+
+[h3-packed-lora-probe] blocks.12.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.215059451 sec=0.0309
+
+[h3-packed-lora-probe] blocks.12.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.628583877 sec=0.0088
+
+[h3-packed-lora-probe] blocks.13.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.438180846 sec=0.0327
+
+[h3-packed-lora-probe] blocks.13.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.875053683 sec=0.0072
+
+[h3-packed-lora-probe] blocks.13.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.327097733 sec=0.0306
+
+[h3-packed-lora-probe] blocks.13.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.322000512 sec=0.0087
+
+[h3-packed-lora-probe] blocks.14.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.488506791 sec=0.0328
+
+[h3-packed-lora-probe] blocks.14.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.76318499 sec=0.0072
+
+[h3-packed-lora-probe] blocks.14.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0980017909 sec=0.0307
+
+[h3-packed-lora-probe] blocks.14.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.444924811 sec=0.0088
+
+[h3-packed-lora-probe] blocks.15.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.354042396 sec=0.0327
+
+[h3-packed-lora-probe] blocks.15.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.02631701 sec=0.0072
+
+[h3-packed-lora-probe] blocks.15.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0528840228 sec=0.0306
+
+[h3-packed-lora-probe] blocks.15.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.513854608 sec=0.0088
+
+[h3-packed-lora-probe] blocks.16.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.340300568 sec=0.0326
+
+[h3-packed-lora-probe] blocks.16.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.744224634 sec=0.0072
+
+[h3-packed-lora-probe] blocks.16.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.126221162 sec=0.0307
+
+[h3-packed-lora-probe] blocks.16.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.419706506 sec=0.0088
+
+[h3-packed-lora-probe] blocks.17.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.50017303 sec=0.0328
+
+[h3-packed-lora-probe] blocks.17.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.501491396 sec=0.0072
+
+[h3-packed-lora-probe] blocks.17.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.137542492 sec=0.0306
+
+[h3-packed-lora-probe] blocks.17.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.899338197 sec=0.0088
+
+[h3-packed-lora-probe] blocks.18.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.287704801 sec=0.0337
+
+[h3-packed-lora-probe] blocks.18.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.707484502 sec=0.0072
+
+[h3-packed-lora-probe] blocks.18.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0636656 sec=0.0309
+
+[h3-packed-lora-probe] blocks.18.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.711911959 sec=0.0089
+
+[h3-packed-lora-probe] blocks.19.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.318523834 sec=0.0328
+
+[h3-packed-lora-probe] blocks.19.attn.out_proj.weight tokens=880 rank=128 delta_rms=2.3817191 sec=0.0072
+
+[h3-packed-lora-probe] blocks.19.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.289017002 sec=0.0308
+
+[h3-packed-lora-probe] blocks.19.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.970173174 sec=0.0089
+
+[h3-packed-lora-probe] blocks.20.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.427793111 sec=0.0333
+
+[h3-packed-lora-probe] blocks.20.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.429327134 sec=0.0072
+
+[h3-packed-lora-probe] blocks.20.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.361514289 sec=0.0308
+
+[h3-packed-lora-probe] blocks.20.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.911224052 sec=0.0088
+
+[h3-packed-lora-probe] blocks.21.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.263460417 sec=0.0373
+
+[h3-packed-lora-probe] blocks.21.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.44599041 sec=0.0073
+
+[h3-packed-lora-probe] blocks.21.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.135526048 sec=0.0309
+
+[h3-packed-lora-probe] blocks.21.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.730408343 sec=0.0089
+
+[h3-packed-lora-probe] blocks.22.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.519468109 sec=0.0330
+
+[h3-packed-lora-probe] blocks.22.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.45518436 sec=0.0072
+
+[h3-packed-lora-probe] blocks.22.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.129831488 sec=0.0308
+
+[h3-packed-lora-probe] blocks.22.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.720155367 sec=0.0088
+
+[h3-packed-lora-probe] blocks.23.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.341873507 sec=0.0378
+
+[h3-packed-lora-probe] blocks.23.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.19761504 sec=0.0072
+
+[h3-packed-lora-probe] blocks.23.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0591208456 sec=0.0342
+
+[h3-packed-lora-probe] blocks.23.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.747094414 sec=0.0091
+
+[h3-packed-lora-probe] blocks.24.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.135315138 sec=0.0380
+
+[h3-packed-lora-probe] blocks.24.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.738583996 sec=0.0073
+
+[h3-packed-lora-probe] blocks.24.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.137253207 sec=0.0309
+
+[h3-packed-lora-probe] blocks.24.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.730603907 sec=0.0089
+
+[h3-packed-lora-probe] blocks.25.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.472754242 sec=0.0330
+
+[h3-packed-lora-probe] blocks.25.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.480482946 sec=0.0073
+
+[h3-packed-lora-probe] blocks.25.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0924244524 sec=0.0307
+
+[h3-packed-lora-probe] blocks.25.mlp.fc2.weight tokens=880 rank=128 delta_rms=1.02785053 sec=0.0089
+
+[h3-packed-lora-probe] blocks.26.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.650533071 sec=0.0331
+
+[h3-packed-lora-probe] blocks.26.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.92959857 sec=0.0072
+
+[h3-packed-lora-probe] blocks.26.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0343337411 sec=0.0309
+
+[h3-packed-lora-probe] blocks.26.mlp.fc2.weight tokens=880 rank=128 delta_rms=1.11570501 sec=0.0088
+
+[h3-packed-lora-probe] blocks.27.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.253788926 sec=0.0329
+
+[h3-packed-lora-probe] blocks.27.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.64374503 sec=0.0071
+
+[h3-packed-lora-probe] blocks.27.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.032841741 sec=0.0307
+
+[h3-packed-lora-probe] blocks.27.mlp.fc2.weight tokens=880 rank=128 delta_rms=1.41419871 sec=0.0088
+
+[h3-packed-lora-probe] blocks.28.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.286602201 sec=0.0329
+
+[h3-packed-lora-probe] blocks.28.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.14584109 sec=0.0072
+
+[h3-packed-lora-probe] blocks.28.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0302969519 sec=0.0308
+
+[h3-packed-lora-probe] blocks.28.mlp.fc2.weight tokens=880 rank=128 delta_rms=4.87501882 sec=0.0089
+
+[h3-packed-lora-probe] blocks.29.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.451076832 sec=0.0329
+
+[h3-packed-lora-probe] blocks.29.attn.out_proj.weight tokens=880 rank=128 delta_rms=2.34225962 sec=0.0072
+
+[h3-packed-lora-probe] blocks.29.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0335371363 sec=0.0308
+
+[h3-packed-lora-probe] blocks.29.mlp.fc2.weight tokens=880 rank=128 delta_rms=2.66768456 sec=0.0088
+
+[h3-packed-lora-probe] blocks.30.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.219442395 sec=0.0329
+
+[h3-packed-lora-probe] blocks.30.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.932994672 sec=0.0075
+
+[h3-packed-lora-probe] blocks.30.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.027444328 sec=0.0308
+
+[h3-packed-lora-probe] blocks.30.mlp.fc2.weight tokens=880 rank=128 delta_rms=2.06476497 sec=0.0089
+
+[h3-packed-lora-probe] blocks.31.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.28829132 sec=0.0327
+
+[h3-packed-lora-probe] blocks.31.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.06663407 sec=0.0072
+
+[h3-packed-lora-probe] blocks.31.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0159958095 sec=0.0308
+
+[h3-packed-lora-probe] blocks.31.mlp.fc2.weight tokens=880 rank=128 delta_rms=1.38024733 sec=0.0088
+
+[h3-packed-lora-probe] blocks.32.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.572264541 sec=0.0327
+
+[h3-packed-lora-probe] blocks.32.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.39144893 sec=0.0072
+
+[h3-packed-lora-probe] blocks.32.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0306537471 sec=0.0309
+
+[h3-packed-lora-probe] blocks.32.mlp.fc2.weight tokens=880 rank=128 delta_rms=2.32887909 sec=0.0088
+
+[h3-packed-lora-probe] blocks.33.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.29920694 sec=0.0328
+
+[h3-packed-lora-probe] blocks.33.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.00513868 sec=0.0072
+
+[h3-packed-lora-probe] blocks.33.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0278135819 sec=0.0309
+
+[h3-packed-lora-probe] blocks.33.mlp.fc2.weight tokens=880 rank=128 delta_rms=1.43868059 sec=0.0087
+
+[h3-packed-lora-probe] blocks.34.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.547724214 sec=0.0328
+
+[h3-packed-lora-probe] blocks.34.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.63462711 sec=0.0072
+
+[h3-packed-lora-probe] blocks.34.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0253678639 sec=0.0307
+
+[h3-packed-lora-probe] blocks.34.mlp.fc2.weight tokens=880 rank=128 delta_rms=2.32700521 sec=0.0097
+
+[h3-packed-lora-probe] blocks.35.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.393916819 sec=0.0327
+
+[h3-packed-lora-probe] blocks.35.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.84707796 sec=0.0072
+
+[h3-packed-lora-probe] blocks.35.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0417687384 sec=0.0308
+
+[h3-packed-lora-probe] blocks.35.mlp.fc2.weight tokens=880 rank=128 delta_rms=11.7459136 sec=0.0088
+
+[h3-packed-lora-probe] blocks.36.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.309076257 sec=0.0338
+
+[h3-packed-lora-probe] blocks.36.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.72911483 sec=0.0071
+
+[h3-packed-lora-probe] blocks.36.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0518126848 sec=0.0308
+
+[h3-packed-lora-probe] blocks.36.mlp.fc2.weight tokens=880 rank=128 delta_rms=13.7373296 sec=0.0088
+
+[h3-packed-lora-probe] blocks.37.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.167510747 sec=0.0329
+
+[h3-packed-lora-probe] blocks.37.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.2523133 sec=0.0072
+
+[h3-packed-lora-probe] blocks.37.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0663780109 sec=0.0308
+
+[h3-packed-lora-probe] blocks.37.mlp.fc2.weight tokens=880 rank=128 delta_rms=26.6450361 sec=0.0089
+
+[h3-packed-lora-probe] blocks.38.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.223718545 sec=0.0328
+
+[h3-packed-lora-probe] blocks.38.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.861107237 sec=0.0072
+
+[h3-packed-lora-probe] blocks.38.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0666708204 sec=0.0310
+
+[h3-packed-lora-probe] blocks.38.mlp.fc2.weight tokens=880 rank=128 delta_rms=13.0251087 sec=0.0088
+
+[h3-packed-lora-probe] blocks.39.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.243885072 sec=0.0329
+
+[h3-packed-lora-probe] blocks.39.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.829714184 sec=0.0079
+
+[h3-packed-lora-probe] blocks.39.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0468133968 sec=0.0307
+
+[h3-packed-lora-probe] blocks.39.mlp.fc2.weight tokens=880 rank=128 delta_rms=8.57923091 sec=0.0088
+
+[h3-packed-lora-probe] blocks.40.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.179289507 sec=0.0330
+
+[h3-packed-lora-probe] blocks.40.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.4334216 sec=0.0072
+
+[h3-packed-lora-probe] blocks.40.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0483716087 sec=0.0308
+
+[h3-packed-lora-probe] blocks.40.mlp.fc2.weight tokens=880 rank=128 delta_rms=18.8474262 sec=0.0089
+
+[h3-packed-lora-probe] blocks.41.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.249314451 sec=0.0330
+
+[h3-packed-lora-probe] blocks.41.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.22876116 sec=0.0072
+
+[h3-packed-lora-probe] blocks.41.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.057886319 sec=0.0308
+
+[h3-packed-lora-probe] blocks.41.mlp.fc2.weight tokens=880 rank=128 delta_rms=23.4178283 sec=0.0088
+
+[h3-packed-lora-probe] blocks.42.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.202111697 sec=0.0331
+
+[h3-packed-lora-probe] blocks.42.attn.out_proj.weight tokens=880 rank=128 delta_rms=2.35689824 sec=0.0072
+
+[h3-packed-lora-probe] blocks.42.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.107844744 sec=0.0308
+
+[h3-packed-lora-probe] blocks.42.mlp.fc2.weight tokens=880 rank=128 delta_rms=24.8890824 sec=0.0088
+
+[h3-packed-lora-probe] blocks.43.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.27412175 sec=0.0330
+
+[h3-packed-lora-probe] blocks.43.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.01977676 sec=0.0073
+
+[h3-packed-lora-probe] blocks.43.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.157730594 sec=0.0309
+
+[h3-packed-lora-probe] blocks.43.mlp.fc2.weight tokens=880 rank=128 delta_rms=50.4278951 sec=0.0089
+
+[h3-packed-lora-probe] blocks.44.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.286089189 sec=0.0332
+
+[h3-packed-lora-probe] blocks.44.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.924791904 sec=0.0072
+
+[h3-packed-lora-probe] blocks.44.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.220875173 sec=0.0308
+
+[h3-packed-lora-probe] blocks.44.mlp.fc2.weight tokens=880 rank=128 delta_rms=38.3348958 sec=0.0091
+
+[h3-packed-lora-probe] blocks.45.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.329302832 sec=0.0328
+
+[h3-packed-lora-probe] blocks.45.attn.out_proj.weight tokens=880 rank=128 delta_rms=2.99390206 sec=0.0072
+
+[h3-packed-lora-probe] blocks.45.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.267284314 sec=0.0318
+
+[h3-packed-lora-probe] blocks.45.mlp.fc2.weight tokens=880 rank=128 delta_rms=77.8952135 sec=0.0088
+
+[h3-packed-lora-probe] blocks.46.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.524517998 sec=0.0329
+
+[h3-packed-lora-probe] blocks.46.attn.out_proj.weight tokens=880 rank=128 delta_rms=4.84932667 sec=0.0072
+
+[h3-packed-lora-probe] blocks.46.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.29351203 sec=0.0334
+
+[h3-packed-lora-probe] blocks.46.mlp.fc2.weight tokens=880 rank=128 delta_rms=35.395808 sec=0.0088
+
+[h3-packed-lora-probe] blocks.47.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=1.52938881 sec=0.0328
+
+[h3-packed-lora-probe] blocks.47.attn.out_proj.weight tokens=880 rank=128 delta_rms=5.43691723 sec=0.0071
+
+[h3-packed-lora-probe] blocks.47.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.32574448 sec=0.0308
+
+[h3-packed-lora-probe] blocks.47.mlp.fc2.weight tokens=880 rank=128 delta_rms=56.705095 sec=0.0088
+
+[h3-packed-lora-probe] blocks.48.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=4.46281256 sec=0.0328
+
+[h3-packed-lora-probe] blocks.48.attn.out_proj.weight tokens=880 rank=128 delta_rms=25.8058213 sec=0.0072
+
+[h3-packed-lora-probe] blocks.48.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.389868177 sec=0.0337
+
+[h3-packed-lora-probe] blocks.48.mlp.fc2.weight tokens=880 rank=128 delta_rms=425.305475 sec=0.0088
+
+[h3-packed-lora-probe] blocks.49.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=1.18783257 sec=0.0328
+
+[h3-packed-lora-probe] blocks.49.attn.out_proj.weight tokens=880 rank=128 delta_rms=22.2287663 sec=0.0072
+
+[h3-packed-lora-probe] blocks.49.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0711489756 sec=0.0308
+
+[h3-packed-lora-probe] blocks.49.mlp.fc2.weight tokens=880 rank=128 delta_rms=301.46334 sec=0.0089
+
+denoise enqueue              5/6
+[h3-packed-lora-probe] blocks.0.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.0371250198 sec=0.0329
+
+[h3-packed-lora-probe] blocks.0.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.387806746 sec=0.0072
+
+[h3-packed-lora-probe] blocks.0.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.00878100479 sec=0.0308
+
+[h3-packed-lora-probe] blocks.0.mlp.fc2.weight tokens=880 rank=128 delta_rms=1.0576227 sec=0.0089
+
+[h3-packed-lora-probe] blocks.1.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.0402143096 sec=0.0329
+
+[h3-packed-lora-probe] blocks.1.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.13460859 sec=0.0072
+
+[h3-packed-lora-probe] blocks.1.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0227128179 sec=0.0307
+
+[h3-packed-lora-probe] blocks.1.mlp.fc2.weight tokens=880 rank=128 delta_rms=1.55016391 sec=0.0088
+
+[h3-packed-lora-probe] blocks.2.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.12708114 sec=0.0327
+
+[h3-packed-lora-probe] blocks.2.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.42666104 sec=0.0072
+
+[h3-packed-lora-probe] blocks.2.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0246750094 sec=0.0311
+
+[h3-packed-lora-probe] blocks.2.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.687254407 sec=0.0088
+
+[h3-packed-lora-probe] blocks.3.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.101602886 sec=0.0328
+
+[h3-packed-lora-probe] blocks.3.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.199533901 sec=0.0072
+
+[h3-packed-lora-probe] blocks.3.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.038095214 sec=0.0350
+
+[h3-packed-lora-probe] blocks.3.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.506554347 sec=0.0088
+
+[h3-packed-lora-probe] blocks.4.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.134283772 sec=0.0339
+
+[h3-packed-lora-probe] blocks.4.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.743716622 sec=0.0072
+
+[h3-packed-lora-probe] blocks.4.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.106704315 sec=0.0354
+
+[h3-packed-lora-probe] blocks.4.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.480287047 sec=0.0089
+
+[h3-packed-lora-probe] blocks.5.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.482749111 sec=0.0328
+
+[h3-packed-lora-probe] blocks.5.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.464605416 sec=0.0072
+
+[h3-packed-lora-probe] blocks.5.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0893299719 sec=0.0309
+
+[h3-packed-lora-probe] blocks.5.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.248724217 sec=0.0088
+
+[h3-packed-lora-probe] blocks.6.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.360567509 sec=0.0334
+
+[h3-packed-lora-probe] blocks.6.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.690562071 sec=0.0072
+
+[h3-packed-lora-probe] blocks.6.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.142034423 sec=0.0307
+
+[h3-packed-lora-probe] blocks.6.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.47797614 sec=0.0091
+
+[h3-packed-lora-probe] blocks.7.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.247328782 sec=0.0335
+
+[h3-packed-lora-probe] blocks.7.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.297943495 sec=0.0072
+
+[h3-packed-lora-probe] blocks.7.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0564235086 sec=0.0320
+
+[h3-packed-lora-probe] blocks.7.mlp.fc2.weight tokens=880 rank=128 delta_rms=1.33099287 sec=0.0091
+
+[h3-packed-lora-probe] blocks.8.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.214629279 sec=0.0333
+
+[h3-packed-lora-probe] blocks.8.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.598022439 sec=0.0072
+
+[h3-packed-lora-probe] blocks.8.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.128058421 sec=0.0311
+
+[h3-packed-lora-probe] blocks.8.mlp.fc2.weight tokens=880 rank=128 delta_rms=5.28605913 sec=0.0089
+
+[h3-packed-lora-probe] blocks.9.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.273034817 sec=0.0358
+
+[h3-packed-lora-probe] blocks.9.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.493520877 sec=0.0072
+
+[h3-packed-lora-probe] blocks.9.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0716037089 sec=0.0312
+
+[h3-packed-lora-probe] blocks.9.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.88298852 sec=0.0089
+
+[h3-packed-lora-probe] blocks.10.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.208016394 sec=0.0337
+
+[h3-packed-lora-probe] blocks.10.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.43638002 sec=0.0072
+
+[h3-packed-lora-probe] blocks.10.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.310698091 sec=0.0312
+
+[h3-packed-lora-probe] blocks.10.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.907824308 sec=0.0089
+
+[h3-packed-lora-probe] blocks.11.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.168753146 sec=0.0334
+
+[h3-packed-lora-probe] blocks.11.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.701702854 sec=0.0072
+
+[h3-packed-lora-probe] blocks.11.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0604074153 sec=0.0312
+
+[h3-packed-lora-probe] blocks.11.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.657681077 sec=0.0089
+
+[h3-packed-lora-probe] blocks.12.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.342868594 sec=0.0333
+
+[h3-packed-lora-probe] blocks.12.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.474498189 sec=0.0072
+
+[h3-packed-lora-probe] blocks.12.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.214549834 sec=0.0312
+
+[h3-packed-lora-probe] blocks.12.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.647447802 sec=0.0109
+
+[h3-packed-lora-probe] blocks.13.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.435285457 sec=0.0334
+
+[h3-packed-lora-probe] blocks.13.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.860592879 sec=0.0072
+
+[h3-packed-lora-probe] blocks.13.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.327229701 sec=0.0312
+
+[h3-packed-lora-probe] blocks.13.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.294843734 sec=0.0089
+
+[h3-packed-lora-probe] blocks.14.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.488657148 sec=0.0335
+
+[h3-packed-lora-probe] blocks.14.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.723144458 sec=0.0071
+
+[h3-packed-lora-probe] blocks.14.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0968144498 sec=0.0311
+
+[h3-packed-lora-probe] blocks.14.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.446615536 sec=0.0088
+
+[h3-packed-lora-probe] blocks.15.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.352548342 sec=0.0334
+
+[h3-packed-lora-probe] blocks.15.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.997393336 sec=0.0072
+
+[h3-packed-lora-probe] blocks.15.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0528066376 sec=0.0356
+
+[h3-packed-lora-probe] blocks.15.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.655129659 sec=0.0089
+
+[h3-packed-lora-probe] blocks.16.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.340457791 sec=0.0334
+
+[h3-packed-lora-probe] blocks.16.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.786359518 sec=0.0072
+
+[h3-packed-lora-probe] blocks.16.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.126713308 sec=0.0313
+
+[h3-packed-lora-probe] blocks.16.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.456065252 sec=0.0091
+
+[h3-packed-lora-probe] blocks.17.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.495005618 sec=0.0335
+
+[h3-packed-lora-probe] blocks.17.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.489862313 sec=0.0073
+
+[h3-packed-lora-probe] blocks.17.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.137451646 sec=0.0312
+
+[h3-packed-lora-probe] blocks.17.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.913655028 sec=0.0089
+
+[h3-packed-lora-probe] blocks.18.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.290529064 sec=0.0338
+
+[h3-packed-lora-probe] blocks.18.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.816094982 sec=0.0072
+
+[h3-packed-lora-probe] blocks.18.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.058503764 sec=0.0313
+
+[h3-packed-lora-probe] blocks.18.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.96943459 sec=0.0090
+
+[h3-packed-lora-probe] blocks.19.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.316375666 sec=0.0334
+
+[h3-packed-lora-probe] blocks.19.attn.out_proj.weight tokens=880 rank=128 delta_rms=2.31930733 sec=0.0073
+
+[h3-packed-lora-probe] blocks.19.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.289097493 sec=0.0312
+
+[h3-packed-lora-probe] blocks.19.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.99258183 sec=0.0089
+
+[h3-packed-lora-probe] blocks.20.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.424578797 sec=0.0335
+
+[h3-packed-lora-probe] blocks.20.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.475892479 sec=0.0072
+
+[h3-packed-lora-probe] blocks.20.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.360221564 sec=0.0312
+
+[h3-packed-lora-probe] blocks.20.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.772932813 sec=0.0089
+
+[h3-packed-lora-probe] blocks.21.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.258938208 sec=0.0339
+
+[h3-packed-lora-probe] blocks.21.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.45045901 sec=0.0072
+
+[h3-packed-lora-probe] blocks.21.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.13245843 sec=0.0313
+
+[h3-packed-lora-probe] blocks.21.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.674349494 sec=0.0090
+
+[h3-packed-lora-probe] blocks.22.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.499994359 sec=0.0335
+
+[h3-packed-lora-probe] blocks.22.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.49049835 sec=0.0072
+
+[h3-packed-lora-probe] blocks.22.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.128211939 sec=0.0314
+
+[h3-packed-lora-probe] blocks.22.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.672931716 sec=0.0090
+
+[h3-packed-lora-probe] blocks.23.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.328366912 sec=0.0337
+
+[h3-packed-lora-probe] blocks.23.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.12581971 sec=0.0072
+
+[h3-packed-lora-probe] blocks.23.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.055602564 sec=0.0312
+
+[h3-packed-lora-probe] blocks.23.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.708404694 sec=0.0089
+
+[h3-packed-lora-probe] blocks.24.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.130984828 sec=0.0336
+
+[h3-packed-lora-probe] blocks.24.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.666094616 sec=0.0073
+
+[h3-packed-lora-probe] blocks.24.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.136068677 sec=0.0312
+
+[h3-packed-lora-probe] blocks.24.mlp.fc2.weight tokens=880 rank=128 delta_rms=0.72635785 sec=0.0089
+
+[h3-packed-lora-probe] blocks.25.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.461300828 sec=0.0336
+
+[h3-packed-lora-probe] blocks.25.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.473804942 sec=0.0073
+
+[h3-packed-lora-probe] blocks.25.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0909844629 sec=0.0312
+
+[h3-packed-lora-probe] blocks.25.mlp.fc2.weight tokens=880 rank=128 delta_rms=1.07607321 sec=0.0090
+
+[h3-packed-lora-probe] blocks.26.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.636117154 sec=0.0338
+
+[h3-packed-lora-probe] blocks.26.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.92614325 sec=0.0073
+
+[h3-packed-lora-probe] blocks.26.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0335965293 sec=0.0311
+
+[h3-packed-lora-probe] blocks.26.mlp.fc2.weight tokens=880 rank=128 delta_rms=1.11514354 sec=0.0089
+
+[h3-packed-lora-probe] blocks.27.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.248614385 sec=0.0335
+
+[h3-packed-lora-probe] blocks.27.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.65862956 sec=0.0072
+
+[h3-packed-lora-probe] blocks.27.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.032304447 sec=0.0312
+
+[h3-packed-lora-probe] blocks.27.mlp.fc2.weight tokens=880 rank=128 delta_rms=1.41670586 sec=0.0089
+
+[h3-packed-lora-probe] blocks.28.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.286650937 sec=0.0335
+
+[h3-packed-lora-probe] blocks.28.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.13007905 sec=0.0073
+
+[h3-packed-lora-probe] blocks.28.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0303400394 sec=0.0313
+
+[h3-packed-lora-probe] blocks.28.mlp.fc2.weight tokens=880 rank=128 delta_rms=4.8889229 sec=0.0089
+
+[h3-packed-lora-probe] blocks.29.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.444924353 sec=0.0335
+
+[h3-packed-lora-probe] blocks.29.attn.out_proj.weight tokens=880 rank=128 delta_rms=2.26736156 sec=0.0073
+
+[h3-packed-lora-probe] blocks.29.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0337210592 sec=0.0314
+
+[h3-packed-lora-probe] blocks.29.mlp.fc2.weight tokens=880 rank=128 delta_rms=2.66177072 sec=0.0089
+
+[h3-packed-lora-probe] blocks.30.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.222863151 sec=0.0336
+
+[h3-packed-lora-probe] blocks.30.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.879010134 sec=0.0072
+
+[h3-packed-lora-probe] blocks.30.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.027702004 sec=0.0311
+
+[h3-packed-lora-probe] blocks.30.mlp.fc2.weight tokens=880 rank=128 delta_rms=2.23840434 sec=0.0088
+
+[h3-packed-lora-probe] blocks.31.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.281779755 sec=0.0334
+
+[h3-packed-lora-probe] blocks.31.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.10200565 sec=0.0072
+
+[h3-packed-lora-probe] blocks.31.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0154410549 sec=0.0311
+
+[h3-packed-lora-probe] blocks.31.mlp.fc2.weight tokens=880 rank=128 delta_rms=1.46832385 sec=0.0089
+
+[h3-packed-lora-probe] blocks.32.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.548727717 sec=0.0333
+
+[h3-packed-lora-probe] blocks.32.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.65043653 sec=0.0072
+
+[h3-packed-lora-probe] blocks.32.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0318430248 sec=0.0313
+
+[h3-packed-lora-probe] blocks.32.mlp.fc2.weight tokens=880 rank=128 delta_rms=2.60914912 sec=0.0089
+
+[h3-packed-lora-probe] blocks.33.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.288900819 sec=0.0334
+
+[h3-packed-lora-probe] blocks.33.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.100553 sec=0.0072
+
+[h3-packed-lora-probe] blocks.33.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0292688719 sec=0.0312
+
+[h3-packed-lora-probe] blocks.33.mlp.fc2.weight tokens=880 rank=128 delta_rms=1.38725874 sec=0.0088
+
+[h3-packed-lora-probe] blocks.34.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.532277464 sec=0.0333
+
+[h3-packed-lora-probe] blocks.34.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.75713526 sec=0.0072
+
+[h3-packed-lora-probe] blocks.34.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0276258002 sec=0.0318
+
+[h3-packed-lora-probe] blocks.34.mlp.fc2.weight tokens=880 rank=128 delta_rms=2.55453435 sec=0.0091
+
+[h3-packed-lora-probe] blocks.35.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.369581203 sec=0.0440
+
+[h3-packed-lora-probe] blocks.35.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.8483409 sec=0.0072
+
+[h3-packed-lora-probe] blocks.35.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0414167333 sec=0.0311
+
+[h3-packed-lora-probe] blocks.35.mlp.fc2.weight tokens=880 rank=128 delta_rms=12.1675906 sec=0.0089
+
+[h3-packed-lora-probe] blocks.36.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.297208836 sec=0.0334
+
+[h3-packed-lora-probe] blocks.36.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.38063376 sec=0.0072
+
+[h3-packed-lora-probe] blocks.36.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0513537156 sec=0.0311
+
+[h3-packed-lora-probe] blocks.36.mlp.fc2.weight tokens=880 rank=128 delta_rms=14.0701429 sec=0.0091
+
+[h3-packed-lora-probe] blocks.37.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.182640071 sec=0.0340
+
+[h3-packed-lora-probe] blocks.37.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.4223212 sec=0.0072
+
+[h3-packed-lora-probe] blocks.37.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0664574524 sec=0.0314
+
+[h3-packed-lora-probe] blocks.37.mlp.fc2.weight tokens=880 rank=128 delta_rms=25.8470202 sec=0.0090
+
+[h3-packed-lora-probe] blocks.38.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.230184523 sec=0.0341
+
+[h3-packed-lora-probe] blocks.38.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.801525951 sec=0.0073
+
+[h3-packed-lora-probe] blocks.38.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0681388834 sec=0.0366
+
+[h3-packed-lora-probe] blocks.38.mlp.fc2.weight tokens=880 rank=128 delta_rms=12.794066 sec=0.0089
+
+[h3-packed-lora-probe] blocks.39.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.255169898 sec=0.0334
+
+[h3-packed-lora-probe] blocks.39.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.826765526 sec=0.0072
+
+[h3-packed-lora-probe] blocks.39.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0502559508 sec=0.0313
+
+[h3-packed-lora-probe] blocks.39.mlp.fc2.weight tokens=880 rank=128 delta_rms=8.24128256 sec=0.0088
+
+[h3-packed-lora-probe] blocks.40.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.183742098 sec=0.0334
+
+[h3-packed-lora-probe] blocks.40.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.52382625 sec=0.0074
+
+[h3-packed-lora-probe] blocks.40.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0479304895 sec=0.0311
+
+[h3-packed-lora-probe] blocks.40.mlp.fc2.weight tokens=880 rank=128 delta_rms=18.3450924 sec=0.0090
+
+[h3-packed-lora-probe] blocks.41.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.265675497 sec=0.0339
+
+[h3-packed-lora-probe] blocks.41.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.29079203 sec=0.0088
+
+[h3-packed-lora-probe] blocks.41.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0564987705 sec=0.0312
+
+[h3-packed-lora-probe] blocks.41.mlp.fc2.weight tokens=880 rank=128 delta_rms=23.2153828 sec=0.0089
+
+[h3-packed-lora-probe] blocks.42.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.205206243 sec=0.0338
+
+[h3-packed-lora-probe] blocks.42.attn.out_proj.weight tokens=880 rank=128 delta_rms=2.44177134 sec=0.0072
+
+[h3-packed-lora-probe] blocks.42.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.104502551 sec=0.0313
+
+[h3-packed-lora-probe] blocks.42.mlp.fc2.weight tokens=880 rank=128 delta_rms=25.6119657 sec=0.0089
+
+[h3-packed-lora-probe] blocks.43.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.282849882 sec=0.0344
+
+[h3-packed-lora-probe] blocks.43.attn.out_proj.weight tokens=880 rank=128 delta_rms=1.06050042 sec=0.0073
+
+[h3-packed-lora-probe] blocks.43.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.144935499 sec=0.0343
+
+[h3-packed-lora-probe] blocks.43.mlp.fc2.weight tokens=880 rank=128 delta_rms=52.3256817 sec=0.0091
+
+[h3-packed-lora-probe] blocks.44.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.275117034 sec=0.0388
+
+[h3-packed-lora-probe] blocks.44.attn.out_proj.weight tokens=880 rank=128 delta_rms=0.902103959 sec=0.0074
+
+[h3-packed-lora-probe] blocks.44.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.21056461 sec=0.0313
+
+[h3-packed-lora-probe] blocks.44.mlp.fc2.weight tokens=880 rank=128 delta_rms=40.9761928 sec=0.0089
+
+[h3-packed-lora-probe] blocks.45.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.327214904 sec=0.0334
+
+[h3-packed-lora-probe] blocks.45.attn.out_proj.weight tokens=880 rank=128 delta_rms=2.98265868 sec=0.0072
+
+[h3-packed-lora-probe] blocks.45.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.253257396 sec=0.0311
+
+[h3-packed-lora-probe] blocks.45.mlp.fc2.weight tokens=880 rank=128 delta_rms=86.9807713 sec=0.0089
+
+[h3-packed-lora-probe] blocks.46.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=0.510537463 sec=0.0336
+
+[h3-packed-lora-probe] blocks.46.attn.out_proj.weight tokens=880 rank=128 delta_rms=4.96616713 sec=0.0072
+
+[h3-packed-lora-probe] blocks.46.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.281893556 sec=0.0313
+
+[h3-packed-lora-probe] blocks.46.mlp.fc2.weight tokens=880 rank=128 delta_rms=37.2928489 sec=0.0091
+
+[h3-packed-lora-probe] blocks.47.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=1.52831698 sec=0.0334
+
+[h3-packed-lora-probe] blocks.47.attn.out_proj.weight tokens=880 rank=128 delta_rms=5.36312252 sec=0.0072
+
+[h3-packed-lora-probe] blocks.47.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.310411514 sec=0.0313
+
+[h3-packed-lora-probe] blocks.47.mlp.fc2.weight tokens=880 rank=128 delta_rms=59.3616357 sec=0.0090
+
+[h3-packed-lora-probe] blocks.48.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=4.48486462 sec=0.0340
+
+[h3-packed-lora-probe] blocks.48.attn.out_proj.weight tokens=880 rank=128 delta_rms=25.4750431 sec=0.0073
+
+[h3-packed-lora-probe] blocks.48.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.354630618 sec=0.0319
+
+[h3-packed-lora-probe] blocks.48.mlp.fc2.weight tokens=880 rank=128 delta_rms=395.206035 sec=0.0091
+
+[h3-packed-lora-probe] blocks.49.attn.qkv_proj.weight tokens=880 rank=384 delta_rms=1.19100731 sec=0.0340
+
+[h3-packed-lora-probe] blocks.49.attn.out_proj.weight tokens=880 rank=128 delta_rms=23.0082827 sec=0.0074
+
+[h3-packed-lora-probe] blocks.49.mlp.fc1.weight tokens=880 rank=128 delta_rms=0.0735117919 sec=0.0318
+
+[h3-packed-lora-probe] blocks.49.mlp.fc2.weight tokens=880 rank=128 delta_rms=164.480277 sec=0.0089
+
+denoise enqueue              6/6
+
+denoise                      6/6
+
+audio VAE                    0/7
+audio VAE                    1/7
+audio VAE                    2/7
+audio VAE                    3/7
+audio VAE                    4/7
+audio VAE                    5/7
+audio VAE                    6/7
+audio VAE                    7/7
+
+video VAE load               1/36
+video VAE load               2/36
+video VAE load               3/36
+video VAE load               4/36
+video VAE load               5/36
+video VAE load               6/36
+video VAE load               7/36
+video VAE load               8/36
+video VAE load               9/36
+video VAE load              10/36
+video VAE load              11/36
+video VAE load              12/36
+video VAE load              13/36
+video VAE load              14/36
+video VAE load              15/36
+video VAE load              16/36
+video VAE load              17/36
+video VAE load              18/36
+video VAE load              19/36
+video VAE load              20/36
+video VAE load              21/36
+video VAE load              22/36
+video VAE load              23/36
+video VAE load              24/36
+video VAE load              25/36
+video VAE load              26/36
+video VAE load              27/36
+video VAE load              28/36
+video VAE load              29/36
+video VAE load              30/36
+video VAE load              31/36
+video VAE load              32/36
+video VAE load              33/36
+video VAE load              34/36
+video VAE load              35/36
+video VAE load              36/36
+Failed to import MPS module
+
+FFmpeg                       0/22
+FFmpeg                      22/22
+h3: wrote /Users/cyliu99/AI/wt-dot-h3c-metal/.local-r62-all-adapter/all-pika-pilot.mp4
+      135.59 real        31.80 user         6.63 sys
+         18118295552  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+             3554756  page reclaims
+                4409  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                 732  voluntary context switches
+               55736  involuntary context switches
+        499879643792  instructions retired
+        147721773597  cycles elapsed
+         10414262368  peak memory footprint

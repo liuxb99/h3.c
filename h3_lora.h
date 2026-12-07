@@ -22,6 +22,9 @@ void h3_lora_free(h3_lora *lora);
 
 size_t h3_lora_targets(const h3_lora *lora);
 int h3_lora_has(const h3_lora *lora, const char *weight_name);
+/* Header-only eligibility for the bounded compact full-adapter path. */
+int h3_lora_packed_shape(const h3_lora *lora, const char *weight_name,
+                        uint64_t rows, uint64_t cols);
 
 /* Add strength * B @ A into a BF16 GPU tensor holding `rows` x `cols`
  * values of the engine weight `weight_name`.  No-op (returns 1) when the
