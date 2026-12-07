@@ -486,3 +486,22 @@ denoise 8.685 s ｜ video VAE decoder 34.127 s ｜ wrote smoke_22f.mp4
 * 前置條件：`H3_QWEN_PREFETCH=0`（prefetch lane 直接以 bf16 讀檔，不支援量化 payload）。
 * 文字條件 cos 0.833 是 4-bit TE 的量化差異，端到端畫面仍正確；生產線用 bf16 TE 的
   cond 重播時完全不受影響。
+
+## 22. R65 — `--core-reuse` 測試（負結果：畫質不可接受）
+
+`--core-reuse N`（每 N 步重算整個 block stack，其餘步重用殘差快取）在 1344×768 的實測：
+
+| 配置 | 去噪 | 相對基準 | 畫質 |
+|---|---:|---:|---|
+| 基準（core-reuse 1） | 173–177 s | 1.0× | 清楚 |
+| `--core-reuse 2` | **126.1 s** | 1.4× | ❌ 明顯鬼影／雙曝，面罩光條糊掉 |
+| `--core-reuse 4`（22f 測） | 14.97 s（22f） | 2.0× | ❌ 整體軟掉 |
+
+六步蒸餾模型每一步都在收斂，跳步重用殘差等於把相鄰兩步的預測疊在一起 → 時序鬼影。
+**不可用於交付**；此旋鈕只在追求「有畫面」時才值得考慮。證據：
+`ab/t_corereuse4_22f.mp4`、`delivery_cr2/cr2.mp4`（皆已封存供對照）。
+
+至此所有「不動模型、不動硬體」的加速旋鈕都已試過並量化：
+blocks 45→40（-7%）、token-reduction 4:30→2:48（-28%）、bf16 解碼（-54% 解碼段）、
+core-reuse（-30% 但鬼影）。剩下唯一未試的是**自研稀疏 attention kernel**，
+但即使 attention 歸零，GEMM 下限仍 ~110 s／6 步 → 單鏡 >175 s，120 s 仍不可達。
