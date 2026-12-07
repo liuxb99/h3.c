@@ -3039,7 +3039,7 @@ static int h3_capture_packed_rows(const h3_dit *dit, const char *name,
 static int dit_gguf_stage_tile(h3_dit *dit, const char *engine_name,
                           const h3_gpu_tensor *act, h3_gpu_tensor *out,
                           uint32_t tokens, uint32_t first, uint32_t total,
-                          char *error, size_t error_size,
+                          h3_lora_projection *prepared, char *error, size_t error_size,
                           const char *label) {
     const h3_dit_gguf_entry *entry = h3_dit_gguf_find(dit->gguf, engine_name);
     if (!entry || entry->disp != H3_GGUF_DISP_IQ1S_METAL) {
@@ -3133,8 +3133,12 @@ static int dit_gguf_stage_tile(h3_dit *dit, const char *engine_name,
     if (dit->packed_lora_probe &&
         (dit->packed_lora_all ? h3_lora_has(dit->packed_lora_probe,engine_name) :
                                strcmp(engine_name,"blocks.0.mlp.fc2.weight")==0)) {
-        if (!h3_lora_add_activation_bf16(dit->packed_lora_probe,engine_name,act_f32,
-              out_f32,bf16,tokens,entry->rows,entry->cols,error,error_size))
+        const int adapted = prepared ?
+            h3_lora_projection_apply(prepared,engine_name,act_f32,out_f32,bf16,
+                                      tokens,error,error_size) :
+            h3_lora_add_activation_bf16(dit->packed_lora_probe,engine_name,act_f32,
+                   out_f32,bf16,tokens,entry->rows,entry->cols,error,error_size);
+        if (!adapted)
             goto done;
     } else for (size_t index = 0; index < out_count; index++) {
         uint32_t bits;
@@ -3185,13 +3189,36 @@ static int dit_gguf_stage(h3_dit *dit, const char *engine_name,
                     tile, (size_t)tile*FFN*2*sizeof(float),
                     (size_t)tokens*FFN*2*sizeof(float));
     }
+    h3_lora_projection *prepared = NULL;
+    const char *reuse = getenv("H3_PACKED_LORA_STAGE_REUSE");
+    if (tile < tokens && reuse && !strcmp(reuse,"1") &&
+        dit->packed_lora_probe &&
+        (dit->packed_lora_all ? h3_lora_has(dit->packed_lora_probe,engine_name) :
+                                !strcmp(engine_name,"blocks.0.mlp.fc2.weight"))) {
+        const h3_dit_gguf_entry *entry = h3_dit_gguf_find(dit->gguf,engine_name);
+        if (!entry || entry->disp != H3_GGUF_DISP_IQ1S_METAL) {
+            fail(error,error_size,"%s: packed adapter registry entry missing",engine_name);
+            return 0;
+        }
+        prepared = h3_lora_projection_open(dit->packed_lora_probe,engine_name,
+                                 entry->rows,entry->cols,error,error_size);
+        if (!prepared) return 0;
+        if (dit->dump_step == 0 && !strcmp(engine_name,"blocks.0.mlp.fc1.weight"))
+            fprintf(stderr,"[h3-packed-lora-reuse] FC1 loads=1 previous=%u tokens=%u tile=%u\n",
+                    1+(tokens-1)/tile,tokens,tile);
+    }
+    int ok = 1;
     for (uint32_t first = 0; first < tokens;) {
         const uint32_t n = tokens-first < tile ? tokens-first : tile;
         if (!dit_gguf_stage_tile(dit, engine_name, act, out, n, first, tokens,
-                                  error, error_size, label)) return 0;
+                                  prepared, error, error_size, label)) {
+            ok = 0;
+            break;
+        }
         first += n;
     }
-    return 1;
+    h3_lora_projection_free(prepared);
+    return ok;
 }
 
 static int run_block(h3_dit *dit, unsigned index, int step,

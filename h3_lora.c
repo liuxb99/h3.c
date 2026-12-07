@@ -324,34 +324,63 @@ int h3_lora_apply(const h3_lora *lora, h3_gpu *gpu, h3_gpu_tensor *weight,
     return 1;
 }
 
-int h3_lora_add_activation_bf16(const h3_lora *lora, const char *weight_name,
-        const float *x, const float *base, uint16_t *out, size_t tokens,
-        uint64_t rows, uint64_t cols, char *error, size_t error_size) {
+enum { TILE=192, BAND=512 };
+struct h3_lora_projection {
+    float *a, *z, *bband, *dy;
+    uint16_t *b;
+    uint64_t rows, cols, rank;
+    float strength;
+};
+
+void h3_lora_projection_free(h3_lora_projection *p) {
+    if (!p) return;
+    free(p->a); free(p->b); free(p->z); free(p->bband); free(p->dy); free(p);
+}
+
+h3_lora_projection *h3_lora_projection_open(const h3_lora *lora,
+        const char *weight_name, uint64_t rows, uint64_t cols,
+        char *error, size_t error_size) {
+    if (!h3_lora_packed_shape(lora,weight_name,rows,cols)) {
+        fail(error,error_size,"%s: unsupported packed adapter shape or budget",weight_name);
+        return NULL;
+    }
     const h3_lora_target *target = find_target(lora, weight_name);
-    if (!target || !x || !base || !out || !tokens || !rows || !cols ||
-        rows > INT_MAX || cols > INT_MAX || target->a->ndim != 2 || target->b->ndim != 2) {
+    const uint64_t rank = target->a->shape[0];
+    h3_lora_projection *p = calloc(1,sizeof *p);
+    if (!p) {
+        fail(error,error_size,"%s: cannot allocate projection state",weight_name);
+        return NULL;
+    }
+    p->a=read_f32(&lora->header,target->a,error,error_size);
+    const size_t bytes=(size_t)(rows*rank)*sizeof(*p->b);
+    p->b=malloc(bytes);
+    p->z=malloc(TILE*(size_t)rank*sizeof(*p->z));
+    p->bband=malloc(BAND*(size_t)rank*sizeof(*p->bband));
+    p->dy=malloc(TILE*(size_t)BAND*sizeof(*p->dy));
+    if (!p->a || !p->b || !p->z || !p->bband || !p->dy) {
+        fail(error,error_size,"%s: cannot allocate bounded adapter staging",weight_name);
+        goto error_out;
+    }
+    if (h3_st_read_data(&lora->header,target->b,p->b,bytes,error,error_size)!=1) goto error_out;
+    p->rows=rows; p->cols=cols; p->rank=rank; p->strength=lora->strength;
+    return p;
+error_out:
+    h3_lora_projection_free(p);
+    return NULL;
+}
+
+int h3_lora_projection_apply(h3_lora_projection *p, const char *weight_name,
+        const float *x, const float *base, uint16_t *out, size_t tokens,
+        char *error, size_t error_size) {
+    if (!p || !x || !base || !out || !tokens) {
         fail(error,error_size,"%s: invalid packed adapter input",weight_name);
         return 0;
     }
-    const uint64_t rank=target->a->shape[0];
-    if (!h3_lora_packed_shape(lora,weight_name,rows,cols)) {
-        fail(error,error_size,"%s: unsupported packed adapter shape or budget",weight_name);
-        return 0;
-    }
     const double t0=now_seconds();
-    float *a=read_f32(&lora->header,target->a,error,error_size);
-    const size_t bn=(size_t)(rows*rank);
-    uint16_t *b=malloc(bn*sizeof(*b));
-    enum { TILE=192, BAND=512 };
-    float *z=malloc(TILE*(size_t)rank*sizeof(*z));
-    float *bband=malloc(BAND*(size_t)rank*sizeof(*bband));
-    float *dy=malloc(TILE*(size_t)BAND*sizeof(*dy));
-    int ok=0;
-    if (!a || !b || !z || !bband || !dy) {
-        fail(error,error_size,"%s: cannot allocate bounded adapter staging",weight_name);
-        goto done;
-    }
-    if (h3_st_read_data(&lora->header,target->b,b,bn*sizeof(*b),error,error_size)!=1) goto done;
+    const uint64_t rows=p->rows, cols=p->cols, rank=p->rank;
+    const float *a=p->a;
+    const uint16_t *b=p->b;
+    float *z=p->z, *bband=p->bband, *dy=p->dy;
     double energy=0.0;
     for (size_t pos=0;pos<tokens;pos+=TILE) {
         const int m=(tokens-pos<TILE)?(int)(tokens-pos):TILE;
@@ -361,12 +390,12 @@ int h3_lora_add_activation_bf16(const h3_lora *lora, const char *weight_name,
             const int k=(rows-row<BAND)?(int)(rows-row):BAND;
             for (size_t j=0;j<(size_t)k*rank;++j) bband[j]=to_f32(b[row*rank+j]);
             cblas_sgemm(CblasRowMajor,CblasNoTrans,CblasTrans,m,k,(int)rank,
-                        lora->strength,z,(int)rank,bband,(int)rank,0.f,dy,k);
+                        p->strength,z,(int)rank,bband,(int)rank,0.f,dy,k);
             for (int tr=0;tr<m;++tr) for (int c=0;c<k;++c) {
                 const float update=dy[(size_t)tr*(size_t)k+(size_t)c];
                 if (!isfinite(update)) {
                     fail(error,error_size,"%s: nonfinite adapter update",weight_name);
-                    goto done;
+                    return 0;
                 }
                 const size_t dst=(pos+(size_t)tr)*rows+row+(size_t)c;
                 energy+=(double)update*update;
@@ -376,8 +405,15 @@ int h3_lora_add_activation_bf16(const h3_lora *lora, const char *weight_name,
     }
     fprintf(stderr,"\n[h3-packed-lora-probe] %s tokens=%zu rank=%llu delta_rms=%.9g sec=%.4f\n",
             weight_name,tokens,(unsigned long long)rank,sqrt(energy/((double)tokens*(double)rows)),now_seconds()-t0);
-    ok=1;
-done:
-    free(a);free(b);free(z);free(bband);free(dy);
+    return 1;
+}
+
+int h3_lora_add_activation_bf16(const h3_lora *lora, const char *weight_name,
+        const float *x, const float *base, uint16_t *out, size_t tokens,
+        uint64_t rows, uint64_t cols, char *error, size_t error_size) {
+    h3_lora_projection *p=h3_lora_projection_open(lora,weight_name,rows,cols,error,error_size);
+    if (!p) return 0;
+    const int ok=h3_lora_projection_apply(p,weight_name,x,base,out,tokens,error,error_size);
+    h3_lora_projection_free(p);
     return ok;
 }

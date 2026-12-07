@@ -39,4 +39,14 @@ int h3_lora_add_activation_bf16(const h3_lora *lora, const char *weight_name,
         const float *x, const float *base, uint16_t *out, size_t tokens,
         uint64_t rows, uint64_t cols, char *error, size_t error_size);
 
+/* One staged A/B pair, owned by a single projection invocation. */
+typedef struct h3_lora_projection h3_lora_projection;
+h3_lora_projection *h3_lora_projection_open(const h3_lora *lora,
+        const char *weight_name, uint64_t rows, uint64_t cols,
+        char *error, size_t error_size);
+int h3_lora_projection_apply(h3_lora_projection *p, const char *weight_name,
+        const float *x, const float *base, uint16_t *out, size_t tokens,
+        char *error, size_t error_size);
+void h3_lora_projection_free(h3_lora_projection *p);
+
 #endif

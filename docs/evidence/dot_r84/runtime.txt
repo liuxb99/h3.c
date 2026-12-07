@@ -1,0 +1,69 @@
+[.local-r84-control]
+{
+    "programs": [
+
+    ],
+    "stream_groups": [
+
+    ],
+    "streams": [
+        {
+            "codec_name": "h264",
+            "width": 448,
+            "height": 256,
+            "avg_frame_rate": "24/1",
+            "nb_read_frames": "22"
+        },
+        {
+            "codec_name": "aac",
+            "avg_frame_rate": "0/0",
+            "nb_read_frames": "29"
+        }
+    ]
+}
+Packed adapter tile calls:     7208
+[h3-packed-token-tile] FC1 total=1137 tile=192 max_base_output=22020096 full_base_output=130400256 bytes
+      141.57 real        40.81 user        14.53 sys
+         28268036096  maximum resident set size
+         10766488624  peak memory footprint
+3a5c6f215fbd1929e01fd2d5d7523d6f88e00711b5b8d1713abb59d8faebdf2e  ref_pilot_profile.png
+563f3323ef44efd6a27ea378351301994a48c1096fb171d9c296a93663cb7ff3  h3
+1bccb90173accf4b1d7e4ca037502544119bff82a4b265579548af5ce8db3922  matched.mp4
+8df50ae9dfb7576a296be4b789b7d3d635d3562639b44ce89e6528ae4b3273ca  strip.png
+Strata read-only health SHA256: 8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c
+[.local-r84-reuse]
+{
+    "programs": [
+
+    ],
+    "stream_groups": [
+
+    ],
+    "streams": [
+        {
+            "codec_name": "h264",
+            "width": 448,
+            "height": 256,
+            "avg_frame_rate": "24/1",
+            "nb_read_frames": "22"
+        },
+        {
+            "codec_name": "aac",
+            "avg_frame_rate": "0/0",
+            "nb_read_frames": "29"
+        }
+    ]
+}
+Packed adapter tile calls:     7208
+[h3-packed-token-tile] FC1 total=1137 tile=192 max_base_output=22020096 full_base_output=130400256 bytes
+[h3-packed-lora-reuse] FC1 loads=1 previous=6 tokens=1137 tile=192
+      150.41 real        55.79 user        17.16 sys
+         28253765632  maximum resident set size
+         10428994728  peak memory footprint
+3a5c6f215fbd1929e01fd2d5d7523d6f88e00711b5b8d1713abb59d8faebdf2e  ref_pilot_profile.png
+563f3323ef44efd6a27ea378351301994a48c1096fb171d9c296a93663cb7ff3  h3
+6c2391135b66293330d9cd80d5c5032282e73290fd752e43b81757d063db9aac  matched.mp4
+c8e379dd22ae135ec274c2d59c5db134d307220f6ee199683b00ded473c02808  strip.png
+Strata read-only health SHA256: 8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c
+.local-r84-control: 12 operators, all six tiles sampled, packed vs CPU max relative L2=1.17926e-07, final BF16 exact=2304/2304
+.local-r84-reuse: 12 operators, all six tiles sampled, packed vs CPU max relative L2=1.44567e-07, final BF16 exact=2304/2304
