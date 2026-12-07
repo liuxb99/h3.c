@@ -130,3 +130,24 @@ AI-Skills 已更新：`~/.hermes/skills/h3c-native-video-engine`（v1.4.0 新增
   本輪沿用 FL2VA fp32 VAE（解碼 153 s @1344×768×124，MPS conv 匯入失敗 → matmul 分解）。
 * **NVFP4 TE**：TE 走 bf16 62 GiB（單次 256–363 s）；NVFP4-AWQ 15.7 GiB 在盤但
   引擎無 fp4 dequant + AWQ `pre_quant_scale` 的輸入縮放實作 → 未接。
+
+## 8. R52b — 去噪 2.01× 加速（`--token-reduction --layers 45`）
+
+同一 base／LoRA／knots／seed／cond，只加兩個既有旋鈕：
+
+| 配置 | 去噪 wall | 全程 wall | 判定 |
+|---|---:|---:|---|
+| R52a 基準（50 blocks、全 token） | 472.1 s | 798.7 s | 已交付 |
+| **R52b（45 blocks + 中段 token 配對）** | **234.7 s** | **601.8 s** | 新交付 |
+
+* 逐階段：載入+折疊 103.4 s、去噪 234.7 s（≈39 s/步）、VAE 解碼 260.7 s、封裝 3 s。
+* 去噪 **234.7 s < 300 s 目標**（ODA 的 305 s 是含載入的單鏡 wall，此處僅去噪段，
+  兩者不可直接比較，如實分列）。
+* 22f 品質對照：`ab/h_*`（基準）vs `ab/j_*`（加速）主體、構圖、面罩光條一致，
+  無可見崩壞；`delivery_fast/strip5.png` 五格確認 124f 時序連貫（遠景→推近→特寫）。
+* 代價：跳過 5 個低 gate block（4/13/14/16/17，gate 0.12–0.13）＋中段 token 配對，
+  細節較基準略柔；主體身份與場景語意無損。
+* 剩下的大頭：**VAE 解碼 260.7 s**（MPSGraph conv3d 匯入失敗 → 全部退回 matmul 分解，
+  profile `conv=0 linear=15225`）與 DiT 載入 103 s。
+  下一次要把「全程 300 s」打下來，必須動 VAE 解碼（原生 Metal conv3d 或
+  MPSGraph conv3d 修復）＋ 載入常駐化。
