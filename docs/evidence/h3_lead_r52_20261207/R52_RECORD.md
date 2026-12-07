@@ -343,3 +343,27 @@ Done -> /tmp/h3-…/video-0002.mp4 [199.87s]   # 常駐：條件 cache hit、DiT
 * 注意：`h3 profile` 的 `denoise wall` 在第二鏡量到 335.8 s（比第一鏡 156.7 s 大），
   是 profile 標記把上一個階段的尾段也算進去的量測 artifact；**以 CLI 的 per-clip
   `Done -> [199.87s]` 為準**。
+
+## 16. R58 — 兩條生產線的實測（常駐、同 process 連跑兩鏡）
+
+| 配置（1344×768×124、六步、tr 2:48、bf16 解碼） | 常駐單鏡（CLI 實測） | 冷啟第一鏡 |
+|---|---:|---:|
+| 40 blocks（速度線） | **199.87 s** | 939.95 s |
+| **45 blocks（品質線，建議預設）** | **216.07 s** | 744.65 s |
+
+* 兩者都 ≤300 s；45 blocks 多 5 個 block 只多 16 s，畫面細節與環境物件更完整
+  （雨天街道／地下道，飛行員由遠走近至面罩特寫）。
+* 交付：`session_q45/clip2_45blocks.mp4`（124 幀、1344×768）＋ `strip5.png`。
+* 兩鏡輸出 SHA256 相同（`395862b6…`）→ 決定性再次確認。
+* 冷啟第一鏡與第二鏡的差距（745/940 s vs 200–216 s）就是 TE 編碼 + 34 GB 載入/折疊的成本；
+  生產上應以常駐 process 連跑（batch 模式已可用）。
+
+### 目前為止的完整交付清單
+
+| 檔案 | 說明 |
+|---|---|
+| `delivery_final/r52_final_1344x768_124f.mp4` | 6 步、40 blocks、tr 2:48、bf16 解碼（SHA256 可重現） |
+| `session_q45/clip2_45blocks.mp4` | 品質線常駐單鏡 216.07 s |
+| `session_batch2/batch_clip2.mp4` | 速度線常駐單鏡 199.87 s |
+| `delivery_6step_lora/…` | 首支 LoRA 六步交付（45 blocks、tr 4:30、F32 解碼） |
+| `R52_RECORD.md` | 全部判定、A/B、量測與天花板分析 |
