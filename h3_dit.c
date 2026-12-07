@@ -2991,6 +2991,7 @@ static void cond_debug(h3_dit *dit, const h3_gpu_tensor *input,
 static int h3_capture_packed_rows(const h3_dit *dit, const char *name,
                                   const float *input, const float *base,
                                   const uint16_t *output, uint32_t tokens,
+                                  uint32_t first, uint32_t tile,
                                   uint64_t in_size, uint64_t out_size) {
     const char *dir = getenv("H3_PACKED_ROW_AUDIT_DIR");
     if (!dir || !*dir || dit->dump_step != 0) return 1;
@@ -3012,19 +3013,21 @@ static int h3_capture_packed_rows(const h3_dit *dit, const char *name,
     char path[1024];
     int n = snprintf(path, sizeof path, "%s/b%u_k%u.rows", dir, block, kind);
     if (n < 0 || (size_t)n >= sizeof path) return 0;
-    FILE *f = fopen(path, "wbx");
+    FILE *f = fopen(path, first ? "ab" : "wbx");
     if (!f) return 0;
     const uint32_t header[] = {block,kind,tokens,in,out,groups,8};
     const uint32_t fixed_rows[] = {0,62,118,119,182,183,257,tokens-1};
-    int ok = fwrite("H3A1", 1, 4, f) == 4 &&
-             fwrite(header, sizeof(uint32_t), 7, f) == 7;
+    int ok = first || (fwrite("H3A1", 1, 4, f) == 4 &&
+             fwrite(header, sizeof(uint32_t), 7, f) == 7);
     for (unsigned i=0; i<8 && ok; i++) {
         const uint32_t t = tokens==705 ? fixed_rows[i] : i*(tokens-1)/7;
+        if (t < first || t-first >= tile) continue;
+        const size_t local = t-first;
         ok = fwrite(&t, sizeof t, 1, f) == 1 &&
-             fwrite(input+(size_t)t*in, sizeof(float), in, f) == in;
+             fwrite(input+local*in, sizeof(float), in, f) == in;
         for (uint32_t g=0; g<groups && ok; g++) for (uint32_t j=0; j<16 && ok; j++) {
             const uint32_t k = g*(out/groups)+j*((out/groups)-1)/15;
-            const size_t at = (size_t)t*out+k;
+            const size_t at = local*out+k;
             ok = fwrite(base+at, sizeof(float), 1, f) == 1 &&
                  fwrite(output+at, sizeof(uint16_t), 1, f) == 1;
         }
@@ -3033,9 +3036,10 @@ static int h3_capture_packed_rows(const h3_dit *dit, const char *name,
     return ok;
 }
 
-static int dit_gguf_stage(h3_dit *dit, const char *engine_name,
+static int dit_gguf_stage_tile(h3_dit *dit, const char *engine_name,
                           const h3_gpu_tensor *act, h3_gpu_tensor *out,
-                          uint32_t tokens, char *error, size_t error_size,
+                          uint32_t tokens, uint32_t first, uint32_t total,
+                          char *error, size_t error_size,
                           const char *label) {
     const h3_dit_gguf_entry *entry = h3_dit_gguf_find(dit->gguf, engine_name);
     if (!entry || entry->disp != H3_GGUF_DISP_IQ1S_METAL) {
@@ -3073,25 +3077,27 @@ static int dit_gguf_stage(h3_dit *dit, const char *engine_name,
         return 0;
     }
     int ok = 0;
-    if (!h3_gpu_submit(dit->gpu)) {
+    if (first == 0 && !h3_gpu_submit(dit->gpu)) {
         fail(error, error_size, "%s: chain drain failed: %s", label,
              h3_gpu_error(dit->gpu));
         goto done;
     }
     const uint16_t *source = direct ?
-        h3_gpu_tensor_bf16_host_view(act, in_count) : owned;
+        h3_gpu_tensor_bf16_host_view(act, (size_t)total*entry->cols) : owned;
+    if (direct && source) source += (size_t)first*entry->cols;
     if (!source || (!direct && !h3_gpu_tensor_read_bf16(act, owned, in_count))) {
         fail(error, error_size, "%s: activation readback failed: %s", label,
              h3_gpu_error(dit->gpu));
         goto done;
     }
     if (direct) {
-        bf16 = h3_gpu_tensor_bf16_host_view(out, out_count);
+        bf16 = h3_gpu_tensor_bf16_host_view(out, (size_t)total*entry->rows);
+        if (bf16) bf16 += (size_t)first*entry->rows;
         if (!bf16) {
             fail(error, error_size, "%s: output BF16 view failed", label);
             goto done;
         }
-        if (dit->dump_step == 0 && !strcmp(engine_name,"blocks.0.mlp.fc1.weight"))
+        if (first == 0 && dit->dump_step == 0 && !strcmp(engine_name,"blocks.0.mlp.fc1.weight"))
             fprintf(stderr, "[h3-packed-bf16-view] sample FC1 scratch_elided=%zu "
                     "input_copy_elided=%zu output_copy_elided=%zu bytes\n",
                     bf16_count*sizeof(uint16_t),in_count*sizeof(uint16_t),
@@ -3101,7 +3107,7 @@ static int dit_gguf_stage(h3_dit *dit, const char *engine_name,
         uint32_t bits = (uint32_t)source[index] << 16;
         memcpy(&act_f32[index], &bits, sizeof bits);
     }
-    if (stage_input && dit->dump_step == 0 &&
+    if (stage_input && first == 0 && dit->dump_step == 0 &&
         !strcmp(engine_name,"blocks.0.mlp.fc1.weight"))
         fprintf(stderr, "[h3-packed-f32-view] sample FC1 "
                 "separate_host_alloc_elided=%zu upload_copy_elided=%zu bytes\n",
@@ -3119,7 +3125,7 @@ static int dit_gguf_stage(h3_dit *dit, const char *engine_name,
         fail(error, error_size, "%s: no completed GGUF output", label);
         goto done;
     }
-    if (!h3_gpu_begin(dit->gpu)) {
+    if (first+tokens == total && !h3_gpu_begin(dit->gpu)) {
         fail(error, error_size, "%s: chain reopen failed: %s", label,
              h3_gpu_error(dit->gpu));
         goto done;
@@ -3137,7 +3143,7 @@ static int dit_gguf_stage(h3_dit *dit, const char *engine_name,
         bf16[index] = (uint16_t)(bits >> 16);
     }
     if (!h3_capture_packed_rows(dit, engine_name, act_f32, out_f32, bf16,
-                                tokens, entry->cols, entry->rows)) {
+                                total, first, tokens, entry->cols, entry->rows)) {
         fail(error, error_size, "packed audit write failed for %s", engine_name);
         goto done;
     }
@@ -3152,6 +3158,40 @@ done:
     if (stage_input) h3_gguf_metal_release_stage_input(dit->gguf_metal);
     else free(act_f32);
     return ok;
+}
+
+/* Keep temporary packed GEMM input/output below a token-row budget. BF16
+ * activations stay in their existing shared tensors; only disjoint row spans
+ * are produced, and the GPU producer/consumer chain brackets all tiles. */
+static int dit_gguf_stage(h3_dit *dit, const char *engine_name,
+                         const h3_gpu_tensor *act, h3_gpu_tensor *out,
+                         uint32_t tokens, char *error, size_t error_size,
+                         const char *label) {
+    if (!tokens) return 0;
+    const char *tile_text = getenv("H3_PACKED_TOKEN_TILE");
+    uint32_t tile = tokens;
+    if (tile_text && *tile_text) {
+        char *end;
+        const unsigned long n = strtoul(tile_text, &end, 10);
+        const char *view = getenv("H3_PACKED_BF16_HOST_VIEW");
+        if (*end || n < 32 || n > 16384 || !view || strcmp(view,"1")) {
+            fail(error, error_size, "packed token tile needs 32..16384 and the BF16 host view");
+            return 0;
+        }
+        if (tile > n) tile = (uint32_t)n;
+        if (dit->dump_step == 0 && !strcmp(engine_name,"blocks.0.mlp.fc1.weight"))
+            fprintf(stderr, "[h3-packed-token-tile] FC1 total=%u tile=%u "
+                    "max_base_output=%zu full_base_output=%zu bytes\n", tokens,
+                    tile, (size_t)tile*FFN*2*sizeof(float),
+                    (size_t)tokens*FFN*2*sizeof(float));
+    }
+    for (uint32_t first = 0; first < tokens;) {
+        const uint32_t n = tokens-first < tile ? tokens-first : tile;
+        if (!dit_gguf_stage_tile(dit, engine_name, act, out, n, first, tokens,
+                                  error, error_size, label)) return 0;
+        first += n;
+    }
+    return 1;
 }
 
 static int run_block(h3_dit *dit, unsigned index, int step,

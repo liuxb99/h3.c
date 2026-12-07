@@ -1,0 +1,70 @@
+[.local-r83-token-tile]
+{
+    "programs": [
+
+    ],
+    "stream_groups": [
+
+    ],
+    "streams": [
+        {
+            "codec_name": "h264",
+            "width": 256,
+            "height": 256,
+            "avg_frame_rate": "24/1",
+            "nb_read_frames": "22"
+        },
+        {
+            "codec_name": "aac",
+            "avg_frame_rate": "0/0",
+            "nb_read_frames": "29"
+        }
+    ]
+}
+3a5c6f215fbd1929e01fd2d5d7523d6f88e00711b5b8d1713abb59d8faebdf2e  ref_pilot_profile.png
+1a81240524c0ef32f4dd8b61cf183553f69300f9df5ee66fcb148ed44351d276  h3
+a1aa8308632db375447eb9885d151f735dcfa76e64e46a62cde54d314d3c25a7  matched.mp4
+9183790449528abf50c9175e1b73c173f8148f6a5253f1135726c22852da2e27  strip.png
+[h3-packed-token-tile] FC1 total=705 tile=192 max_base_output=22020096 full_base_output=80855040 bytes
+       92.53 real        28.53 user        13.01 sys
+         28094758912  maximum resident set size
+          8719590928  peak memory footprint
+Strata read-only health SHA256: 8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c
+[.local-r83-wide-token-tile]
+{
+    "programs": [
+
+    ],
+    "stream_groups": [
+
+    ],
+    "streams": [
+        {
+            "codec_name": "h264",
+            "width": 448,
+            "height": 256,
+            "avg_frame_rate": "24/1",
+            "nb_read_frames": "22"
+        },
+        {
+            "codec_name": "aac",
+            "avg_frame_rate": "0/0",
+            "nb_read_frames": "29"
+        }
+    ]
+}
+3a5c6f215fbd1929e01fd2d5d7523d6f88e00711b5b8d1713abb59d8faebdf2e  ref_pilot_profile.png
+1a81240524c0ef32f4dd8b61cf183553f69300f9df5ee66fcb148ed44351d276  h3
+7fc1173262ebad49b3a06dfa36f97c89a3427f0698c49ca6b3ea8a9ca4c15546  matched.mp4
+dbce7e4f22dd2b5f17337648f373455c80c82b62f508074203be5b9dda6df5ae  strip.png
+[h3-packed-token-tile] FC1 total=1137 tile=192 max_base_output=22020096 full_base_output=130400256 bytes
+      142.79 real        41.74 user        15.91 sys
+         28250619904  maximum resident set size
+         10642510704  peak memory footprint
+Strata read-only health SHA256: 8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c
+256: 12 sampled operators, 2304 values
+max packed base rel L2 1.539035708034645e-07, post-adapter rel L2 0.0
+tile IDs sampled at all 12 operators: [0, 1, 3]
+448: 12 sampled operators, 2304 values
+max packed base rel L2 1.2840456197520617e-07, post-adapter rel L2 0.0
+tile IDs sampled at all 12 operators: [0, 1, 2, 3, 4, 5]
