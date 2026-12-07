@@ -1,0 +1,34 @@
+{
+    "programs": [
+
+    ],
+    "stream_groups": [
+
+    ],
+    "streams": [
+        {
+            "codec_name": "h264",
+            "width": 448,
+            "height": 256,
+            "avg_frame_rate": "24/1",
+            "nb_read_frames": "22"
+        },
+        {
+            "codec_name": "aac",
+            "avg_frame_rate": "0/0",
+            "nb_read_frames": "29"
+        }
+    ]
+}
+3a5c6f215fbd1929e01fd2d5d7523d6f88e00711b5b8d1713abb59d8faebdf2e  ref_pilot_profile.png
+9412989bef0efccd08db8bf156c13b6843726c8ce9718a8a35992617b3c592ff  h3
+041b03f17f0df2b9b7f2cd6fedfc1e4ad6a779a17f92551cb7b31877e06c7634  matched.mp4
+74ebb95c8931af0c00ea196b31904e7a56a329eba47d8b20e4a8aea324820ca3  strip.png
+[h3-keyframe-posterior] seed=42 elements=10752 normalized_std_rms=0.040721293 sample_vs_mean_rms=0.040717373
+[h3-keyframe-bf16] elements=10752 changed=10752 pre_augment_rms=0.0019130905
+[h3-pika-rng-order] joint_seed=20261207 renoise_seed=20261208 augmentation_seed=20269126 init_overlap=0/2368 cosine=-0.034977926
+h3: sampler=Pika flow re-noise, 5 fresh intermediate draws per modality
+      138.32 real        42.38 user        11.73 sys
+         28241248256  maximum resident set size
+         10641085296  peak memory footprint
+Strata read-only health SHA256: 8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c
