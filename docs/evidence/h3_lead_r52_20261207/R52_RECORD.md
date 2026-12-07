@@ -149,5 +149,10 @@ AI-Skills 已更新：`~/.hermes/skills/h3c-native-video-engine`（v1.4.0 新增
   細節較基準略柔；主體身份與場景語意無損。
 * 剩下的大頭：**VAE 解碼 260.7 s**（MPSGraph conv3d 匯入失敗 → 全部退回 matmul 分解，
   profile `conv=0 linear=15225`）與 DiT 載入 103 s。
-  下一次要把「全程 300 s」打下來，必須動 VAE 解碼（原生 Metal conv3d 或
-  MPSGraph conv3d 修復）＋ 載入常駐化。
+  下一次要把「全程 300 s」打下來，必須動 VAE 解碼＋載入常駐化。
+* **VAE 解碼時間有變異**：同一 spec 三次量測 260.7 s／152.8 s（`ab/k.log`），
+  差別來自系統競爭（Strata 同機活動）；解碼本身是 GPU-bound（CPU 99% 卡在
+  `h3_gpu_submit` 的 `waitUntilCompleted`），F32 transformer、24 層、5×3 tiles、
+  4 個 temporal chunk，`profile conv=0 linear=15225 attention=3780`。
+  → 下一步：解碼器 F32→BF16（Apple GPU 約 2×）可把 153 s 壓到 ~80 s，
+  加上去噪 235 s = 315 s（模型常駐、不含載入），再搭 `--layers 40` 可望進 300 s。
