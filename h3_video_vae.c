@@ -88,6 +88,9 @@ typedef struct {
     int bf16;
     h3_gpu_tensor *cast_in;
     h3_gpu_tensor *cast_out;
+    h3_gpu_tensor *cast_q;
+    h3_gpu_tensor *cast_k;
+    h3_gpu_tensor *cast_v;
 } vae_context;
 
 struct h3_video_vae_decoder {
@@ -249,6 +252,16 @@ static h3_gpu_tensor *gw2(vae_context *vae, const char *name, uint64_t rows,
                      : f2(vae, name, rows, columns, error, error_size);
 }
 
+static h3_gpu_tensor *cast_f32_to_bf16_part(h3_gpu *gpu,
+                                            h3_gpu_tensor *dst,
+                                            const h3_gpu_tensor *src,
+                                            size_t elements) {
+    if (!dst || !h3_gpu_cast_f32_to_bf16(gpu, dst, src,
+                                         (uint32_t)elements))
+        return NULL;
+    return dst;
+}
+
 /* One linear layer.  bf16 mode casts the F32 activation in, runs the bf16
    GEMM against bf16 weights, and casts the result back to the F32 residual
    stream; the F32 path is byte-identical to the pre-R53 engine. */
@@ -272,6 +285,48 @@ static int gemm(vae_context *vae, h3_gpu_tensor *output,
     return gpu_op(vae, h3_gpu_cast_bf16_to_f32(vae->gpu, output, vae->cast_out,
                                                (uint32_t)output_count),
                   error, error_size, label);
+}
+
+/* Attention: bf16 mode casts q/k/v down, runs the bf16 SDPA and casts the
+   result back to the F32 head buffer.  Same shapes/layout as the F32 path. */
+static int attention(vae_context *vae, h3_gpu_tensor *heads,
+                     const h3_gpu_tensor *query, const h3_gpu_tensor *key,
+                     const h3_gpu_tensor *value, uint32_t rows, float scale,
+                     char *error, size_t error_size) {
+    if (!vae->bf16)
+        return gpu_op(vae, h3_gpu_sdpa_f32(vae->gpu, heads, query, key, value,
+                                           rows, HEADS, HEAD_DIM, scale),
+                      error, error_size, "video VAE attention");
+    size_t elements = (size_t)rows * INNER;
+    if (!cast_f32_to_bf16_part(vae->gpu, vae->cast_q, query, elements) ||
+        !cast_f32_to_bf16_part(vae->gpu, vae->cast_k, key, elements) ||
+        !cast_f32_to_bf16_part(vae->gpu, vae->cast_v, value, elements))
+        return gpu_op(vae, 0, error, error_size, "video VAE attention cast");
+    if (!h3_gpu_sdpa_bf16(vae->gpu, vae->cast_out, vae->cast_q, vae->cast_k,
+                          vae->cast_v, rows, HEADS, HEAD_DIM, scale))
+        return gpu_op(vae, 0, error, error_size, "video VAE attention");
+    return gpu_op(vae, h3_gpu_cast_bf16_to_f32(vae->gpu, heads, vae->cast_out,
+                                               (uint32_t)elements),
+                  error, error_size, "video VAE attention cast");
+}
+
+static int swiglu(vae_context *vae, h3_gpu_tensor *activated,
+                  const h3_gpu_tensor *fused, uint32_t rows, char *error,
+                  size_t error_size) {
+    if (!vae->bf16)
+        return gpu_op(vae, h3_gpu_swiglu_f32(vae->gpu, activated, fused, rows,
+                                             FFN),
+                      error, error_size, "video VAE SwiGLU");
+    size_t fused_count = (size_t)rows * FFN * 2;
+    size_t active_count = (size_t)rows * FFN;
+    if (!cast_f32_to_bf16_part(vae->gpu, vae->cast_out, fused, fused_count))
+        return gpu_op(vae, 0, error, error_size, "video VAE SwiGLU cast");
+    if (!h3_gpu_swiglu_bf16(vae->gpu, vae->cast_in, vae->cast_out, rows, FFN))
+        return gpu_op(vae, 0, error, error_size, "video VAE SwiGLU");
+    return gpu_op(vae, h3_gpu_cast_bf16_to_f32(vae->gpu, activated,
+                                               vae->cast_in,
+                                               (uint32_t)active_count),
+                  error, error_size, "video VAE SwiGLU cast");
 }
 
 static int load_block(vae_context *vae, int index, char *error,
@@ -542,7 +597,14 @@ static int allocate_activations(vae_context *vae, char *error,
             vae->gpu, (size_t)sequence * (size_t)FFN);
         vae->cast_out = h3_gpu_tensor_new_bf16(
             vae->gpu, (size_t)sequence * (size_t)(FFN * 2));
-        if (!vae->cast_in || !vae->cast_out) {
+        vae->cast_q = h3_gpu_tensor_new_bf16(
+            vae->gpu, (size_t)sequence * (size_t)INNER);
+        vae->cast_k = h3_gpu_tensor_new_bf16(
+            vae->gpu, (size_t)sequence * (size_t)INNER);
+        vae->cast_v = h3_gpu_tensor_new_bf16(
+            vae->gpu, (size_t)sequence * (size_t)INNER);
+        if (!vae->cast_in || !vae->cast_out || !vae->cast_q || !vae->cast_k ||
+            !vae->cast_v) {
             fail(error, error_size, "cannot allocate video VAE bf16 scratch: %s",
                  h3_gpu_error(vae->gpu));
             return 0;
@@ -565,8 +627,8 @@ static int run_block(vae_context *vae, int index, char *error,
     OP(h3_gpu_video_qkv_rope_f32(vae->gpu, vae->query, vae->key, vae->value,
         vae->qkv, vae->rope_cos, vae->rope_sin, rows, HEADS, HEAD_DIM,
         ROPE_HALF, 1e-5f), "video VAE QK norm/RoPE");
-    OP(h3_gpu_sdpa_f32(vae->gpu, vae->heads, vae->query, vae->key, vae->value,
-        rows, HEADS, HEAD_DIM, 1.0f / sqrtf((float)HEAD_DIM)),
+    OP(attention(vae, vae->heads, vae->query, vae->key, vae->value, rows,
+        1.0f / sqrtf((float)HEAD_DIM), error, error_size),
        "video VAE attention");
     OP(gemm(vae, vae->branch, vae->heads, weight->out_w, weight->out_b, rows,
         INNER, HIDDEN, error, error_size, "video VAE attention output"),
@@ -578,7 +640,7 @@ static int run_block(vae_context *vae, int index, char *error,
     OP(gemm(vae, vae->ff1, vae->norm, weight->w1, weight->w1_b, rows, HIDDEN,
         FFN * 2, error, error_size, "video VAE MLP input"),
        "video VAE MLP input");
-    OP(h3_gpu_swiglu_f32(vae->gpu, vae->activated, vae->ff1, rows, FFN),
+    OP(swiglu(vae, vae->activated, vae->ff1, rows, error, error_size),
        "video VAE SwiGLU");
     OP(gemm(vae, vae->branch, vae->activated, weight->w2, weight->w2_b, rows,
         FFN, HIDDEN, error, error_size, "video VAE MLP output"),
