@@ -2960,13 +2960,14 @@ static int dit_gguf_stage(h3_dit *dit, const char *engine_name,
     }
     const size_t in_count = (size_t)tokens * (size_t)entry->cols;
     const size_t out_count = (size_t)tokens * (size_t)entry->rows;
-    uint16_t *act_bf16 = malloc(in_count * sizeof *act_bf16);
+    /* The input BF16 is dead once widened. Reuse its allocation for the
+       rounded output; read the completed shared Metal output directly. */
+    const size_t bf16_count = in_count > out_count ? in_count : out_count;
+    uint16_t *bf16 = malloc(bf16_count * sizeof *bf16);
     float *act_f32 = malloc(in_count * sizeof *act_f32);
-    float *out_f32 = malloc(out_count * sizeof *out_f32);
-    uint16_t *out_bf16 = malloc(out_count * sizeof *out_bf16);
-    if (!act_bf16 || !act_f32 || !out_f32 || !out_bf16) {
+    if (!bf16 || !act_f32) {
         fail(error, error_size, "GGUF stage %s: out of memory", label);
-        free(act_bf16); free(act_f32); free(out_f32); free(out_bf16);
+        free(bf16); free(act_f32);
         return 0;
     }
     int ok = 0;
@@ -2975,19 +2976,26 @@ static int dit_gguf_stage(h3_dit *dit, const char *engine_name,
              h3_gpu_error(dit->gpu));
         goto done;
     }
-    if (!h3_gpu_tensor_read_bf16(act, act_bf16, in_count)) {
+    if (!h3_gpu_tensor_read_bf16(act, bf16, in_count)) {
         fail(error, error_size, "%s: activation readback failed: %s", label,
              h3_gpu_error(dit->gpu));
         goto done;
     }
     for (size_t index = 0; index < in_count; index++) {
-        uint32_t bits = (uint32_t)act_bf16[index] << 16;
+        uint32_t bits = (uint32_t)bf16[index] << 16;
         memcpy(&act_f32[index], &bits, sizeof bits);
     }
     if (!h3_dit_mm_gguf(dit->gguf_metal, weight, act_f32, (int)tokens,
-                        out_f32, error, error_size)) {
+                        NULL, error, error_size)) {
         if (error && error_size && !error[0])
             fail(error, error_size, "%s: GGUF matmul failed", label);
+        goto done;
+    }
+    /* Dispatch waits for completion; no next dispatch can overwrite these
+       shared results before this synchronous rounding loop finishes. */
+    const float *out_f32 = h3_gguf_metal_last_output(dit->gguf_metal);
+    if (!out_f32) {
+        fail(error, error_size, "%s: no completed GGUF output", label);
         goto done;
     }
     if (!h3_gpu_begin(dit->gpu)) {
@@ -2999,16 +3007,16 @@ static int dit_gguf_stage(h3_dit *dit, const char *engine_name,
         uint32_t bits;
         memcpy(&bits, &out_f32[index], sizeof bits);
         bits += 0x7fffu + ((bits >> 16) & 1u);  /* RNE, kernel parity */
-        out_bf16[index] = (uint16_t)(bits >> 16);
+        bf16[index] = (uint16_t)(bits >> 16);
     }
-    if (!h3_gpu_tensor_write_bf16(out, out_bf16, out_count)) {
+    if (!h3_gpu_tensor_write_bf16(out, bf16, out_count)) {
         fail(error, error_size, "%s: output write failed: %s", label,
              h3_gpu_error(dit->gpu));
         goto done;
     }
     ok = 1;
 done:
-    free(act_bf16); free(act_f32); free(out_f32); free(out_bf16);
+    free(bf16); free(act_f32);
     return ok;
 }
 
