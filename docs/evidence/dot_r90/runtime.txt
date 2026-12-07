@@ -1,0 +1,98 @@
+{
+    "programs": [
+
+    ],
+    "stream_groups": [
+
+    ],
+    "streams": [
+        {
+            "codec_name": "h264",
+            "width": 256,
+            "height": 256,
+            "avg_frame_rate": "24/1",
+            "nb_read_frames": "22"
+        },
+        {
+            "codec_name": "aac",
+            "avg_frame_rate": "0/0",
+            "nb_read_frames": "29"
+        }
+    ]
+}
+[h3-packed-token-tile] FC1 total=705 tile=192 max_base_output=22020096 full_base_output=80855040 bytes
+[h3-packed-lora-reuse] FC1 loads=1 previous=4 tokens=705 tile=192
+[h3-packed-f32-stage-reuse] FC1 allocations=1 previous=4 capacity_bytes=4128768
+[h3-packed-anchor-audit] step=0 sigma=1 n=6144 rms_ref=1.13836189 rms_in=0.991986563 rms_velocity=0.521445726 rms_x0=1.2983051 cos_input=-0.00911591288 cos_x0_first=-0.064079488 cos_x0_shifted_ref=-0.0504947888 cos_x0_last=-0.0713794627 rel_x0_l2=1.56426107
+[h3-packed-anchor-audit] step=1 sigma=0.972972989 n=6144 rms_ref=1.13836189 rms_in=0.98623295 rms_velocity=0.503244851 rms_x0=1.27197363 cos_input=0.0299441839 cos_x0_first=-0.0242260159 cos_x0_shifted_ref=-0.0388505108 cos_x0_last=-0.065119082 rel_x0_l2=1.51745148
+[h3-packed-anchor-audit] step=2 sigma=0.923076928 n=6144 rms_ref=1.13836189 rms_in=0.928444574 rms_velocity=0.486178646 rms_x0=1.19487733 cos_input=-0.00134171564 cos_x0_first=-0.0467921981 cos_x0_shifted_ref=-0.0470637715 cos_x0_last=-0.0593088335 rel_x0_l2=1.4832356
+[h3-packed-anchor-audit] step=3 sigma=0.800000012 n=6144 rms_ref=1.13836189 rms_in=0.842566648 rms_velocity=0.475509101 rms_x0=1.06217826 cos_input=-0.000761363975 cos_x0_first=-0.0432559621 cos_x0_shifted_ref=-0.0478727411 cos_x0_last=-0.0573209719 rel_x0_l2=1.39690844
+[h3-packed-anchor-audit] step=4 sigma=0.571428597 n=6144 rms_ref=1.13836189 rms_in=0.725275337 rms_velocity=0.495912266 rms_x0=0.90116813 cos_input=-0.0276341776 cos_x0_first=-0.0594889359 cos_x0_shifted_ref=-0.0586340779 cos_x0_last=-0.0795459143 rel_x0_l2=1.31182108
+[h3-packed-anchor-audit] step=5 sigma=0.333333343 n=6144 rms_ref=1.13836189 rms_in=0.690569408 rms_velocity=0.524981389 rms_x0=0.811753311 cos_input=-0.0541744748 cos_x0_first=-0.0706945351 cos_x0_shifted_ref=-0.0738682024 cos_x0_last=-0.0777506794 rel_x0_l2=1.26858932
+       90.30 real        30.85 user        11.33 sys
+         28091482112  maximum resident set size
+          8700422224  peak memory footprint
+3a5c6f215fbd1929e01fd2d5d7523d6f88e00711b5b8d1713abb59d8faebdf2e  ref_pilot_profile.png
+e14a389f197252dc72e83bcfe1a4ef2362ef1656830a19effa0ada4f2841e387  h3
+9b9cf782104e9cfba4d0339aa41c014bfc3871a49aa073dd90e330dcd0116e17  matched.mp4
+d692bfbb59e584eb0560f8590bf27c1254247b5d9274e35e6de0b84af7b2f4cd  strip.png
+Strata read-only health SHA256: 8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c
+12 operators, three of four tiles sampled, packed vs CPU max relative L2=1.3467e-07, final BF16 exact=2304/2304
+{
+    "programs": [
+
+    ],
+    "stream_groups": [
+
+    ],
+    "streams": [
+        {
+            "codec_name": "h264",
+            "width": 256,
+            "height": 256,
+            "avg_frame_rate": "24/1",
+            "nb_read_frames": "22"
+        },
+        {
+            "codec_name": "aac",
+            "avg_frame_rate": "0/0",
+            "nb_read_frames": "29"
+        }
+    ]
+}
+[h3-packed-token-tile] FC1 total=705 tile=192 max_base_output=22020096 full_base_output=80855040 bytes
+[h3-packed-lora-reuse] FC1 loads=1 previous=4 tokens=705 tile=192
+[h3-packed-f32-stage-reuse] FC1 allocations=1 previous=4 capacity_bytes=4128768
+[h3-packed-anchor-audit] step=0 sigma=1 n=6144 rms_ref=1.13836189 rms_in=0.991986563 rms_velocity=0.520867607 rms_x0=1.29257987 cos_input=-0.00911591288 cos_x0_first=-0.0611211291 cos_x0_shifted_ref=-0.0479874091 cos_x0_last=-0.0667660133 rel_x0_l2=1.55823719
+[h3-packed-anchor-audit] step=1 sigma=0.972972989 n=6144 rms_ref=1.13836189 rms_in=0.986231035 rms_velocity=0.504125563 rms_x0=1.26698417 cos_input=0.0300590876 cos_x0_first=-0.024497477 cos_x0_shifted_ref=-0.0392126771 cos_x0_last=-0.0624052066 rel_x0_l2=1.51435636
+[h3-packed-anchor-audit] step=2 sigma=0.923076928 n=6144 rms_ref=1.13836189 rms_in=0.928384413 rms_velocity=0.493027729 rms_x0=1.19519858 cos_input=-0.0013602842 cos_x0_first=-0.0497076941 cos_x0_shifted_ref=-0.0498917051 cos_x0_last=-0.0575471532 rel_x0_l2=1.48550627
+[h3-packed-anchor-audit] step=3 sigma=0.800000012 n=6144 rms_ref=1.13836189 rms_in=0.842521725 rms_velocity=0.48272869 rms_x0=1.0624182 cos_input=-0.00159215589 cos_x0_first=-0.0491241652 cos_x0_shifted_ref=-0.0536404446 cos_x0_last=-0.0554415662 rel_x0_l2=1.40097047
+[h3-packed-anchor-audit] step=4 sigma=0.571428597 n=6144 rms_ref=1.13836189 rms_in=0.725323528 rms_velocity=0.500824828 rms_x0=0.900552474 cos_input=-0.0313222395 cos_x0_first=-0.0686392564 cos_x0_shifted_ref=-0.0678682417 cos_x0_last=-0.0770783481 rel_x0_l2=1.31697827
+[h3-packed-anchor-audit] step=5 sigma=0.333333343 n=6144 rms_ref=1.13836189 rms_in=0.690283695 rms_velocity=0.529391616 rms_x0=0.811836539 cos_input=-0.0621199386 cos_x0_first=-0.082032109 cos_x0_shifted_ref=-0.0852262325 cos_x0_last=-0.075171804 rel_x0_l2=1.27499198
+       94.07 real        35.33 user        12.64 sys
+         28076343296  maximum resident set size
+          8722599616  peak memory footprint
+3a5c6f215fbd1929e01fd2d5d7523d6f88e00711b5b8d1713abb59d8faebdf2e  ref_pilot_profile.png
+e14a389f197252dc72e83bcfe1a4ef2362ef1656830a19effa0ada4f2841e387  h3
+192fbbcbf7891b3a7bcadb2874f46de679e0616061c7240ade3d11d934576082  matched.mp4
+5efb6f8569df6e8b843eb5acaa6eb784a2239b398b367aa04cf8757905d4766e  strip.png
+Strata read-only health SHA256: 8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c
+12 operators, three of four tiles sampled, packed vs CPU max relative L2=1.30276e-07, final BF16 exact=2304/2304
+s0 input: rel_l2=0 cosine=1 different=0/6144
+s0 velocity: rel_l2=0.0727777033 cosine=0.997349379 different=5974/6144
+s0 clean_x0: rel_l2=0.0292301266 cosine=0.999580674 different=5974/6144
+s1 input: rel_l2=0.00103998246 cosine=0.999999459 different=5974/6144
+s1 velocity: rel_l2=0.0815396465 cosine=0.996682979 different=5995/6144
+s1 clean_x0: rel_l2=0.0319700769 cosine=0.999494668 different=6133/6144
+s2 input: rel_l2=0.00336916632 cosine=0.999994326 different=6133/6144
+s2 velocity: rel_l2=0.0999091323 cosine=0.995176267 different=6040/6144
+s2 clean_x0: rel_l2=0.0393689874 cosine=0.999225286 different=6144/6144
+s3 input: rel_l2=0.0111661444 cosine=0.999937657 different=6144/6144
+s3 velocity: rel_l2=0.118467501 cosine=0.99320121 different=6062/6144
+s3 clean_x0: rel_l2=0.0494117667 cosine=0.99877954 different=6144/6144
+s4 input: rel_l2=0.0310133064 cosine=0.999519122 different=6144/6144
+s4 velocity: rel_l2=0.106432543 cosine=0.994440198 different=6049/6144
+s4 clean_x0: rel_l2=0.0542485773 cosine=0.998527774 different=6144/6144
+s5 input: rel_l2=0.0471949526 cosine=0.998885943 different=6144/6144
+s5 velocity: rel_l2=0.090037426 cosine=0.996015391 different=6012/6144
+s5 clean_x0: rel_l2=0.0576747133 cosine=0.998336989 different=6144/6144

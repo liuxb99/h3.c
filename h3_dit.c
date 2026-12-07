@@ -2371,9 +2371,24 @@ static h3_dit *load_dit(const char *weight_directory,
         !prepare_token_reduction_maps(dit, error, error_size) ||
         !load_core(dit, progress, progress_opaque, error, error_size) ||
         !allocate_activations(dit, error, error_size)) goto failed;
-    if ((wanted_video_condition && !h3_gpu_tensor_write_f32_range(
-             dit->video_input, 0, condition_video_rows,
-             wanted_video_condition)) ||
+    const char *ablate = getenv("H3_PACKED_ANCHOR_ZERO_DIAG");
+    const int zero_anchor = ablate && !strcmp(ablate,"1");
+    float *zero_rows = NULL;
+    if (zero_anchor) {
+        if (!dit->gguf || !dit->audit_condition_frame ||
+            wanted_video_condition > 65536 ||
+            !(zero_rows = calloc(wanted_video_condition,sizeof(float)))) {
+            fail(error,error_size,"zero-anchor diagnostic requires packed single-frame audit");
+            goto failed;
+        }
+        fprintf(stderr,"[h3-packed-anchor-zero] DiT condition zeroed; %zu elements, mask and TE preserved\n",
+                wanted_video_condition);
+    }
+    int video_written = !wanted_video_condition || h3_gpu_tensor_write_f32_range(
+             dit->video_input, 0, zero_rows ? zero_rows : condition_video_rows,
+             wanted_video_condition);
+    free(zero_rows);
+    if (!video_written ||
         (wanted_audio_condition && !h3_gpu_tensor_write_f32_range(
              dit->audio_input, 0, condition_audio_rows,
              wanted_audio_condition))) {
@@ -4612,6 +4627,29 @@ int h3_dit_denoise(h3_dit *dit, float *video_latent, float *audio_latent,
 
 /* Held-out spatial/frame controls use the same channel scale. This measures
  * latent association, not identity or an absolute visual quality metric. */
+static int audit_anchor_ab_slice(const h3_dit *dit, int step,
+                                const float *sample, const float *velocity) {
+    const char *dir = getenv("H3_PACKED_ANCHOR_AB_DIR");
+    if (!dir || !*dir) return 1;
+    char name[1024];
+    const int z = snprintf(name,sizeof name,"%s/first-s%d.f32",dir,step);
+    if (z<0 || (size_t)z>=sizeof name) return 0;
+    FILE *f=fopen(name,"wbx");
+    if (!f) return 0;
+    const size_t hw=(size_t)dit->latent_h*dit->latent_w;
+    const size_t tc=(size_t)dit->latent_t;
+    int ok=1;
+    for (size_t c=0; c<(size_t)VIDEO_CHANNELS && ok; ++c) {
+        for (size_t j=0; j<hw && ok; ++j) {
+            const size_t at=c*tc*hw+j;
+            const float x=sample[at], v=velocity[at];
+            const float data[3]={x,v,x-dit->sigmas.video[step]*v};
+            ok=fwrite(data,sizeof(float),3,f)==3;
+        }
+    }
+    if (fclose(f)) ok=0;
+    return ok;
+}
 static void audit_predicted_anchor(const h3_dit *dit, int step,
                                   const float *sample, const float *velocity) {
     const size_t hw=(size_t)dit->latent_h*dit->latent_w;
@@ -4824,8 +4862,13 @@ int h3_dit_denoise_flow_preview(
                          video_count * sizeof(*video_velocity),
                          tag, (uint32_t)video_count, 1, "f32");
         }
-        if (ok && renoise && dit->audit_condition_frame)
+        if (ok && renoise && dit->audit_condition_frame) {
             audit_predicted_anchor(dit,step,video_latent,video_velocity);
+            if (!audit_anchor_ab_slice(dit,step,video_latent,video_velocity)) {
+                fail(error,error_size,"cannot write bounded anchor A/B slice");
+                ok=0;
+            }
+        }
         if (ok) {
             ok = renoise ? (
                  h3_flow_renoise_step(video_latent, video_velocity, video_count,
