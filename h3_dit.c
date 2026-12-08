@@ -185,6 +185,8 @@ struct h3_dit {
     int dump_done;
     int dump_all;
     int dump_step;
+    unsigned packed_gain_count;
+    struct { char name[96]; float gain; } packed_gain[12];
     unsigned dump_block;
     unsigned active_block_count;
     uint8_t block_active[H3_DIT_BLOCKS];
@@ -2259,6 +2261,44 @@ static h3_dit *load_dit(const char *weight_directory,
             }
             dit->gguf = h3_dit_gguf_scan(gguf_model, error, error_size);
             if (dit->gguf == NULL) goto failed;
+            const char *gain_path = getenv("H3_PACKED_DIAG_GAINS");
+            if (gain_path && *gain_path) {
+                const char *taps = getenv("H3_DUMP_SAMPLER_ONLY");
+                if (!taps || strcmp(taps,"1") || !dit->packed_lora_all ||
+                    !h3_dit_gguf_identity_qkv(dit->gguf)) {
+                    fail(error,error_size,"packed projection gains are a diagnostic-only mode");
+                    goto failed;
+                }
+                FILE *f = fopen(gain_path,"r");
+                int ok = f != NULL;
+                char line[160];
+                while (ok && fgets(line,sizeof line,f)) {
+                    char name[96], extra;
+                    float g;
+                    const h3_dit_gguf_entry *v;
+                    if (dit->packed_gain_count >= 12 || !strchr(line,'\n') ||
+                        sscanf(line,"%95s %f %c",name,&g,&extra)!=2 ||
+                        !(g>=.5f && g<=1.5f) || strncmp(name,"blocks.",7) ||
+                        !(v=h3_dit_gguf_find(dit->gguf,name)) ||
+                        v->disp != H3_GGUF_DISP_IQ1S_METAL || v->ggml_type != 19) {
+                        ok=0;
+                        break;
+                    }
+                    for (unsigned i=0; i<dit->packed_gain_count; i++)
+                        if (!strcmp(dit->packed_gain[i].name,name)) ok=0;
+                    if (!ok) break;
+                    unsigned i=dit->packed_gain_count++;
+                    memcpy(dit->packed_gain[i].name,name,strlen(name)+1);
+                    dit->packed_gain[i].gain=g;
+                }
+                if (f && ferror(f)) ok=0;
+                if (f) fclose(f);
+                if (!ok || !dit->packed_gain_count) {
+                    fail(error,error_size,"invalid packed diagnostic gain table");
+                    goto failed;
+                }
+                fprintf(stderr,"[h3-packed-diag-gains] %u original-derived scalars; no weight changes\n",dit->packed_gain_count);
+            }
             if (dit->packed_lora_all) {
                 size_t matched=0;
                 if (!h3_dit_gguf_identity_qkv(dit->gguf)) {
@@ -3259,6 +3299,19 @@ static int dit_gguf_stage_tile(h3_dit *dit, const char *engine_name,
         memcpy(&bits, &out_f32[index], sizeof bits);
         bits += 0x7fffu + ((bits >> 16) & 1u);  /* RNE, kernel parity */
         bf16[index] = (uint16_t)(bits >> 16);
+    }
+    for (unsigned g=0; g<dit->packed_gain_count; g++) {
+        if (strcmp(engine_name,dit->packed_gain[g].name)) continue;
+        for (size_t index=0; index<out_count; index++) {
+            uint32_t bits=(uint32_t)bf16[index]<<16;
+            float value;
+            memcpy(&value,&bits,sizeof value);
+            value *= dit->packed_gain[g].gain;
+            memcpy(&bits,&value,sizeof bits);
+            bits+=0x7fffu+((bits>>16)&1u);
+            bf16[index]=(uint16_t)(bits>>16);
+        }
+        break;
     }
     if (!h3_capture_packed_rows(dit, engine_name, act_f32, out_f32, bf16,
                                 total, first, tokens, entry->cols, entry->rows)) {

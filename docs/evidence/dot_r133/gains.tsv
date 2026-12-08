@@ -1,0 +1,12 @@
+blocks.0.attn.qkv_proj.weight	0.952880227
+blocks.0.attn.out_proj.weight	0.865769182
+blocks.0.mlp.fc1.weight	0.79476084
+blocks.0.mlp.fc2.weight	0.861984814
+blocks.25.attn.qkv_proj.weight	0.836926671
+blocks.25.attn.out_proj.weight	0.862948447
+blocks.25.mlp.fc1.weight	0.989083397
+blocks.25.mlp.fc2.weight	0.788149238
+blocks.49.attn.qkv_proj.weight	1.03586432
+blocks.49.attn.out_proj.weight	0.860190297
+blocks.49.mlp.fc1.weight	1.01817262
+blocks.49.mlp.fc2.weight	0.896364248
