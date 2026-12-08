@@ -1,0 +1,34 @@
+fixture q=38837 kv=38837 heads=56 dim=128 explicit_bf16_bytes=2227068928
+Failed to import MPS module
+Failed to import MPS module
+measurement 0 1.161648s
+measurement 1 1.096890s
+each run wrote all 278383616 elements (NaN canary), 203 Q tiles/run, 406 SDPA dispatches total
+row=0 head=0 channel=0 GPU=0.50000000 FP64=0.49907075 omit-final=-0.00110101 abs=0.00092925 late-key-effect=0.50017176
+row=19418 head=27 channel=63 GPU=0.62500000 FP64=0.62331128 omit-final=0.00061878 abs=0.00168872 late-key-effect=0.62269250
+row=38836 head=55 channel=127 GPU=0.75000000 FP64=0.74930772 omit-final=0.00162563 abs=0.00069228 late-key-effect=0.74768209
+PASS q=38837 kv=38837 cold=1.161648 warm_avg=1.096890 max_abs=0.00168872 max_late_effect=0.74768209
+        3.72 real         1.17 user         0.17 sys
+          2257469440  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+              138089  page reclaims
+                   4  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   0  voluntary context switches
+                2956  involuntary context switches
+         17009097785  instructions retired
+          5766099366  cycles elapsed
+          2391214408  peak memory footprint
+elapsed=0 free=95 rss_kib=32 health=1
+elapsed=2 free=93 rss_kib=2203168 health=1
+vm.swapusage: total = 66560.00M  used = 65386.06M  free = 1173.94M  (encrypted)
+vm.swapusage: total = 66560.00M  used = 65386.06M  free = 1173.94M  (encrypted)
+8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c  .local-r106-canary/health.before
+8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c  .local-r106-canary/health.after

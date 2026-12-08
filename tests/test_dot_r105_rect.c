@@ -37,8 +37,9 @@ static double cpu(const uint16_t *q,const uint16_t *k,const uint16_t *v,
     return num/den;
 }
 int main(int argc,char **argv) {
-    if(argc!=2 || (strcmp(argv[1],"16")&&strcmp(argv[1],"192")))return 2;
-    unsigned n=(unsigned)atoi(argv[1]);size_t kv=(size_t)KV*H*D,t=(size_t)n*H*D;
+    if(argc!=2 || (strcmp(argv[1],"16")&&strcmp(argv[1],"192")&&strcmp(argv[1],"full")))return 2;
+    const int full=!strcmp(argv[1],"full");
+    unsigned n=full?(unsigned)KV:(unsigned)atoi(argv[1]);size_t kv=(size_t)KV*H*D,t=(size_t)n*H*D;
     char err[512];h3_gpu *g=h3_gpu_create("h3_shaders.metal",err,sizeof(err));
     if(!g){fprintf(stderr,"%s\n",err);return 2;}
     h3_gpu_tensor *K=h3_gpu_tensor_new_bf16(g,kv),*V=h3_gpu_tensor_new_bf16(g,kv);
@@ -64,15 +65,28 @@ int main(int argc,char **argv) {
     fprintf(stderr,"fixture q=%u kv=%u heads=%u dim=%u explicit_bf16_bytes=%zu\n",
             n,KV,H,D,4*(kv+t));
     double cold=0,warm=0;
-    for(int j=0;j<4;j++){
+    int runs=full?2:4;
+    for(int j=0;j<runs;j++){
+        if(full) for(size_t i=0;i<t;i++) o[i]=0x7fc1u; /* no untouched finite zero */
         double t0=now();
-        ck(h3_gpu_begin(g)&&h3_gpu_sdpa_bf16_rect(g,O,A,K,V,n,KV,H,D,scale)&&
-           h3_gpu_submit(g),g,"rectangular SDPA");
+        ck(h3_gpu_begin(g),g,"begin");
+        int ok=full?h3_gpu_sdpa_bf16_bounded(g,O,A,K,V,KV,H,D,scale,192)
+                   :h3_gpu_sdpa_bf16_rect(g,O,A,K,V,n,KV,H,D,scale);
+        ck(ok&&h3_gpu_submit(g),g,full?"all target query tiles":"rectangular SDPA");
         double dt=now()-t0;
         fprintf(stderr,"measurement %d %.6fs\n",j,dt);
         if(j)warm+=dt;else cold=dt;
+        if(full) for(size_t i=0;i<t;i++)ck(isfinite(ff(o[i])),g,"full output written");
     }
     for(size_t i=0;i<t;i++)ck(isfinite(ff(o[i])),g,"finite result");
+    h3_gpu_stats stats={0};
+    ck(h3_gpu_get_stats(g,&stats),g,"SDPA counters");
+    if(full) {
+        const unsigned tiles=(KV+191u)/192u;
+        ck(stats.mps_sdpa_dispatches==(uint64_t)runs*tiles,g,"complete dispatch coverage");
+        printf("each run wrote all %zu elements (NaN canary), %u Q tiles/run, %llu SDPA dispatches total\n",
+                t,tiles,(unsigned long long)stats.mps_sdpa_dispatches);
+    }
     double maxe=0.,maxtrunc=0.;
     for(unsigned j=0;j<SP;j++){
         double real=ff(o[idx(r[j],h[j],d[j])]);
@@ -85,7 +99,7 @@ int main(int argc,char **argv) {
         ck(e<.007 && miss>.015,g,"protected long K/V numerical witness");
     }
     printf("PASS q=%u kv=%u cold=%.6f warm_avg=%.6f max_abs=%.8f max_late_effect=%.8f\n",
-            n,KV,cold,warm/3.,maxe,maxtrunc);
+            n,KV,cold,warm/(runs-1),maxe,maxtrunc);
     h3_gpu_tensor_free(K);h3_gpu_tensor_free(V);h3_gpu_tensor_free(A);h3_gpu_tensor_free(O);h3_gpu_free(g);
     return 0;
 }
