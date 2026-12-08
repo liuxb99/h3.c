@@ -4078,9 +4078,11 @@ kernel void h3_qkv_rope_bf16_coop(
     }
 }
 
+struct swiglu_bf16_args { uint rows, width, round_silu; };
+
 kernel void h3_swiglu_bf16(device const ushort *fused [[buffer(0)]],
                            device ushort *output [[buffer(1)]],
-                           constant swiglu_args &args [[buffer(2)]],
+                           constant swiglu_bf16_args &args [[buffer(2)]],
                            uint2 gid [[thread_position_in_grid]]) {
     uint column = gid.x;
     uint row = gid.y;
@@ -4088,8 +4090,9 @@ kernel void h3_swiglu_bf16(device const ushort *fused [[buffer(0)]],
     uint base = row * args.width * 2;
     float gate = h3_bf16_to_f32(fused[base + column]);
     float up = h3_bf16_to_f32(fused[base + args.width + column]);
-    output[row * args.width + column] =
-        h3_f32_to_bf16(gate / (1.0f + exp(-gate)) * up);
+    float silu = gate / (1.0f + exp(-gate));
+    if (args.round_silu) silu = h3_bf16_to_f32(h3_f32_to_bf16(silu));
+    output[row * args.width + column] = h3_f32_to_bf16(silu * up);
 }
 
 struct embedding_args {

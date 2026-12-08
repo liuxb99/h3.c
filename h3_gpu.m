@@ -4374,7 +4374,10 @@ int h3_gpu_swiglu_bf16(h3_gpu *opaque, h3_gpu_tensor *output,
                               @"SwiGLU input") ||
         !h3_gpu_require_bf16(gpu, output, (size_t)rows * width,
                               @"SwiGLU output")) return 0;
-    swiglu_args args = {rows, width};
+    const char *stage = getenv("H3_PIKA_SWIGLU_BF16_STAGE");
+    struct { uint32_t rows, width, round_silu; } args = {
+        rows, width, stage && strcmp(stage, "1") == 0
+    };
     return h3_gpu_dispatch_2d(gpu, @"h3_swiglu_bf16", width, rows,
         ^(id<MTLComputeCommandEncoder> encoder) {
             [encoder setBuffer:TENSOR(fused).buffer offset:0 atIndex:0];
