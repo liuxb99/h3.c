@@ -4,7 +4,6 @@ import argparse
 import collections
 import hashlib
 import json
-import math
 from pathlib import Path
 import re
 import shlex
@@ -75,7 +74,8 @@ def main():
     assert 'validated 208 adapter pairs' in trace and '208 packed weights resident' in trace
     assert 'neutralized tower features' not in trace
     x,y=(taps(d.with_name(d.name+'-taps')) for d in (base,new))
-    assert all(x[k]==y[k] for k in ('video_noise','audio_noise','te_raw'))
+    assert all(x[k]==y[k] for k in ('video_noise','audio_noise'))
+    te=compare(buffer_b16(x['te_raw']),buffer_b16(y['te_raw']))
     nontext=119*5376*2
     assert x['packed'][nontext:]==y['packed'][nontext:]
     offsets=range(0,22*64*64*3,64*64*3)
@@ -84,7 +84,9 @@ def main():
     print(json.dumps({'clips':clips,'q4k_native_dispatches':sum(kinds.values()),'q4k_unique_projections':len(per_target),
                       'q4k_dispatch_type_and_kernel':dict(("_".join(k),n) for k,n in kinds.items()),
                       'q4k_min_max_dispatches_per_target':[min(per_target.values()),max(per_target.values())],
-                      'paired_initial_noise_and_q4_te_equal':True,
+                      'paired_initial_noise_equal':True,
+                      'paired_q4_te_same_recipe_byte_equal':x['te_raw']==y['te_raw'],
+                      'paired_q4_te_actual_pre_dit':te,
                       'paired_first_dit_nontext_rows_equal':True,
                       'refined_text_iq1s_vs_q4k':compare(buffer_b16(x['refined_text']),buffer_b16(y['refined_text'])),
                       'downscaled_frame_mean_abs_rgb_delta_0_255':diff,

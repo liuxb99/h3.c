@@ -1,0 +1,23 @@
+Time/RSS are from /usr/bin/time -l; source footage and weights remain on Mac.
+Failed to import MPS module
+h3 gguf: qkv layout=identity
+[H3_GGUF_MODEL] /Volumes/SSD2T/models/MiniMax-H3-gguf/minimax_h3_fl2va_pruned-Q4_K.gguf: 532 tensors mapped, 208 packed weights resident (10.50 GiB packed), 102 adaln-table basis rows; DiT forward routed through GGUF Metal matmul (R01)
+Failed to import MPS module
+Failed to import MPS module
+[h3-packed-anchor-audit] step=0 sigma=1 n=6144 rms_ref=1.12870527 rms_in=0.991986563 rms_velocity=0.568390112 rms_x0=0.867381981 cos_input=-0.00487997396 cos_x0_first=0.104209355 cos_x0_shifted_ref=0.114229085 cos_x0_last=0.0892902683 rel_x0_l2=1.19598892
+[h3-packed-anchor-audit] step=1 sigma=0.972972989 n=6144 rms_ref=1.12870527 rms_in=0.986136943 rms_velocity=0.538574093 rms_x0=0.883127599 cos_input=0.0281440298 cos_x0_first=0.122722424 cos_x0_shifted_ref=0.115882068 cos_x0_last=0.0938725838 rel_x0_l2=1.19169926
+[h3-packed-anchor-audit] step=2 sigma=0.923076928 n=6144 rms_ref=1.12870527 rms_in=0.924662257 rms_velocity=0.50041522 rms_x0=0.845025357 cos_input=0.0252839938 cos_x0_first=0.105950104 cos_x0_shifted_ref=0.0944969938 cos_x0_last=0.0936454901 rel_x0_l2=1.18400198
+[h3-packed-anchor-audit] step=3 sigma=0.800000012 n=6144 rms_ref=1.12870527 rms_in=0.828040729 rms_velocity=0.453064315 rms_x0=0.82142361 cos_input=0.0399890503 cos_x0_first=0.0988629818 cos_x0_shifted_ref=0.0918021041 cos_x0_last=0.0931178235 rel_x0_l2=1.17717216
+[h3-packed-anchor-audit] step=4 sigma=0.571428597 n=6144 rms_ref=1.12870527 rms_in=0.664313601 rms_velocity=0.425333872 rms_x0=0.711189302 cos_input=0.0482586163 cos_x0_first=0.0861716771 cos_x0_shifted_ref=0.0832807244 cos_x0_last=0.090165863 rel_x0_l2=1.13508804
+[h3-packed-anchor-audit] step=5 sigma=0.333333343 n=6144 rms_ref=1.12870527 rms_in=0.580345249 rms_velocity=0.412552688 rms_x0=0.633222477 cos_input=0.0700904858 cos_x0_first=0.0868044079 cos_x0_shifted_ref=0.0813817663 cos_x0_last=0.114329221 rel_x0_l2=1.10333235
+Failed to import MPS module
+      348.04 real        34.21 user        12.31 sys
+         28069445632  maximum resident set size
+          8750966816  peak memory footprint
+Native packed Q4_K projection dispatches: 4808
+2026-12-08T00:43:03Z free=94 health=1 rss_kib=17796624 elapsed=343
+2026-12-08T00:43:05Z free=94 health=1 rss_kib=17797136 elapsed=345
+2026-12-08T00:43:07Z free=90 health=1 rss_kib=24154864 elapsed=347
+8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c  .local-r100-collector/health.before.json
+8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c  .local-r100-collector/health.after.json
+3e3a3e8df27ad1d44ecef3bbc4f1bad053dcc3f3162ddc027c98721ef94a6a81  docs/evidence/dot_r100/paired-native-frames.jpg

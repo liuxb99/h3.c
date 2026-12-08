@@ -60,3 +60,27 @@ The replay refuses to overwrite existing output and keeps the 30 GiB
 RSS guard, 50% system-free floor and 980 s stop; it polls every 2 s,
 rather than 6 s, and stops only its own process at the first violation.
 It checks Strata read-only health, never changes or restarts it.
+
+## Result of the approved run
+
+**Native Q4_K execution PASS; video quality FAIL.** The one approved
+256×256, 22-frame, 24fps H.264 + AAC six-step MP4 completed in **348.04 s**
+with peak RSS 28,069,445,632 B and peak physical footprint 8,750,966,816 B.
+The IQ1_S matched normal took **89.66 s**; this Q4_K implementation was
+3.88× slower. The before/after Strata health and swap captures matched.
+All 4,808 projection launches across 208 operators used the native packed
+type-12 Metal kernel, with all 208 adapter pairs covered; no expanded
+projection fallback. Output SHA256 `e939f53e7d316534272a2309161f3029b8d62783e76e531ff41cd43b926d0fa9`.
+
+Both runs used the same source image, Q4 TE, adapter, seed and sampling.
+Initial audio and video noise, and all 3,150,336 first packed non-text
+activation entries, were byte-identical. The pre-DiT language result
+differs slightly (0.0764% relative L2, cosine 0.999999708), so this is
+not a bitwise input match everywhere. Refined text differs substantially
+(cosine 0.7733). Final latent anchor cosine increased from 0.03283 to
+0.08680, but the shifted reference also increased (0.02814 to 0.08138).
+Frame RGB difference averages 6.93/255; these do not establish scene
+quality. In the [paired actual video frames](paired-native-frames.jpg)
+(top IQ1_S, bottom Q4_K; frames 0/5/11/16/21) both remain chromatic noise:
+no recognizable helmet, scene or continuous motion. Do not promote Q4_K
+or repeat the experiment under this one-time approval.
