@@ -1,0 +1,39 @@
+{
+    "programs": [
+
+    ],
+    "stream_groups": [
+
+    ],
+    "streams": [
+        {
+            "codec_name": "h264",
+            "width": 256,
+            "height": 256,
+            "avg_frame_rate": "24/1",
+            "nb_read_frames": "22"
+        },
+        {
+            "codec_name": "aac",
+            "avg_frame_rate": "0/0",
+            "nb_read_frames": "29"
+        }
+    ]
+}
+a69ebe45e4f2f37823ade282e8dda581bd896fd8a470386f1c2428c8bf419764  /Users/cyliu99/AI/wt-dot-h3c-metal/.local-r107-smoke/matched.mp4
+7f035bc24c0b4cbed630de19b04d39e66b83a13e188d9b193d4c5ae4c39343db  /Users/cyliu99/AI/wt-dot-h3c-metal/.local-r107-smoke/strip.png
+[h3-dit-row-admission] packed=705 cap=800 video=448 audio=74 text=119 image_cond=64
+denoise                      0/6
+denoise                      1/6
+denoise                      2/6
+denoise                      3/6
+denoise                      4/6
+denoise                      5/6
+denoise                      6/6
+       89.78 real        28.36 user        10.19 sys
+         28099674112  maximum resident set size
+         10731033336  peak memory footprint
+8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c  .local-r107-smoke/health.before.json
+8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c  .local-r107-smoke/health.after.json
+vm.swapusage: total = 66560.00M  used = 65386.06M  free = 1173.94M  (encrypted)
+vm.swapusage: total = 66560.00M  used = 65386.06M  free = 1173.94M  (encrypted)

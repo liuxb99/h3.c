@@ -1,0 +1,35 @@
+=== .local-r107-block ===
+FAILED: see engine.log
+1
+[h3-dit-row-admission] packed=39781 cap=40000 video=37296 audio=414 text=1063 image_cond=1008
+denoise                      0/6   [h3-packed-block-probe] stage=input rows=39781 rss=18474270720 footprint=4606867808
+[h3-packed-block-probe] stage=qkv rows=39781 rss=20631044096 footprint=5012930400
+[h3-packed-block-probe] stage=sdpa rows=39781 rss=20631388160 footprint=5034639200
+[h3-packed-block-probe] stage=out_proj rows=39781 rss=21064761344 footprint=5449941168
+[h3-packed-token-tile] FC1 total=39781 tile=192 max_base_output=22020096 full_base_output=4562403328 bytes
+[h3-packed-block-probe] stage=fc1_swiglu rows=39781 rss=23340466176 footprint=8867383080
+[h3-packed-block-probe] stage=residual rows=39781 rss=24481071104 footprint=8867940952
+h3 profile: H3 DiT                   Pika renoise denoise wall=  15.958s encode=  0.035s wait=   1.265s root-gpu=  1.108s peak=  8.875GiB alloc=  0.005GiB submissions=218 direct=7 linear=0 conv=0 attention=208
+h3: packed block output read failed
+       32.88 real        10.98 user         8.88 sys
+         24492081152  maximum resident set size
+          9083511736  peak memory footprint
+=== .local-r107-block-bf16 ===
+PRODUCED: one real DiT block only; no video
+1
+[h3-dit-row-admission] packed=39781 cap=40000 video=37296 audio=414 text=1063 image_cond=1008
+denoise                      0/6   [h3-packed-block-probe] stage=input rows=39781 rss=18462441472 footprint=5341641008
+[h3-packed-block-probe] stage=qkv rows=39781 rss=20617625600 footprint=5001297736
+[h3-packed-block-probe] stage=sdpa rows=39781 rss=20618002432 footprint=5023039304
+[h3-packed-block-probe] stage=out_proj rows=39781 rss=21051375616 footprint=5438357680
+[h3-packed-token-tile] FC1 total=39781 tile=192 max_base_output=22020096 full_base_output=4562403328 bytes
+[h3-packed-block-probe] stage=fc1_swiglu rows=39781 rss=23327080448 footprint=8855783184
+[h3-packed-block-probe] stage=residual rows=39781 rss=24467685376 footprint=8856341056
+[h3-packed-block-probe] row=0 rms=247.37073
+[h3-packed-block-probe] row=19890 rms=151.78885
+[h3-packed-block-probe] row=39780 rms=152.25548
+[h3-packed-block-probe] complete; stopped before block 1
+h3 profile: H3 DiT                   Pika renoise denoise wall=  15.995s encode=  0.052s wait=   1.296s root-gpu=  1.121s peak=  8.875GiB alloc=  0.005GiB submissions=218 direct=7 linear=0 conv=0 attention=208
+       33.09 real        10.91 user         9.13 sys
+         24478695424  maximum resident set size
+          9062081464  peak memory footprint

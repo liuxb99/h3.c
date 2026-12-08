@@ -29,6 +29,9 @@ static void cond_debug(h3_dit *dit, const h3_gpu_tensor *input,
                        const h3_gpu_tensor *output, const char *phase);
 
 #include <math.h>
+#if defined(__APPLE__)
+#include <mach/mach.h>
+#endif
 #include <pthread.h>
 #include <stdarg.h>
 #include <stdint.h>
@@ -3304,6 +3307,21 @@ static int dit_gguf_stage(h3_dit *dit, const char *engine_name,
     return ok;
 }
 
+/* Diagnostic only: synchronize at real block boundaries so allocator
+ * measurements refer to work already executed rather than enqueued. */
+static void block_resource_log(const char *stage, uint32_t rows) {
+#if defined(__APPLE__)
+    task_vm_info_data_t info;
+    mach_msg_type_number_t count = TASK_VM_INFO_COUNT;
+    if (task_info(mach_task_self(), TASK_VM_INFO,
+                  (task_info_t)&info, &count) == KERN_SUCCESS)
+        fprintf(stderr, "[h3-packed-block-probe] stage=%s rows=%u rss=%llu footprint=%llu\n",
+                stage, rows, (unsigned long long)info.resident_size,
+                (unsigned long long)info.phys_footprint);
+#else
+    (void)stage; (void)rows;
+#endif
+}
 static int run_block(h3_dit *dit, unsigned index, int step,
                      h3_dit_block *weight,
                      int attention_adaln_ready,
@@ -3325,6 +3343,16 @@ static int run_block(h3_dit *dit, unsigned index, int step,
 #define OP(call, label) do {                                                    \
     if (!gpu_op(dit, (call), error, error_size, label)) return 0;               \
 } while (0)
+    const int first_probe = dit->gguf && !index && !step &&
+        getenv("H3_PACKED_BLOCK_PROBE") != NULL;
+#define BLOCK_MARK(label) do {                                                   \
+    if (first_probe) {                                                          \
+        OP(h3_gpu_submit(dit->gpu), "submit " label " probe");                  \
+        block_resource_log(label, rows);                                        \
+        OP(h3_gpu_begin(dit->gpu), "begin after " label " probe");             \
+    }                                                                           \
+} while (0)
+    BLOCK_MARK("input");
     dit->dump_block = index;
     dit->dump_step = step;
     if (dit->dump_active &&
@@ -3434,6 +3462,7 @@ static int run_block(h3_dit *dit, unsigned index, int step,
                 fprintf(stderr, "h3 dump: resume failed at qkv taps\n");
         }
     }
+    BLOCK_MARK("qkv");
     int int8_attention_output = dit->int8_attention_out &&
         !getenv("H3_DISABLE_INT8_ATTENTION_OUT");
     int head_major_attention_output = int8_attention_output &&
@@ -3533,6 +3562,7 @@ static int run_block(h3_dit *dit, unsigned index, int step,
             }
         }
     }
+    BLOCK_MARK("sdpa");
     if (int8_attention_output) {
         if (head_major_attention_output)
             OP(h3_gpu_linear_int8_head_major_bf16(
@@ -3576,6 +3606,7 @@ static int run_block(h3_dit *dit, unsigned index, int step,
                 fprintf(stderr, "h3 dump: resume failed at out proj\n");
         }
     }
+    BLOCK_MARK("out_proj");
     int fused_int8_mlp_input = dit->int8_mlp &&
         !dit->use_slower_unfused_int8_inputs &&
         !getenv("H3_DISABLE_FUSED_INT8_MLP_INPUT") &&
@@ -3629,6 +3660,7 @@ static int run_block(h3_dit *dit, unsigned index, int step,
             return 0;
         OP(h3_gpu_swiglu_bf16(dit->gpu, dit->activated, dit->fc1, rows, FFN),
            "DiT SwiGLU");
+        BLOCK_MARK("fc1_swiglu");
         snprintf(gname, sizeof gname, "blocks.%u.mlp.fc2.weight", index);
         if (!h3_dit_gguf_stage_is_metal(dit->gguf, gname)) {
             OP(h3_gpu_linear_bf16(dit->gpu, mlp_output, dit->activated,
@@ -3732,6 +3764,36 @@ static int run_block(h3_dit *dit, unsigned index, int step,
                 fprintf(stderr, "h3 dump: resume failed at block out\n");
         }
     }
+    if (first_probe) {
+        OP(h3_gpu_submit(dit->gpu), "submit final block probe");
+        block_resource_log("residual", rows);
+        const uint16_t *hidden = h3_gpu_tensor_bf16_host_view(
+            dit->hidden, (size_t)rows*HIDDEN);
+        if (!hidden) {
+            fail(error,error_size,"packed block BF16 output view failed");
+            return 0;
+        }
+        const uint32_t checks[] = {0, rows/2, rows-1};
+        for (size_t i=0; i<sizeof checks/sizeof *checks; ++i) {
+            double sq = 0;
+            for (unsigned j=0; j<HIDDEN; ++j) {
+                uint32_t bits = (uint32_t)hidden[(size_t)checks[i]*HIDDEN+j] << 16;
+                float x;
+                memcpy(&x,&bits,sizeof x);
+                if (!isfinite(x)) {
+                    fail(error,error_size,"packed block output is not finite");
+                    return 0;
+                }
+                sq += (double)x*x;
+            }
+            fprintf(stderr,"[h3-packed-block-probe] row=%u rms=%.8g\n",
+                    checks[i],sqrt(sq/(double)HIDDEN));
+        }
+        fprintf(stderr,"[h3-packed-block-probe] complete; stopped before block 1\n");
+        fail(error,error_size,"intentional packed block diagnostic stop; no video");
+        return 0;
+    }
+#undef BLOCK_MARK
 #undef OP
     return 1;
 }
