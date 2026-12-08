@@ -78,6 +78,7 @@ struct h3_gguf_metal_weight {
     char name[128];
     char type_name[32];
     uint32_t ggml_type;
+    int mmap_backed;
     int n;            /* output dim (GGUF dims[1]) */
     int k;            /* input dim  (GGUF dims[0]) */
     uint64_t nbytes;          /* packed quant payload bytes */
@@ -101,7 +102,7 @@ enum { H3_MM_SLOTS = 4 };
 typedef struct {
     const h3_gguf_metal_weight *weight;
     struct ggml_context *ctx;
-    ggml_backend_buffer_t buffer;
+    ggml_backend_buffer_t buffer, packed_view;
     struct ggml_tensor *x, *y;
     struct ggml_cgraph *graph;
     int rows;
@@ -114,7 +115,8 @@ struct h3_gguf_metal_ctx {
     ggml_backend_t ref_mm;
     h3_mm_slot mm_slots[H3_MM_SLOTS];
     uint64_t mm_tick, mm_calls, mm_misses;
-    int use_ref_mm;
+    int use_ref_mm, use_ref_mm_mapped;
+    uint64_t mm_mapped, mm_copied_bytes;
     unsigned ab_seen;
 #endif
     h3_gguf_metal_dispatch_time last_dispatch;
@@ -239,6 +241,8 @@ h3_gguf_metal_ctx *h3_gguf_metal_ctx_create(const char *shaders_source_path,
 #ifdef H3_EXPERIMENT_GGML_MM
         const char *mm = getenv("H3_GGUF_GGML_MM");
         ctx->use_ref_mm = mm && !strcmp(mm,"1");
+        const char *mapped=getenv("H3_GGUF_GGML_MAPPED");
+        ctx->use_ref_mm_mapped=ctx->use_ref_mm && mapped && !strcmp(mapped,"1");
 #endif
         if (use_tok2) fprintf(stderr,"[h3-packed-iq1s-token-pair] two tokens per simdgroup dispatch\n");
         ctx->pipe_oracle = pipe_oracle;
@@ -281,6 +285,7 @@ void h3_gguf_metal_release_stage_input(h3_gguf_metal_ctx *ctx) {
 #ifdef H3_EXPERIMENT_GGML_MM
 static void ref_mm_slot_free(h3_mm_slot *s) {
     if (s->buffer) ggml_backend_buffer_free(s->buffer);
+    if (s->packed_view) ggml_backend_buffer_free(s->packed_view);
     if (s->ctx) ggml_free(s->ctx);
     memset(s,0,sizeof *s);
 }
@@ -298,11 +303,33 @@ static int ref_mm_ensure_slot(h3_gguf_metal_ctx *ctx, h3_mm_slot *s,
         return 0;
     s->graph=ggml_new_graph(s->ctx);
     ggml_build_forward_expand(s->graph,s->y);
+    unsigned char *payload=w->buffer.contents;
+    if (!payload) return 0;
+    if (ctx->use_ref_mm_mapped) {
+        /* Both views borrow the same already-mapped, read-only pages. Never
+         * pass a partial final page or an unmanaged upload to the wrapper. */
+        const long page=sysconf(_SC_PAGESIZE);
+        size_t span=w->buffer.length;
+        if (!w->mmap_backed || page<=0 || ((uintptr_t)payload%page) ||
+            (span%page) || (w->buffer_offset%32) || w->buffer_offset>span ||
+            w->nbytes>span-w->buffer_offset)
+            return 0;
+        ggml_backend_dev_t dev=ggml_backend_get_device(ctx->ref_mm);
+        s->packed_view=ggml_backend_dev_buffer_from_host_ptr(dev,payload,span,w->nbytes);
+        if (!s->packed_view ||
+            ggml_backend_tensor_alloc(s->packed_view,src,payload+w->buffer_offset)!=GGML_STATUS_SUCCESS)
+            return 0;
+        ggml_backend_buffer_set_usage(s->packed_view,GGML_BACKEND_BUFFER_USAGE_WEIGHTS);
+    }
     s->buffer=ggml_backend_alloc_ctx_tensors(s->ctx,ctx->ref_mm);
     if (!s->buffer) return 0;
-    const unsigned char *payload=w->buffer.contents;
-    if (!payload) return 0;
-    ggml_backend_tensor_set(src,payload+w->buffer_offset,0,w->nbytes);
+    if (!s->packed_view) {
+        ggml_backend_tensor_set(src,payload+w->buffer_offset,0,w->nbytes);
+        ctx->mm_copied_bytes+=w->nbytes;
+    } else {
+        if (src->buffer!=s->packed_view) return 0;
+        ++ctx->mm_mapped;
+    }
     s->weight=w;
     s->rows=capacity;
     return 1;
@@ -315,6 +342,8 @@ void h3_gguf_metal_ctx_destroy(h3_gguf_metal_ctx *ctx) {
         fprintf(stderr,"[h3-ggml-mm] calls=%llu cache_misses=%llu slots=%d\n",
                 (unsigned long long)ctx->mm_calls,
                 (unsigned long long)ctx->mm_misses,H3_MM_SLOTS);
+        fprintf(stderr,"[h3-ggml-mm-residency] mapped_slots=%llu copied_bytes=%llu\n",
+                (unsigned long long)ctx->mm_mapped,(unsigned long long)ctx->mm_copied_bytes);
         for (unsigned i=0;i<H3_MM_SLOTS;++i) ref_mm_slot_free(&ctx->mm_slots[i]);
         ggml_backend_free(ctx->ref_mm);
     }
@@ -471,6 +500,7 @@ const h3_gguf_metal_weight *h3_gguf_metal_weight_bind(
         w->ggml_type = tensor->ggml_type;
         w->n = n; w->k = k; w->nbytes = tensor->nbytes;
         w->buffer_offset = head;
+        w->mmap_backed = map != NULL;
         w->buffer = buffer;   /* create-rule ownership: no extra retain */
 
         if (map) {
