@@ -212,6 +212,7 @@ struct qkv_args {
     uint rope_half;
     uint grouped;
     float epsilon;
+    uint round_rotary_stages;
 };
 
 kernel void h3_rms_norm_f32(device const float *input [[buffer(0)]],
@@ -3813,6 +3814,18 @@ kernel void h3_gate_adaln_quantize_int8(
     }
 }
 
+inline float h3_apply_qk_rotary(float value, float paired, float c, float s,
+                                 bool second_half, uint round_stages) {
+    if (round_stages) {
+        value = h3_bf16_to_f32(h3_f32_to_bf16(value));
+        paired = h3_bf16_to_f32(h3_f32_to_bf16(paired));
+        float first = h3_bf16_to_f32(h3_f32_to_bf16(value * c));
+        float second = h3_bf16_to_f32(h3_f32_to_bf16(paired * s));
+        return second_half ? first + second : first - second;
+    }
+    return second_half ? value * c + paired * s : value * c - paired * s;
+}
+
 kernel void h3_qkv_rope_bf16(device const ushort *qkv [[buffer(0)]],
                              device const ushort *q_weight [[buffer(1)]],
                              device const ushort *k_weight [[buffer(2)]],
@@ -3859,8 +3872,8 @@ kernel void h3_qkv_rope_bf16(device const ushort *qkv [[buffer(0)]],
                    h3_bf16_to_f32(k_weight[pair]);
         float c = h3_bf16_to_f32(rope_cos[row * args.rope_half + dimension]);
         float s = h3_bf16_to_f32(rope_sin[row * args.rope_half + dimension]);
-        q0 = q0 * c - q1 * s;
-        k0 = k0 * c - k1 * s;
+        q0 = h3_apply_qk_rotary(q0, q1, c, s, false, args.round_rotary_stages);
+        k0 = h3_apply_qk_rotary(k0, k1, c, s, false, args.round_rotary_stages);
     } else if (dimension < args.rope_half * 2) {
         uint pair = dimension - args.rope_half;
         float q1 = h3_bf16_to_f32(qkv[q_base + pair]) * q_inverse *
@@ -3869,8 +3882,8 @@ kernel void h3_qkv_rope_bf16(device const ushort *qkv [[buffer(0)]],
                    h3_bf16_to_f32(k_weight[pair]);
         float c = h3_bf16_to_f32(rope_cos[row * args.rope_half + pair]);
         float s = h3_bf16_to_f32(rope_sin[row * args.rope_half + pair]);
-        q0 = q0 * c + q1 * s;
-        k0 = k0 * c + k1 * s;
+        q0 = h3_apply_qk_rotary(q0, q1, c, s, true, args.round_rotary_stages);
+        k0 = h3_apply_qk_rotary(k0, k1, c, s, true, args.round_rotary_stages);
     }
     uint output_index = (row * args.heads + head) * args.head_dim + dimension;
     query[output_index] = h3_f32_to_bf16(q0);
@@ -3948,8 +3961,8 @@ kernel void h3_qkv_rope_bf16_coop_uncached(
                 rope_cos[row * args.rope_half + dimension]);
             float s = h3_bf16_to_f32(
                 rope_sin[row * args.rope_half + dimension]);
-            q0 = q0 * c - q1 * s;
-            k0 = k0 * c - k1 * s;
+            q0 = h3_apply_qk_rotary(q0, q1, c, s, false, args.round_rotary_stages);
+            k0 = h3_apply_qk_rotary(k0, k1, c, s, false, args.round_rotary_stages);
         } else if (dimension < args.rope_half * 2) {
             uint pair = dimension - args.rope_half;
             float q1 = h3_bf16_to_f32(qkv[q_base + pair]) *
@@ -3962,8 +3975,8 @@ kernel void h3_qkv_rope_bf16_coop_uncached(
                 rope_cos[row * args.rope_half + pair]);
             float s = h3_bf16_to_f32(
                 rope_sin[row * args.rope_half + pair]);
-            q0 = q0 * c + q1 * s;
-            k0 = k0 * c + k1 * s;
+            q0 = h3_apply_qk_rotary(q0, q1, c, s, true, args.round_rotary_stages);
+            k0 = h3_apply_qk_rotary(k0, k1, c, s, true, args.round_rotary_stages);
         }
         uint output_index =
             (row * args.heads + head) * args.head_dim + dimension;
@@ -4053,8 +4066,8 @@ kernel void h3_qkv_rope_bf16_coop(
                 rope_cos[row * args.rope_half + dimension]);
             float s = h3_bf16_to_f32(
                 rope_sin[row * args.rope_half + dimension]);
-            q0 = q0 * c - q1 * s;
-            k0 = k0 * c - k1 * s;
+            q0 = h3_apply_qk_rotary(q0, q1, c, s, false, args.round_rotary_stages);
+            k0 = h3_apply_qk_rotary(k0, k1, c, s, false, args.round_rotary_stages);
         } else if (dimension < args.rope_half * 2) {
             uint pair = dimension - args.rope_half;
             float q1 = h3_bf16_to_f32(q_values[cache_base + pair]) *
@@ -4067,8 +4080,8 @@ kernel void h3_qkv_rope_bf16_coop(
                 rope_cos[row * args.rope_half + pair]);
             float s = h3_bf16_to_f32(
                 rope_sin[row * args.rope_half + pair]);
-            q0 = q0 * c + q1 * s;
-            k0 = k0 * c + k1 * s;
+            q0 = h3_apply_qk_rotary(q0, q1, c, s, true, args.round_rotary_stages);
+            k0 = h3_apply_qk_rotary(k0, k1, c, s, true, args.round_rotary_stages);
         }
         uint output_index =
             (row * args.heads + head) * args.head_dim + dimension;

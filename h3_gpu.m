@@ -1058,6 +1058,7 @@ static uint32_t h3_pika_adaln_stages(void) {
 typedef struct {
     uint32_t sequence, heads, head_dim, rope_half, grouped;
     float epsilon;
+    uint32_t round_rotary_stages;
 } qkv_args;
 typedef struct { uint32_t outer, inner; } weight_norm_args;
 typedef struct { uint32_t elements; float left_scale, right_scale; }
@@ -1506,7 +1507,7 @@ int h3_gpu_qkv_rope_f32(h3_gpu *opaque, h3_gpu_tensor *query,
         !h3_gpu_require_elements(gpu, key, count, @"key") ||
         !h3_gpu_require_elements(gpu, value, count, @"value") ||
         rope_half * 2 > head_dim) return 0;
-    qkv_args args = {sequence, heads, head_dim, rope_half, 0, epsilon};
+    qkv_args args = {sequence, heads, head_dim, rope_half, 0, epsilon, 0};
     return h3_gpu_dispatch_3d(gpu, @"h3_qkv_rope_f32",
         MTLSizeMake(head_dim, heads, sequence),
         ^(id<MTLComputeCommandEncoder> encoder) {
@@ -1863,7 +1864,7 @@ int h3_gpu_video_qkv_rope_f32(h3_gpu *opaque, h3_gpu_tensor *query,
         TENSOR(key).dtype != H3_GPU_F32 ||
         !h3_gpu_require_elements(gpu, value, count, @"video value") ||
         TENSOR(value).dtype != H3_GPU_F32 || rope_half * 2 > head_dim) return 0;
-    qkv_args args = {sequence, heads, head_dim, rope_half, 0, epsilon};
+    qkv_args args = {sequence, heads, head_dim, rope_half, 0, epsilon, 0};
     return h3_gpu_dispatch_3d(gpu, @"h3_video_qkv_rope_f32",
         MTLSizeMake(head_dim, heads, sequence),
         ^(id<MTLComputeCommandEncoder> encoder) {
@@ -3678,7 +3679,7 @@ int h3_gpu_vision_qkv_rope_bf16(
         !h3_gpu_require_bf16(gpu, key, count, @"vision key") ||
         !h3_gpu_require_bf16(gpu, value, count, @"vision value") ||
         rope_half * 2 != head_dim) return 0;
-    qkv_args args = {sequence, heads, head_dim, rope_half, 0, 0.0f};
+    qkv_args args = {sequence, heads, head_dim, rope_half, 0, 0.0f, 0};
     return h3_gpu_dispatch_3d(gpu, @"h3_vision_qkv_rope_bf16",
         MTLSizeMake(head_dim, heads, sequence),
         ^(id<MTLComputeCommandEncoder> encoder) {
@@ -4040,7 +4041,9 @@ static int h3_gpu_qkv_rope_bf16_layout(h3_gpu *opaque, h3_gpu_tensor *query,
         !h3_gpu_require_bf16(gpu, key, count, @"key") ||
         !h3_gpu_require_bf16(gpu, value, count, @"value") ||
         rope_half * 2 > head_dim) return 0;
-    qkv_args args = {sequence, heads, head_dim, rope_half, grouped, epsilon};
+    const char *stage = getenv("H3_PIKA_ROPE_BF16_STAGES");
+    qkv_args args = {sequence, heads, head_dim, rope_half, grouped, epsilon,
+                     stage && strcmp(stage, "1") == 0};
     if (head_dim == 128 && !(heads % 4) &&
         !getenv("H3_DISABLE_COOP_QKV")) {
         if (!h3_gpu_require_command(gpu)) return 0;

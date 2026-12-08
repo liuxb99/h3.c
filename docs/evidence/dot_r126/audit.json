@@ -1,0 +1,34 @@
+{
+  "rows": [
+    0,
+    17,
+    64,
+    191,
+    326,
+    512,
+    700,
+    840
+  ],
+  "heads": [
+    0,
+    3,
+    27,
+    55
+  ],
+  "results": {
+    "q": {
+      "elements": 4096,
+      "exact": 4096,
+      "staged_vs_fused_different": 615,
+      "relative_l2": 0.0,
+      "worst_abs": 0.0
+    },
+    "k": {
+      "elements": 4096,
+      "exact": 4096,
+      "staged_vs_fused_different": 606,
+      "relative_l2": 0.0,
+      "worst_abs": 0.0
+    }
+  }
+}
