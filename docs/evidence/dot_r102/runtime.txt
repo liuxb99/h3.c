@@ -1,0 +1,53 @@
+3a5c6f215fbd1929e01fd2d5d7523d6f88e00711b5b8d1713abb59d8faebdf2e  /Users/cyliu99/ComfyUI-Shared/input/ref_pilot_profile.png
+96ed3854f20655c8b376d8a95554c7cb747ff2564c0905354abf03d355e381aa  ./h3_dot_r102_vae
+b83de0de728a77707668b030a18489a55ba71841c521229698adba53ab56bc81  vae_component.mp4
+ea1a118dde3555ea0617377af5c46f003b175aa9876133a29e8291122b598672  strip.jpg
+{
+    "programs": [
+
+    ],
+    "stream_groups": [
+
+    ],
+    "streams": [
+        {
+            "codec_name": "h264",
+            "width": 1344,
+            "height": 768,
+            "avg_frame_rate": "24/1",
+            "nb_read_frames": "124"
+        },
+        {
+            "codec_name": "aac",
+            "sample_rate": "32000",
+            "channels": 1,
+            "avg_frame_rate": "0/0",
+            "nb_read_frames": "162"
+        }
+    ]
+}
+8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c  .local-r102-vae-target/health.before.json
+8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c  .local-r102-vae-target/health.after.json
+vm.swapusage: total = 66560.00M  used = 65418.06M  free = 1141.94M  (encrypted)
+vm.swapusage: total = 66560.00M  used = 65418.06M  free = 1141.94M  (encrypted)
+admission: decoder buffers 3546861832 bytes + RGB24 window 52641792 bytes, 7x4 tiles of 256 px
+frame 0 reference PSNR 37.91652 dB
+frame 16 reference PSNR 17.59295 dB
+encoded chronological 17/124 frames, window 1
+frame 17 reference PSNR 37.47933 dB
+encoded chronological 34/124 frames, window 2
+encoded chronological 51/124 frames, window 3
+frame 61 reference PSNR 16.97155 dB
+frame 62 reference PSNR 17.28220 dB
+encoded chronological 68/124 frames, window 4
+encoded chronological 85/124 frames, window 5
+encoded chronological 102/124 frames, window 6
+frame 118 reference PSNR 17.59295 dB
+encoded chronological 119/124 frames, window 7
+frame 119 reference PSNR 37.47933 dB
+frame 123 reference PSNR 18.32087 dB
+encoded chronological 124/124 frames, window 8
+decoder/mux PASS: 1344x768x124 with repeated observed-image latent and silent AAC; no synthesis or motion
+      160.03 real         6.81 user         2.53 sys
+         11360911360  maximum resident set size
+         11051148024  peak memory footprint

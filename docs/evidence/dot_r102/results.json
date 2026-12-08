@@ -1,0 +1,63 @@
+{
+  "semantic_scope": "VAE encode from actual reference still, repeat latent, real Metal VAE decoder/mux. No DiT, no TE, no motion.",
+  "width": 1344,
+  "height": 768,
+  "frames": 124,
+  "fps": 24,
+  "h264": true,
+  "aac_silent": true,
+  "windows_cumulative": [
+    [
+      17,
+      1
+    ],
+    [
+      34,
+      2
+    ],
+    [
+      51,
+      3
+    ],
+    [
+      68,
+      4
+    ],
+    [
+      85,
+      5
+    ],
+    [
+      102,
+      6
+    ],
+    [
+      119,
+      7
+    ],
+    [
+      124,
+      8
+    ]
+  ],
+  "reference_psnr_db_before_mux": {
+    "0": 37.91652,
+    "16": 17.59295,
+    "17": 37.47933,
+    "61": 16.97155,
+    "62": 17.2822,
+    "118": 17.59295,
+    "119": 37.47933,
+    "123": 18.32087
+  },
+  "wall_seconds": 160.03,
+  "peak_rss_bytes": 11360911360,
+  "peak_footprint_bytes": 11051148024,
+  "rgb24_window_bytes": 52641792,
+  "decoder_estimated_buffers_bytes": 3546861832,
+  "sampled_2s_free_min_pct": 87,
+  "sampled_2s_peak_rss_kib": 11094400,
+  "strata_health_sha256": "8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c",
+  "swap_unchanged": true,
+  "mp4_sha256": "b83de0de728a77707668b030a18489a55ba71841c521229698adba53ab56bc81"
+}

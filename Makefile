@@ -362,3 +362,6 @@ te_gguf_ut: tools/te_gguf_ut.o h3_te_gguf.o h3_dit_gguf.o h3_gguf.o \
 # Bounded native real FL2VA image/latent roundtrip diagnostic.
 h3_dot_video_roundtrip: tests/test_dot_video_roundtrip.o $(LIB_OBJ)
 	$(CC) -o $@ $^ $(LDLIBS)
+
+h3_dot_r102_vae: tests/test_dot_r102_vae.o $(LIB_OBJ)
+	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS) $(LDLIBS)
