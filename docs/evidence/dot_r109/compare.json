@@ -1,0 +1,31 @@
+{
+  "method": "RGB PSNR only, no identity score; same image at both endpoints",
+  "frames": [
+    0,
+    5,
+    11,
+    16,
+    21
+  ],
+  "first_only_to_reference_db": [
+    7.856,
+    7.997,
+    7.84,
+    7.889,
+    8.008
+  ],
+  "both_to_reference_db": [
+    7.854,
+    7.993,
+    7.834,
+    7.885,
+    8.005
+  ],
+  "both_to_first_only_db": [
+    36.618,
+    35.508,
+    36.98,
+    36.822,
+    36.814
+  ]
+}

@@ -1,0 +1,87 @@
+=== first ===
+{
+    "programs": [
+
+    ],
+    "stream_groups": [
+
+    ],
+    "streams": [
+        {
+            "codec_name": "h264",
+            "width": 256,
+            "height": 256,
+            "avg_frame_rate": "24/1",
+            "nb_read_frames": "22"
+        },
+        {
+            "codec_name": "aac",
+            "avg_frame_rate": "0/0",
+            "nb_read_frames": "29"
+        }
+    ]
+}
+feb9dce427be8a6234dd345e7c1899c0a7197395afaabe2e2f2d36dbbcb0b0a5  /Users/cyliu99/AI/wt-dot-h3c-metal/.local-r109-smoke-first/matched.mp4
+bc6d58a6857365a7f4aad4865a6469ef4c460b2e34f2aacb37fed0d330e6e9b2  /Users/cyliu99/AI/wt-dot-h3c-metal/.local-r109-smoke-first/strip.png
+3a5c6f215fbd1929e01fd2d5d7523d6f88e00711b5b8d1713abb59d8faebdf2e  /Users/cyliu99/ComfyUI-Shared/input/ref_pilot_profile.png
+ad57f56c85df60feb2ad40a8946cb93138f549b2ea08205a6da2bc0e661eee5c  ./h3
+[h3-fl2va-center-crop] source=896x1152 crop=896x896+0+128 canvas=256x256
+[h3-dit-row-admission] packed=705 cap=1000 video=448 audio=74 text=119 image_cond=64
+denoise                      0/6
+denoise                      1/6
+denoise                      2/6
+denoise                      3/6
+denoise                      4/6
+denoise                      5/6
+denoise                      6/6
+       90.84 real        29.22 user        10.17 sys
+         28053618688  maximum resident set size
+         10364261184  peak memory footprint
+8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c  .local-r109-smoke-first/health.before.json
+8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c  .local-r109-smoke-first/health.after.json
+vm.swapusage: total = 66560.00M  used = 65378.06M  free = 1181.94M  (encrypted)
+vm.swapusage: total = 66560.00M  used = 65378.06M  free = 1181.94M  (encrypted)
+=== both ===
+{
+    "programs": [
+
+    ],
+    "stream_groups": [
+
+    ],
+    "streams": [
+        {
+            "codec_name": "h264",
+            "width": 256,
+            "height": 256,
+            "avg_frame_rate": "24/1",
+            "nb_read_frames": "22"
+        },
+        {
+            "codec_name": "aac",
+            "avg_frame_rate": "0/0",
+            "nb_read_frames": "29"
+        }
+    ]
+}
+298963523261993a275a66ba55c2ef273849f5c3110b1a6deb501b43b662b538  /Users/cyliu99/AI/wt-dot-h3c-metal/.local-r109-smoke-both/matched.mp4
+45f0a9bdd076b68f152a7c76a6af990b890a0027bf45226549b0935dcfb07468  /Users/cyliu99/AI/wt-dot-h3c-metal/.local-r109-smoke-both/strip.png
+3a5c6f215fbd1929e01fd2d5d7523d6f88e00711b5b8d1713abb59d8faebdf2e  /Users/cyliu99/ComfyUI-Shared/input/ref_pilot_profile.png
+ad57f56c85df60feb2ad40a8946cb93138f549b2ea08205a6da2bc0e661eee5c  ./h3
+[h3-fl2va-center-crop] source=896x1152 crop=896x896+0+128 canvas=256x256
+[h3-fl2va-center-crop] source=896x1152 crop=896x896+0+128 canvas=256x256
+[h3-dit-row-admission] packed=841 cap=1000 video=448 audio=74 text=191 image_cond=128
+denoise                      0/6
+denoise                      1/6
+denoise                      2/6
+denoise                      3/6
+denoise                      4/6
+denoise                      5/6
+denoise                      6/6
+      105.45 real        32.74 user        10.45 sys
+         29995794432  maximum resident set size
+         10662303824  peak memory footprint
+8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c  .local-r109-smoke-both/health.before.json
+8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c  .local-r109-smoke-both/health.after.json
+vm.swapusage: total = 66560.00M  used = 65378.06M  free = 1181.94M  (encrypted)
+vm.swapusage: total = 66560.00M  used = 65378.06M  free = 1181.94M  (encrypted)
