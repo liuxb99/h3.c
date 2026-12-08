@@ -943,7 +943,7 @@ static void h3_rgb_f32_to_u8_into(const float *rgb, size_t count,
 /* Low-memory streaming mux sink: each decoded frame window is quantized and
  * pushed straight into the running FFmpeg child, so neither the whole-clip
  * F32 RGB nor the whole-clip RGB24 buffer is ever resident. Enabled per call
- * with H3_STREAM_RGB when a resident decoder and an output path exist and no
+ * with H3_STREAM_RGB=1 when an output path exists and no
  * per-frame callback needs the full clip. */
 struct h3_av_sink {
     h3_ffmpeg_av_pipe *pipe;
@@ -2232,7 +2232,13 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
     audio = NULL;
     h3_memlog("after audio VAE decode");
     if (progress.cancelled) goto cleanup;
-    if (!preview_decoder && ctx->cache_enabled) {
+    const char *stream_rgb = getenv("H3_STREAM_RGB");
+    int want_stream_rgb = stream_rgb && !strcmp(stream_rgb, "1") &&
+                          params->output_path && *params->output_path &&
+                          !params->on_frame;
+    /* Standalone CLI does not enable the resident cache. Load the decoder
+     * here, not before denoise, to keep it out of the packed DiT peak. */
+    if (!preview_decoder && (ctx->cache_enabled || want_stream_rgb)) {
         h3_progress_emit(&progress, "video VAE load", 0, 36);
         preview_decoder = h3_acquire_video_decoder(
             ctx, decoder_key, vae_path, latent_h, latent_w,
@@ -2247,8 +2253,7 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
     }
     int output_width = 0, output_height = 0;
     int streamed = 0;
-    if (preview_decoder && params->output_path && *params->output_path &&
-        !params->on_frame && getenv("H3_STREAM_RGB")) {
+    if (want_stream_rgb) {
         av_sink.source_w = latent_w * H3_VAE_SPATIAL_RATIO;
         av_sink.source_h = latent_h * H3_VAE_SPATIAL_RATIO;
         av_sink.scale = av_sink.source_w != params->width ||
@@ -2267,6 +2272,8 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
             goto cleanup;
         }
         streamed = 1;
+        fprintf(stderr, "h3: streaming RGB directly to MP4 (%d frames)\n",
+                av_sink.frames_total);
     }
     h3_memlog("video VAE begin");
     int video_ok = streamed ?
@@ -2308,6 +2315,13 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
                           "cannot finalize streamed video"));
             goto cleanup;
         }
+        if (av_sink.frames_done != av_sink.frames_total) {
+            h3_set_error(ctx, "streamed %d of %d expected video frames",
+                         av_sink.frames_done, av_sink.frames_total);
+            goto cleanup;
+        }
+        fprintf(stderr, "h3: streamed RGB24 window peak %zu bytes\n",
+                av_sink.window_capacity);
         frames.frames = av_sink.frames_done;
         output_width = av_sink.out_w;
         output_height = av_sink.out_h;

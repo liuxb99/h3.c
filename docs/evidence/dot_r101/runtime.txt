@@ -1,0 +1,72 @@
+H3_STREAM_RGB=1
+3a5c6f215fbd1929e01fd2d5d7523d6f88e00711b5b8d1713abb59d8faebdf2e  /Users/cyliu99/ComfyUI-Shared/input/ref_pilot_profile.png
+967d2e1707bd037ab335afab216af4506bb74168fa8224222b5bf1f10bb221cd  ./h3
+41bb6e492a336b31877c98cd0476451b1c5d207148e1c1afb0cf45c6e9bf0597  /Users/cyliu99/AI/wt-dot-h3c-metal/.local-r101/rgb-1/matched.mp4
+a08231d1bbfdeaccd4e786b3e56b57deb279638027b4e0a7a7311dfa222d1e82  /Users/cyliu99/AI/wt-dot-h3c-metal/.local-r101/rgb-1/strip.png
+{
+    "programs": [
+
+    ],
+    "stream_groups": [
+
+    ],
+    "streams": [
+        {
+            "codec_name": "h264",
+            "width": 256,
+            "height": 256,
+            "avg_frame_rate": "24/1",
+            "nb_read_frames": "22"
+        },
+        {
+            "codec_name": "aac",
+            "avg_frame_rate": "0/0",
+            "nb_read_frames": "29"
+        }
+    ]
+}
+vm.swapusage: total = 66560.00M  used = 65426.06M  free = 1133.94M  (encrypted)
+vm.swapusage: total = 66560.00M  used = 65418.06M  free = 1141.94M  (encrypted)
+8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c  .local-r101/rgb-1/health.before.json
+8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c  .local-r101/rgb-1/health.after.json
+h3: streaming RGB directly to MP4 (22 frames)
+h3: streamed RGB24 window peak 3342336 bytes
+       89.05 real        28.08 user         9.85 sys
+         28118466560  maximum resident set size
+         10702738384  peak memory footprint
+[h3-packed-anchor-audit] step=5 sigma=0.333333343 n=6144 rms_ref=1.12870527 rms_in=0.577078018 rms_velocity=0.407765908 rms_x0=0.62664126 cos_input=0.0298256872 cos_x0_first=0.0328587682 cos_x0_shifted_ref=0.0281853658 cos_x0_last=0.062644142 rel_x0_l2=1.12771714
+H3_STREAM_RGB=0
+3a5c6f215fbd1929e01fd2d5d7523d6f88e00711b5b8d1713abb59d8faebdf2e  /Users/cyliu99/ComfyUI-Shared/input/ref_pilot_profile.png
+967d2e1707bd037ab335afab216af4506bb74168fa8224222b5bf1f10bb221cd  ./h3
+c96354815d4fe9fa5fbdeac0a687e3186072f5f7f9b327d497103b61a43af4d2  /Users/cyliu99/AI/wt-dot-h3c-metal/.local-r101/rgb-0/matched.mp4
+10743967014afcf693b69ac769e5ce408a08749bc97392e64ab8a2d58f8fe86f  /Users/cyliu99/AI/wt-dot-h3c-metal/.local-r101/rgb-0/strip.png
+{
+    "programs": [
+
+    ],
+    "stream_groups": [
+
+    ],
+    "streams": [
+        {
+            "codec_name": "h264",
+            "width": 256,
+            "height": 256,
+            "avg_frame_rate": "24/1",
+            "nb_read_frames": "22"
+        },
+        {
+            "codec_name": "aac",
+            "avg_frame_rate": "0/0",
+            "nb_read_frames": "29"
+        }
+    ]
+}
+vm.swapusage: total = 66560.00M  used = 65418.06M  free = 1141.94M  (encrypted)
+vm.swapusage: total = 66560.00M  used = 65418.06M  free = 1141.94M  (encrypted)
+8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c  .local-r101/rgb-0/health.before.json
+8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c  .local-r101/rgb-0/health.after.json
+       89.18 real        28.11 user        10.23 sys
+         28072247296  maximum resident set size
+          8697860664  peak memory footprint
+[h3-packed-anchor-audit] step=5 sigma=0.333333343 n=6144 rms_ref=1.12870527 rms_in=0.577060552 rms_velocity=0.408057164 rms_x0=0.626703445 cos_input=0.0298389191 cos_x0_first=0.0328798924 cos_x0_shifted_ref=0.0281378114 cos_x0_last=0.0626115413 rel_x0_l2=1.12773226

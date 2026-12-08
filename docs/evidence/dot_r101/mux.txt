@@ -1,0 +1,2 @@
+ok: incremental pipe mux is pixel- and sample-identical to the buffered mux
+PASS tests/test_stream_video_vae.c

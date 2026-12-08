@@ -1,0 +1,19 @@
+#!/bin/bash
+set -euo pipefail
+cd "$HOME/AI/wt-dot-h3c-metal"
+test "$(git branch --show-current)" = rd/dot-h3c-metal
+export H3_R83_WIDTH=256 H3_R83_HEIGHT=256 H3_R83_FRAMES=22
+export H3_PACKED_LORA_STAGE_REUSE=1 H3_PACKED_F32_STAGE_REUSE=1
+export H3_PACKED_METAL_TOKEN_PAIR=0 H3_PACKED_ANCHOR_AUDIT=1
+export H3_FL2VA_CENTER_CROP=1 H3_PACKED_ANCHOR_ZERO_DIAG=0
+export H3_PIKA_NATIVE_CLEAN_VELOCITY=1 H3_PIKA_TIME_SILU_FP32=1 H3_PIKA_GATE_BF16_PRODUCT=1
+export H3_DIT_F32_FINAL=1 H3_PIKA_RAW_HEAD_F32=1 H3_PIKA_RAW_HEAD_AUDIT=1
+export H3_FL2VA_NEUTRAL_VISION_DIAG=0
+unset H3_DIT_NATIVE_Q4K_DIAG H3_DUMP_DIR H3_VISION_AUDIT_DIR
+ROOT="${1:-$PWD/.local-r101}"
+mkdir "$ROOT"
+for flag in 1 0; do
+  export H3_STREAM_RGB="$flag"
+  export H3_R83_OUT="$ROOT/rgb-$flag"
+  bash docs/evidence/dot_r83/replay.sh
+done
