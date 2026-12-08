@@ -1257,22 +1257,27 @@ static int run_refiner_block(h3_dit *dit, const h3_dit_block *weight,
     SUBTAP(hidden, "resid");
     OP(h3_gpu_rms_norm_bf16(dit->gpu, norm, hidden, weight->norm2, rows,
                              HIDDEN, 1e-5f), "refiner MLP norm");
+    SUBTAP(norm, "norm2");
     snprintf(gname, sizeof gname, "%smlp.fc1.weight", npfx);
     if (dit->gguf && h3_dit_gguf_stage_is_metal(dit->gguf, gname)) {
         if (!dit_gguf_stage(dit, gname, norm, fc1, rows, error, error_size,
                             "refiner GGUF MLP input")) return 0;
     } else OP(h3_gpu_linear_bf16(dit->gpu, fc1, norm, weight->fc1, NULL, rows,
                            HIDDEN, FFN * 2), "refiner MLP input");
+    SUBTAP(fc1, "fc1");
     OP(h3_gpu_swiglu_bf16(dit->gpu, activated, fc1, rows, FFN),
        "refiner SwiGLU");
+    SUBTAP(activated, "activated");
     snprintf(gname, sizeof gname, "%smlp.fc2.weight", npfx);
     if (dit->gguf && h3_dit_gguf_stage_is_metal(dit->gguf, gname)) {
         if (!dit_gguf_stage(dit, gname, activated, branch, rows, error,
                             error_size, "refiner GGUF MLP output")) return 0;
     } else OP(h3_gpu_linear_bf16(dit->gpu, branch, activated, weight->fc2, NULL,
                            rows, FFN, HIDDEN), "refiner MLP output");
+    SUBTAP(branch, "fc2");
     OP(h3_gpu_add_bf16(dit->gpu, hidden, hidden, branch, rows * HIDDEN),
        "refiner MLP residual");
+    SUBTAP(hidden, "output");
 #undef OP
     return 1;
 }
@@ -2966,7 +2971,12 @@ static void refine_dump(h3_dit *dit, const h3_gpu_tensor *tensor,
                         const char *tag) {
     if (!dit->dump_active || !tensor) return;
     if (!h3_gpu_submit(dit->gpu)) return;
-    dit_dump_gpu(dit, tensor, tag, (uint32_t)dit->text_rows, HIDDEN);
+    size_t n = h3_gpu_tensor_elements(tensor);
+    uint32_t rows = (uint32_t)dit->text_rows;
+    uint32_t cols = HIDDEN;
+    if (tag[0] == 'r' && tag[1] == 'b' && rows && n % rows == 0)
+        cols = (uint32_t)(n / rows);
+    dit_dump_gpu(dit, tensor, tag, rows, cols);
     (void)h3_gpu_begin(dit->gpu);
 }
 

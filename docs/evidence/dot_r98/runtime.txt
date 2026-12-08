@@ -1,0 +1,38 @@
+{
+    "programs": [
+
+    ],
+    "stream_groups": [
+
+    ],
+    "streams": [
+        {
+            "codec_name": "h264",
+            "width": 256,
+            "height": 256,
+            "avg_frame_rate": "24/1",
+            "nb_read_frames": "22"
+        },
+        {
+            "codec_name": "aac",
+            "avg_frame_rate": "0/0",
+            "nb_read_frames": "29"
+        }
+    ]
+}
+.local-r98-refiner-contract/engine.log:       89.71 real        28.61 user         9.57 sys
+.local-r98-refiner-contract/engine.log:         28134604800  maximum resident set size
+.local-r98-refiner-contract/engine.log:          8682087880  peak memory footprint
+.local-r98-refiner-contract/refiner.time:        3.76 real         2.95 user         0.08 sys
+.local-r98-refiner-contract/refiner.time:           287817728  maximum resident set size
+.local-r98-refiner-contract/refiner.time:           277824136  peak memory footprint
+e8b45af2d62d86ecd75e0011a2566ce613e69812368ed1dd9f6c0a29d63ca3e9 matched.mp4
+008c3b378a10906ef7fd8ee129c6a8349a7efc2d4b890d3d5d4db67976cd0215 strip.png
+8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c  .local-r98-refiner-contract/health.before.json
+8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c  .local-r98-refiner-contract/health.after.json
+vm.swapusage: total = 66560.00M  used = 65442.06M  free = 1117.94M  (encrypted)
+vm.swapusage: total = 66560.00M  used = 65442.06M  free = 1117.94M  (encrypted)
+2026-12-08T00:01:40Z free=94 health=1 rss_kib=17851696 elapsed=80
+2026-12-08T00:01:46Z free=94 health=1 rss_kib=17844976 elapsed=86
+485b8c6f12c77e3e03057f9ae92f6873d1b29fb57ad420040f8f0d4bd383270a default.probe
+e9c6bfaf8f3fff7de763eeab3d16607054fa44f02908d67b989851e89b52f241 refiner.probe
