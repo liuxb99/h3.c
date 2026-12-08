@@ -1,0 +1,1 @@
+[h3-dit-row-admission] packed=41805 cap=43500 video=37296 audio=414 text=2079 image_cond=2016

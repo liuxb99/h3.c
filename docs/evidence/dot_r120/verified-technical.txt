@@ -1,0 +1,4 @@
+h3 profile: H3 DiT                   Pika renoise denoise wall=2282.822s encode=488.621s wait= 427.532s root-gpu=365.268s peak=  5.937GiB alloc=  1.538GiB submissions=131712 direct=66366 linear=0 conv=0 attention=65400
+     2435.79 real      1431.23 user        62.89 sys
+         31743066112  maximum resident set size
+         11346863112  peak memory footprint
