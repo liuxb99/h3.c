@@ -1,0 +1,46 @@
+PRODUCED; visual review pending
+0
+3a5c6f215fbd1929e01fd2d5d7523d6f88e00711b5b8d1713abb59d8faebdf2e  /Users/cyliu99/ComfyUI-Shared/input/ref_pilot_profile.png
+15b1a3d771c8f998e079bb9f4b5c5e96a6f9c906021ffd7f14f63b491171b5c4  ./.local-r114-bin/h3
+8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c  .local-r115-smoke-mapped124/health.before.json
+8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c  .local-r115-smoke-mapped124/health.after.json
+vm.swapusage: total = 66560.00M  used = 65346.06M  free = 1213.94M  (encrypted)
+vm.swapusage: total = 66560.00M  used = 65346.06M  free = 1213.94M  (encrypted)
+[h3-dit-row-admission] packed=3101 cap=3400 video=2368 audio=414 text=191 image_cond=128
+denoise                      0/6   ggml_metal_log_allocated_size: allocated buffer, size =    21.55 MiB, (23175.02 / 110100.48)
+denoise                      1/6   ggml_metal_log_allocated_size: allocated buffer, size =    21.55 MiB, (23178.16 / 110100.48)
+denoise                      2/6   ggml_metal_log_allocated_size: allocated buffer, size =    21.55 MiB, (23178.16 / 110100.48)
+denoise                      3/6   ggml_metal_log_allocated_size: allocated buffer, size =    21.55 MiB, (23178.16 / 110100.48)
+denoise                      4/6   ggml_metal_log_allocated_size: allocated buffer, size =    21.55 MiB, (23178.16 / 110100.48)
+denoise                      5/6   ggml_metal_log_allocated_size: allocated buffer, size =    21.55 MiB, (23178.16 / 110100.48)
+denoise                      6/6
+h3 profile: H3 DiT                   Pika renoise denoise wall= 141.560s encode= 34.591s wait=   8.601s root-gpu=  3.464s peak=  0.835GiB alloc=  1.538GiB submissions=11112 direct=6066 linear=0 conv=0 attention=5100
+[h3-ggml-mm] calls=19208 cache_misses=1208 slots=4
+[h3-ggml-mm-residency] mapped_slots=1208 copied_bytes=0
+      157.88 real       104.80 user        14.31 sys
+         30215192576  maximum resident set size
+         10729724200  peak memory footprint
+{
+    "programs": [
+
+    ],
+    "stream_groups": [
+
+    ],
+    "streams": [
+        {
+            "codec_name": "h264",
+            "width": 256,
+            "height": 256,
+            "avg_frame_rate": "24/1",
+            "nb_read_frames": "124"
+        },
+        {
+            "codec_name": "aac",
+            "avg_frame_rate": "0/0",
+            "nb_read_frames": "162"
+        }
+    ]
+}
+8c544fc97ffba300e36b095a9e3a09053fe14f97b27c3d06c553059a57c1454e  /Users/cyliu99/AI/wt-dot-h3c-metal/.local-r115-smoke-mapped124/matched.mp4
+2e3b51d367da7024b1676a2ed5ceac77fa3485a45df51a0cff26fcd8e7f0a0ee  /Users/cyliu99/AI/wt-dot-h3c-metal/.local-r115-smoke-mapped124/strip.png
