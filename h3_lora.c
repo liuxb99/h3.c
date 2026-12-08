@@ -326,7 +326,7 @@ int h3_lora_apply(const h3_lora *lora, h3_gpu *gpu, h3_gpu_tensor *weight,
 
 enum { TILE=192, BAND=512 };
 struct h3_lora_projection {
-    float *a, *z, *bband, *dy;
+    float *a, *z, *bband, *dy, *b_f32;
     uint16_t *b;
     uint64_t rows, cols, rank;
     float strength;
@@ -334,7 +334,7 @@ struct h3_lora_projection {
 
 void h3_lora_projection_free(h3_lora_projection *p) {
     if (!p) return;
-    free(p->a); free(p->b); free(p->z); free(p->bband); free(p->dy); free(p);
+    free(p->a); free(p->b); free(p->z); free(p->bband); free(p->dy); free(p->b_f32); free(p);
 }
 
 h3_lora_projection *h3_lora_projection_open(const h3_lora *lora,
@@ -362,6 +362,21 @@ h3_lora_projection *h3_lora_projection_open(const h3_lora *lora,
         goto error_out;
     }
     if (h3_st_read_data(&lora->header,target->b,p->b,bytes,error,error_size)!=1) goto error_out;
+    const char *cache_b = getenv("H3_PACKED_LORA_B_CACHE");
+    const size_t n = bytes/sizeof(*p->b);
+    /* Limit one active projection to 40 MiB of widened adapter B.
+     * Never expand the packed base weight, and release cached B with
+     * the projection (at most two projections in a tiled MLP). */
+    if (cache_b && !strcmp(cache_b,"1") && n <= (40u<<20)/sizeof(float)) {
+        p->b_f32=malloc(n*sizeof(*p->b_f32));
+        if (!p->b_f32) {
+            fail(error,error_size,"%s: cannot allocate bounded adapter B cache",weight_name);
+            goto error_out;
+        }
+        for (size_t i=0; i<n; ++i) p->b_f32[i]=to_f32(p->b[i]);
+        free(p->b); p->b=NULL;
+        free(p->bband); p->bband=NULL;
+    }
     p->rows=rows; p->cols=cols; p->rank=rank; p->strength=lora->strength;
     return p;
 error_out:
@@ -388,9 +403,14 @@ int h3_lora_projection_apply(h3_lora_projection *p, const char *weight_name,
                     1.f,x+pos*cols,(int)cols,a,(int)cols,0.f,z,(int)rank);
         for (size_t row=0;row<rows;row+=BAND) {
             const int k=(rows-row<BAND)?(int)(rows-row):BAND;
-            for (size_t j=0;j<(size_t)k*rank;++j) bband[j]=to_f32(b[row*rank+j]);
+            const float *weights;
+            if (p->b_f32) weights=p->b_f32+row*rank;
+            else {
+                for (size_t j=0;j<(size_t)k*rank;++j) bband[j]=to_f32(b[row*rank+j]);
+                weights=bband;
+            }
             cblas_sgemm(CblasRowMajor,CblasNoTrans,CblasTrans,m,k,(int)rank,
-                        p->strength,z,(int)rank,bband,(int)rank,0.f,dy,k);
+                        p->strength,z,(int)rank,weights,(int)rank,0.f,dy,k);
             for (int tr=0;tr<m;++tr) for (int c=0;c<k;++c) {
                 const float update=dy[(size_t)tr*(size_t)k+(size_t)c];
                 if (!isfinite(update)) {

@@ -1,0 +1,77 @@
+blocks.0.attn.qkv_proj.weight rows=21504 cols=5376 reps=12 exact=yes init0=0.004615 init1=0.006193 median0=0.010106 median1=0.009860
+blocks.0.mlp.fc1.weight rows=28672 cols=5376 reps=12 exact=yes init0=0.000574 init1=0.000959 median0=0.009494 median1=0.009534
+blocks.0.mlp.fc2.weight rows=5376 cols=14336 reps=12 exact=yes init0=0.000529 init1=0.000454 median0=0.002652 median1=0.002616
+        0.87 real         0.57 user         0.02 sys
+           151060480  maximum resident set size
+           146932312  peak memory footprint
+=== .local-r110-block-tiled ===
+PRODUCED: one real DiT block only; no video
+1
+3a5c6f215fbd1929e01fd2d5d7523d6f88e00711b5b8d1713abb59d8faebdf2e  /Users/cyliu99/ComfyUI-Shared/input/ref_pilot_profile.png
+075d89f33f4a8930ab961bd914751dd3ee1d2e398aaaa44c7ea17062c247ada4  ./h3
+8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c  .local-r110-block-tiled/health.before.json
+8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c  .local-r110-block-tiled/health.after.json
+vm.swapusage: total = 66560.00M  used = 65378.06M  free = 1181.94M  (encrypted)
+vm.swapusage: total = 66560.00M  used = 65378.06M  free = 1181.94M  (encrypted)
+[h3-dit-row-admission] packed=39781 cap=40000 video=37296 audio=414 text=1063 image_cond=1008
+denoise                      0/6   [h3-packed-block-probe] stage=input rows=39781 rss=18467717120 footprint=4600166536
+[h3-packed-block-probe] stage=qkv rows=39781 rss=20622901248 footprint=5004656288
+[h3-packed-block-probe] stage=sdpa rows=39781 rss=20623212544 footprint=5026332320
+[h3-packed-block-probe] stage=out_proj rows=39781 rss=21056454656 footprint=5441716208
+[h3-packed-mlp-tile] rows=39781 tile=192 bf16_tmp=16515072 untiled=3421802496 bytes
+[h3-packed-block-probe] stage=fc1_swiglu_fc2_tiled rows=39781 rss=21078474752 footprint=5463539720
+[h3-packed-block-probe] stage=residual rows=39781 rss=21067464704 footprint=5452529672
+[h3-packed-block-probe] row=0 rms=245.87064 fnv64=c47ce7cdf1a5e6e0
+[h3-packed-block-probe] row=19890 rms=151.82368 fnv64=70932b69b202a3c8
+[h3-packed-block-probe] row=39780 rms=152.25069 fnv64=81bb37b95e862ca7
+[h3-packed-block-probe] complete; stopped before block 1
+h3 profile: H3 DiT                   Pika renoise denoise wall=  15.862s encode=  1.390s wait=   1.367s root-gpu=  1.112s peak=  5.703GiB alloc=  0.005GiB submissions=425 direct=214 linear=0 conv=0 attention=208
+       35.31 real        17.15 user        11.63 sys
+         23364681728  maximum resident set size
+          8965612352  peak memory footprint
+=== .local-r110-smoke-both ===
+PRODUCED; visual review pending
+0
+3a5c6f215fbd1929e01fd2d5d7523d6f88e00711b5b8d1713abb59d8faebdf2e  /Users/cyliu99/ComfyUI-Shared/input/ref_pilot_profile.png
+075d89f33f4a8930ab961bd914751dd3ee1d2e398aaaa44c7ea17062c247ada4  ./h3
+8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c  .local-r110-smoke-both/health.before.json
+8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c  .local-r110-smoke-both/health.after.json
+vm.swapusage: total = 66560.00M  used = 65378.06M  free = 1181.94M  (encrypted)
+vm.swapusage: total = 66560.00M  used = 65378.06M  free = 1181.94M  (encrypted)
+[h3-dit-row-admission] packed=841 cap=1000 video=448 audio=74 text=191 image_cond=128
+denoise                      0/6
+[h3-packed-mlp-tile] rows=841 tile=192 bf16_tmp=16515072 untiled=72339456 bytes
+denoise                      1/6
+denoise                      2/6
+denoise                      3/6
+denoise                      4/6
+denoise                      5/6
+denoise                      6/6
+h3 profile: H3 DiT                   Pika renoise denoise wall=  99.670s encode= 13.622s wait=   2.182s root-gpu=  0.411s peak=  0.835GiB alloc=  1.538GiB submissions=3912 direct=2466 linear=0 conv=0 attention=1500
+      113.22 real        43.78 user        13.75 sys
+         30000463872  maximum resident set size
+         10663123240  peak memory footprint
+{
+    "programs": [
+
+    ],
+    "stream_groups": [
+
+    ],
+    "streams": [
+        {
+            "codec_name": "h264",
+            "width": 256,
+            "height": 256,
+            "avg_frame_rate": "24/1",
+            "nb_read_frames": "22"
+        },
+        {
+            "codec_name": "aac",
+            "avg_frame_rate": "0/0",
+            "nb_read_frames": "29"
+        }
+    ]
+}
+c102ae4cb54b0e578f6a81e1dbc237791fc84c758c98374854d3ffa5656b8563  /Users/cyliu99/AI/wt-dot-h3c-metal/.local-r110-smoke-both/matched.mp4
+773088276c0b0728a927303d3bde3e863d21f96b9715f83d65fb2f8f4e7c17cf  /Users/cyliu99/AI/wt-dot-h3c-metal/.local-r110-smoke-both/strip.png
