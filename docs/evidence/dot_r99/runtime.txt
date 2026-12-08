@@ -1,0 +1,63 @@
+.local-r99-normal
+{
+    "programs": [
+
+    ],
+    "stream_groups": [
+
+    ],
+    "streams": [
+        {
+            "codec_name": "h264",
+            "width": 256,
+            "height": 256,
+            "avg_frame_rate": "24/1",
+            "nb_read_frames": "22"
+        },
+        {
+            "codec_name": "aac",
+            "avg_frame_rate": "0/0",
+            "nb_read_frames": "29"
+        }
+    ]
+}
+       89.66 real        28.65 user         9.66 sys
+         28128444416  maximum resident set size
+          8658282072  peak memory footprint
+090c2d1c6bde1aef58fb50baed4069175a5a1a1e14376d9c9ca314a6432a3485 matched.mp4
+2c1a7c609772b4c279dc0c5d717c59d83ae63b82ec4b989b9371339372921562 strip.png
+8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c  .local-r99-normal/health.after.json
+vm.swapusage: total = 66560.00M  used = 65442.06M  free = 1117.94M  (encrypted)
+.local-r99-neutral
+{
+    "programs": [
+
+    ],
+    "stream_groups": [
+
+    ],
+    "streams": [
+        {
+            "codec_name": "h264",
+            "width": 256,
+            "height": 256,
+            "avg_frame_rate": "24/1",
+            "nb_read_frames": "22"
+        },
+        {
+            "codec_name": "aac",
+            "avg_frame_rate": "0/0",
+            "nb_read_frames": "29"
+        }
+    ]
+}
+       89.83 real        28.75 user        10.16 sys
+         28111208448  maximum resident set size
+          8653366632  peak memory footprint
+b81a6371a336a3239042cc5c6285936b1b245e6d18f96abff010a7737fa9195b matched.mp4
+a67b3d7ae6720b2d1d48c16d005c03f53324c020410cad83f2f105bbf7a2a6ea strip.png
+8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c  .local-r99-neutral/health.after.json
+vm.swapusage: total = 66560.00M  used = 65442.06M  free = 1117.94M  (encrypted)
+        1.38 real         1.30 user         0.11 sys
+           524058624  maximum resident set size
+                   0  average shared memory size

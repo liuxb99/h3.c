@@ -168,6 +168,11 @@ static int h3_center_crop_keyframe(int ref2va) {
     return !ref2va && mode && !strcmp(mode,"1");
 }
 
+static int h3_neutral_vision_probe(int ref2va) {
+    const char *env=getenv("H3_FL2VA_NEUTRAL_VISION_DIAG");
+    return !ref2va && env && !strcmp(env, "1");
+}
+
 static char *h3_conditioning_key(const char *prompt, const h3_params *params,
                                  int render_width, int render_height,
                                  int ref2va) {
@@ -184,6 +189,8 @@ static char *h3_conditioning_key(const char *prompt, const h3_params *params,
         !h3_key_append(&key, "|native-keyframe-posterior-seed42-f16-v1")) goto failed;
     if (h3_center_crop_keyframe(ref2va) &&
         !h3_key_append(&key,"|fl2va-center-crop-source-first-v1")) goto failed;
+    if (h3_neutral_vision_probe(ref2va) &&
+        !h3_key_append(&key,"|fl2va-zero-tower-output-diagnostic-v1")) goto failed;
     for (size_t index = 0; index < params->reference_count; index++) {
         const h3_reference *reference = &params->references[index];
         if (!h3_key_append(&key, "|ref=%d:%d", reference->kind,
@@ -1803,6 +1810,16 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
                         &vision_outputs[vision_cursor], detail, sizeof(detail))) {
                     h3_set_error(ctx, "%s", detail);
                     goto cleanup;
+                }
+                if (h3_neutral_vision_probe(ref2va)) {
+                    h3_vision_output *v = &vision_outputs[vision_cursor];
+                    size_t bytes = v->tokens * H3_VISION_OUTPUT_WIDTH *
+                                   sizeof(*v->merged);
+                    memset(v->merged, 0, bytes);
+                    for (unsigned j=0; j<H3_VISION_DEEPSTACKS; j++)
+                        memset(v->deepstack[j], 0, bytes);
+                    fprintf(stderr, "[h3-vision-diag] neutralized tower features for %zu rows; token positions and VAE anchor retained\n",
+                            v->tokens);
                 }
                 if (ref2va)
                     presentations[reference_index].vision =

@@ -67,6 +67,32 @@ static void free_tensor(h3_gpu_tensor **tensor) {
     *tensor = NULL;
 }
 
+/* Opt-in bounded developer trace of a single visual input. Never overwrite
+ * an existing tap; two-image callers should omit this fixture-only control. */
+static void vision_audit(const char *label, const void *data, size_t count,
+                         size_t element_bytes) {
+    const char *dir = getenv("H3_VISION_AUDIT_DIR");
+    if (!dir || !*dir || !data || !element_bytes ||
+        count > (size_t)(2u << 20) / element_bytes) return;
+    char path[1024];
+    int len = snprintf(path, sizeof(path), "%s/%s.raw", dir, label);
+    if (len <= 0 || (size_t)len >= sizeof(path)) return;
+    FILE *f = fopen(path, "wbx");
+    if (!f) return;
+    int ok = fwrite(data, element_bytes, count, f) == count;
+    if (fclose(f) != 0) ok = 0;
+    if (!ok) fprintf(stderr, "h3: incomplete vision audit tap %s\n", label);
+}
+
+static void vision_audit_tensor(const char *label, h3_gpu_tensor *t,
+                                size_t count) {
+    if (!getenv("H3_VISION_AUDIT_DIR") || count > (1u << 20)) return;
+    uint16_t *v = malloc(count * sizeof(*v));
+    if (v && h3_gpu_tensor_read_bf16(t, v, count))
+        vision_audit(label, v, count, sizeof(*v));
+    free(v);
+}
+
 static void debug_tensor(const char *label, const h3_gpu_tensor *tensor,
                          size_t elements) {
     if (!getenv("H3_DEBUG_VISION") || !tensor) return;
@@ -484,6 +510,20 @@ int h3_vision_encode_bf16(const char *weight_directory,
         goto failed;
     }
     prepare_rope((int)grid_h, (int)grid_w, rope_cos_data, rope_sin_data);
+    const uint32_t input_shape[] = {(uint32_t)frames, (uint32_t)height,
+                                    (uint32_t)width};
+    vision_audit("shape_le_u32", input_shape, 3, sizeof(*input_shape));
+    vision_audit("pixels_le_f32", pixels,
+                 (size_t)frames * 3 * (size_t)height * (size_t)width,
+                 sizeof(*pixels));
+    vision_audit("patches_le_bf16", patch_data, patch_elements,
+                 sizeof(*patch_data));
+    vision_audit("position_le_bf16", position_data, hidden_elements,
+                 sizeof(*position_data));
+    vision_audit("rope_cos_le_bf16", rope_cos_data,
+                 (size_t)rows * VISION_ROPE_HALF, sizeof(*rope_cos_data));
+    vision_audit("rope_sin_le_bf16", rope_sin_data,
+                 (size_t)rows * VISION_ROPE_HALF, sizeof(*rope_sin_data));
     free(position_table); position_table = NULL;
     free_tensor(&position_weight);
 
@@ -532,6 +572,7 @@ int h3_vision_encode_bf16(const char *weight_directory,
     free_tensor(&patches); free_tensor(&position);
     free_tensor(&patch_w); free_tensor(&patch_b);
     debug_tensor("patch+position", hidden, hidden_elements);
+    vision_audit_tensor("patch_plus_pos_le_bf16", hidden, hidden_elements);
 
     h3_gpu_tensor *norm = h3_gpu_tensor_new_bf16(gpu, hidden_elements);
     h3_gpu_tensor *qkv = h3_gpu_tensor_new_bf16(gpu, hidden_elements * 3);
@@ -601,6 +642,16 @@ int h3_vision_encode_bf16(const char *weight_directory,
             ok = h3_gpu_tensor_read_bf16(
                 deepstack[index], output->deepstack[index], output_elements);
         if (ok) ok = h3_gpu_get_stats(gpu, &output->gpu_stats);
+        if (ok && getenv("H3_VISION_AUDIT_DIR")) {
+            vision_audit("merged_le_bf16", output->merged, output_elements,
+                         sizeof(*output->merged));
+            for (unsigned j = 0; j < H3_VISION_DEEPSTACKS; j++) {
+                char label[64];
+                snprintf(label, sizeof(label), "deep%u_le_bf16", j);
+                vision_audit(label, output->deepstack[j], output_elements,
+                             sizeof(*output->deepstack[j]));
+            }
+        }
         if (!ok && (!error || !*error))
             fail(error, error_size, "cannot read Qwen vision output");
         if (ok) {
