@@ -1,0 +1,18 @@
+e239e4b0fd3de49834cec67031a44796ca465abc
+afb7f5e496ddd6c3b2de5dc6b33cd457cc15dedde54645fc049286ce587380d0  .local-r112-ggml/probe
+3aa5c4fc47ca7b9402f683a549559462b3c7aab68c1c77e5e90f85d27b9608ed  /Users/cyliu99/tools/stable-diffusion.cpp/build/ggml/src/ggml-metal/libggml-metal.a
+blocks.0.attn.qkv_proj.weight tokens=192 k=5376 n=21504 packed=22579200 legacy_ms=15.0520 legacy_device_ms=14.8554 ggml_ms=1.5660 relative_l2=0.000405748774 max_abs=0.014421463 bf16_mismatch=603050/4128768
+blocks.0.attn.out_proj.weight tokens=192 k=7168 n=5376 packed=7526400 legacy_ms=4.6980 legacy_device_ms=4.5155 ggml_ms=0.7400 relative_l2=0.000406816997 max_abs=0.0120429993 bf16_mismatch=150932/1032192
+blocks.0.mlp.fc1.weight tokens=192 k=5376 n=28672 packed=30105600 legacy_ms=19.9290 legacy_device_ms=19.7401 ggml_ms=1.9530 relative_l2=0.000406360658 max_abs=0.0162811279 bf16_mismatch=804550/5505024
+blocks.0.mlp.fc2.weight tokens=192 k=14336 n=5376 packed=15052800 legacy_ms=9.2870 legacy_device_ms=9.0990 ggml_ms=1.1750 relative_l2=0.000405862731 max_abs=0.0230789185 bf16_mismatch=149904/1032192
+free=95 health=8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c rss_kib=32
+8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c
+8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c
+vm.swapusage: total = 66560.00M  used = 65362.06M  free = 1197.94M  (encrypted)
+vm.swapusage: total = 66560.00M  used = 65362.06M  free = 1197.94M  (encrypted)
+ggml_metal_device_init: GPU name:   MTL0 (Apple M5 Max)
+ggml_metal_init: found device: Apple M5 Max
+ggml_metal_init: picking default device: Apple M5 Max
+        0.97 real         0.06 user         0.12 sys
+           301809664  maximum resident set size
+           385745880  peak memory footprint
