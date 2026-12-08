@@ -102,7 +102,9 @@ enum { H3_MM_SLOTS = 4 };
 typedef struct {
     const h3_gguf_metal_weight *weight;
     struct ggml_context *ctx;
-    ggml_backend_buffer_t buffer, packed_view;
+    ggml_backend_buffer_t buffer, packed_view, output_view;
+    void *output_pages;
+    size_t output_span;
     struct ggml_tensor *x, *y;
     struct ggml_cgraph *graph;
     int rows;
@@ -117,6 +119,9 @@ struct h3_gguf_metal_ctx {
     uint64_t mm_tick, mm_calls, mm_misses;
     int use_ref_mm, use_ref_mm_mapped;
     uint64_t mm_mapped, mm_copied_bytes;
+    uint64_t mm_output_view_calls, mm_output_view_bytes;
+    const float *mm_output_view;
+    int use_ref_mm_output_view;
     unsigned ab_seen;
 #endif
     h3_gguf_metal_dispatch_time last_dispatch;
@@ -243,6 +248,8 @@ h3_gguf_metal_ctx *h3_gguf_metal_ctx_create(const char *shaders_source_path,
         ctx->use_ref_mm = mm && !strcmp(mm,"1");
         const char *mapped=getenv("H3_GGUF_GGML_MAPPED");
         ctx->use_ref_mm_mapped=ctx->use_ref_mm && mapped && !strcmp(mapped,"1");
+        const char *view=getenv("H3_GGUF_GGML_OUTPUT_VIEW");
+        ctx->use_ref_mm_output_view=ctx->use_ref_mm && view && !strcmp(view,"1");
 #endif
         if (use_tok2) fprintf(stderr,"[h3-packed-iq1s-token-pair] two tokens per simdgroup dispatch\n");
         ctx->pipe_oracle = pipe_oracle;
@@ -286,6 +293,8 @@ void h3_gguf_metal_release_stage_input(h3_gguf_metal_ctx *ctx) {
 static void ref_mm_slot_free(h3_mm_slot *s) {
     if (s->buffer) ggml_backend_buffer_free(s->buffer);
     if (s->packed_view) ggml_backend_buffer_free(s->packed_view);
+    if (s->output_view) ggml_backend_buffer_free(s->output_view);
+    free(s->output_pages);
     if (s->ctx) ggml_free(s->ctx);
     memset(s,0,sizeof *s);
 }
@@ -321,6 +330,23 @@ static int ref_mm_ensure_slot(h3_gguf_metal_ctx *ctx, h3_mm_slot *s,
             return 0;
         ggml_backend_buffer_set_usage(s->packed_view,GGML_BACKEND_BUFFER_USAGE_WEIGHTS);
     }
+    if (ctx->use_ref_mm_output_view) {
+        /* All GGML Metal buffer types advertise non-host to generic schedulers,
+           even the explicit mapped view. Own the host pages ourselves rather
+           than treating an opaque backend address as a CPU pointer. */
+        const long page=sysconf(_SC_PAGESIZE);
+        const size_t bytes=ggml_nbytes(s->y);
+        if (page<=0 || !bytes || bytes>SIZE_MAX-(size_t)page+1) return 0;
+        s->output_span=(bytes+(size_t)page-1)/(size_t)page*(size_t)page;
+        if (posix_memalign(&s->output_pages,(size_t)page,s->output_span))
+            return 0;
+        ggml_backend_dev_t dev=ggml_backend_get_device(ctx->ref_mm);
+        s->output_view=ggml_backend_dev_buffer_from_host_ptr(
+            dev,s->output_pages,s->output_span,bytes);
+        if (!s->output_view || ggml_backend_tensor_alloc(
+                s->output_view,s->y,s->output_pages)!=GGML_STATUS_SUCCESS)
+            return 0;
+    }
     s->buffer=ggml_backend_alloc_ctx_tensors(s->ctx,ctx->ref_mm);
     if (!s->buffer) return 0;
     if (!s->packed_view) {
@@ -339,6 +365,10 @@ static int ref_mm_ensure_slot(h3_gguf_metal_ctx *ctx, h3_mm_slot *s,
 void h3_gguf_metal_ctx_destroy(h3_gguf_metal_ctx *ctx) {
 #ifdef H3_EXPERIMENT_GGML_MM
     if (ctx && ctx->ref_mm) {
+        if (ctx->use_ref_mm_output_view)
+            fprintf(stderr,"[h3-ggml-mm-output-view] borrowed_calls=%llu internal_readback_bytes_elided=%llu\n",
+                    (unsigned long long)ctx->mm_output_view_calls,
+                    (unsigned long long)ctx->mm_output_view_bytes);
         fprintf(stderr,"[h3-ggml-mm] calls=%llu cache_misses=%llu slots=%d\n",
                 (unsigned long long)ctx->mm_calls,
                 (unsigned long long)ctx->mm_misses,H3_MM_SLOTS);
@@ -685,6 +715,10 @@ static float *h3_gm_oracle_expand(uint32_t ggml_type, const char *name,
 static int ref_mm_product(h3_gguf_metal_ctx *ctx, const h3_gguf_metal_weight *w,
                           const float *x, int tokens, float *dst,
                           char *error, size_t error_size) {
+    if (ctx->use_ref_mm_output_view && getenv("H3_GGUF_GGML_AB")) {
+        h3_gm_err(error,error_size,"GGML output view cannot share live A/B recursion");
+        return 0;
+    }
     if (w->nbytes > 40u*1024u*1024u || w->k > 32768 || w->n > 32768) {
         h3_gm_err(error,error_size,"GGML MM exceeds guarded slot limits"); return 0;
     }
@@ -711,6 +745,19 @@ static int ref_mm_product(h3_gguf_metal_ctx *ctx, const h3_gguf_metal_weight *w,
     s->age=++ctx->mm_tick;
     const size_t in_bytes=(size_t)w->k*tokens*sizeof(float);
     const size_t out_count=(size_t)w->n*tokens;
+    const size_t out_bytes=out_count*sizeof(float);
+    const float *view=NULL;
+    if (ctx->use_ref_mm_output_view) {
+        if (!s->output_view || !s->output_pages ||
+            s->y->buffer!=s->output_view || s->y->data!=s->output_pages ||
+            s->y->type!=GGML_TYPE_F32 || !ggml_is_contiguous(s->y) ||
+            s->y->ne[0]!=w->n || s->y->ne[1]!=s->rows ||
+            ggml_nbytes(s->y)<out_bytes || s->output_span<out_bytes) {
+            h3_gm_err(error,error_size,"GGML output view lost its owned F32 span");
+            return 0;
+        }
+        view=(const float *)s->output_pages;
+    }
     ggml_backend_tensor_set(s->x,x,0,in_bytes);
     if (tokens<s->rows) {
         const size_t tail=(size_t)w->k*(s->rows-tokens)*sizeof(float);
@@ -725,12 +772,12 @@ static int ref_mm_product(h3_gguf_metal_ctx *ctx, const h3_gguf_metal_weight *w,
         ggml_backend_tensor_set(s->x,zeros,in_bytes,tail);
         if (!reusable) free(zeros);
     }
-    if (ctx->out_capacity<out_count) {
+    if (!view && ctx->out_capacity<out_count) {
         [ctx->out_buffer release];
         ctx->out_buffer=[ctx->device newBufferWithLength:out_count*sizeof(float) options:0];
         ctx->out_capacity=ctx->out_buffer?out_count:0;
     }
-    if (!ctx->out_buffer) {
+    if (!view && !ctx->out_buffer) {
         h3_gm_err(error,error_size,"GGML MM output scratch allocation failed"); return 0;
     }
     const double submit=ctx->timing?gguf_walltime():0;
@@ -739,7 +786,13 @@ static int ref_mm_product(h3_gguf_metal_ctx *ctx, const h3_gguf_metal_weight *w,
     }
     if (ctx->timing) ctx->last_dispatch=(h3_gguf_metal_dispatch_time){
         .setup_s=submit-t,.wait_s=gguf_walltime()-submit,.device_s=0,.device_valid=0};
-    ggml_backend_tensor_get(s->y,ctx->out_buffer.contents,0,out_count*sizeof(float));
+    if (view) {
+        /* graph_compute above synchronizes. The caller must finish reading
+           before reentering the dispatcher, which can replace this graph. */
+        ctx->mm_output_view=view;
+        ++ctx->mm_output_view_calls;
+        ctx->mm_output_view_bytes+=out_bytes;
+    } else ggml_backend_tensor_get(s->y,ctx->out_buffer.contents,0,out_bytes);
     if (getenv("H3_GGUF_GGML_AB") && strstr(w->name,"diffusion_model.blocks.0.")) {
         const char *ops[]={"attn.qkv_proj.weight","attn.out_proj.weight","mlp.fc1.weight","mlp.fc2.weight"};
         for (unsigned i=0;i<sizeof ops/sizeof *ops;++i) {
@@ -775,7 +828,7 @@ static int ref_mm_product(h3_gguf_metal_ctx *ctx, const h3_gguf_metal_weight *w,
             break;
         }
     }
-    if (dst) memcpy(dst,ctx->out_buffer.contents,out_count*sizeof(float));
+    if (dst) memcpy(dst,view ? view : ctx->out_buffer.contents,out_bytes);
     ++ctx->mm_calls;
     return 1;
 }
@@ -786,6 +839,9 @@ int h3_dit_mm_gguf(h3_gguf_metal_ctx *ctx,
                    const h3_gguf_metal_weight *weight,
                    const float *activations, int tokens,
                    float *dst, char *error, size_t error_size) {
+#ifdef H3_EXPERIMENT_GGML_MM
+    if (ctx) ctx->mm_output_view=NULL;
+#endif
     if (!ctx || !weight || !activations || tokens <= 0) {
         h3_gm_err(error, error_size, "dispatch: NULL/invalid argument");
         return 0;
@@ -987,6 +1043,9 @@ h3_gguf_metal_dispatch_time h3_gguf_metal_last_dispatch_time(const h3_gguf_metal
 }
 
 const float *h3_gguf_metal_last_output(const h3_gguf_metal_ctx *ctx) {
+#ifdef H3_EXPERIMENT_GGML_MM
+    if (ctx && ctx->mm_output_view) return ctx->mm_output_view;
+#endif
     if (!ctx || !ctx->out_buffer) return NULL;
     return (const float *)ctx->out_buffer.contents;
 }
