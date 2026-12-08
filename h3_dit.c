@@ -161,6 +161,7 @@ struct h3_dit {
     int use_int8_row_fc2;
     int ssd_streaming;
     int keep_bf16_mlp;
+    uint32_t packed_mlp_tile;
     int activation_aliases;
     int fused_patch_projection;
     int fused_patch_pack;
@@ -2013,12 +2014,14 @@ static int allocate_activations(h3_dit *dit, char *error, size_t error_size) {
             return 0;
         }
     }
+    const size_t mlp_rows = dit->packed_mlp_tile && dit->packed_mlp_tile < sequence ?
+        dit->packed_mlp_tile : sequence;
     if (!dit->fused_mlp || dit->native_int8) {
-        dit->fc1 = h3_gpu_tensor_new_bf16(dit->gpu, sequence * FFN * 2);
+        dit->fc1 = h3_gpu_tensor_new_bf16(dit->gpu, mlp_rows * FFN * 2);
     }
     if (!dit->fused_mlp || dit->nax_mlp || dit->int8_mlp ||
         dit->native_int8) {
-        dit->activated = h3_gpu_tensor_new_bf16(dit->gpu, sequence * FFN);
+        dit->activated = h3_gpu_tensor_new_bf16(dit->gpu, mlp_rows * FFN);
         if ((!dit->fused_mlp && !dit->fc1) || !dit->activated) {
             fail(error, error_size,
                  "cannot allocate diagnostic DiT MLP tensors: %s",
@@ -2379,6 +2382,31 @@ static h3_dit *load_dit(const char *weight_directory,
         dit->dump_all = getenv("H3_DUMP_ALL") != NULL && strcmp(getenv("H3_DUMP_ALL"), "0") != 0;
         dit->dump_step = -1;
         dit->dump_block = 0;
+    }
+    const char *bounded_mlp = getenv("H3_PACKED_MLP_TILE");
+    if (bounded_mlp) {
+        char *end = NULL;
+        const unsigned long tile = strtoul(bounded_mlp, &end, 10);
+        const char *bf_view = getenv("H3_PACKED_BF16_HOST_VIEW");
+        const char *f32_view = getenv("H3_PACKED_F32_UPLOAD_VIEW");
+        if (*bounded_mlp < '1' || *bounded_mlp > '9' || !end || *end ||
+            tile < 32 || tile > 512 || !dit->gguf ||
+            !bf_view || strcmp(bf_view,"1") || !f32_view || strcmp(f32_view,"1") ||
+            dit->dump_active || getenv("H3_PACKED_ROW_AUDIT_DIR")) {
+            fail(error,error_size,"packed MLP tile requires IQ1_S, 32..512, BF16/F32 host views and no full taps");
+            goto failed;
+        }
+        for (unsigned block=0; block<H3_DIT_BLOCKS; ++block) {
+            char name[160];
+            for (unsigned stage=1; stage<=2; ++stage) {
+                snprintf(name,sizeof name,"blocks.%u.mlp.fc%u.weight",block,stage);
+                if (!h3_dit_gguf_stage_is_metal(dit->gguf,name)) {
+                    fail(error,error_size,"packed MLP tile cannot route %s",name);
+                    goto failed;
+                }
+            }
+        }
+        dit->packed_mlp_tile = (uint32_t)tile;
     }
     report(progress, progress_opaque, "refine text", 0, 1);
     if (!refine_text(dit, text, error, error_size)) goto failed;
@@ -3103,6 +3131,9 @@ static int h3_capture_packed_rows(const h3_dit *dit, const char *name,
 static int dit_gguf_stage_tile(h3_dit *dit, const char *engine_name,
                           const h3_gpu_tensor *act, h3_gpu_tensor *out,
                           uint32_t tokens, uint32_t first, uint32_t total,
+                          uint32_t src_first, uint32_t src_rows,
+                          uint32_t dst_first, uint32_t dst_rows,
+                          int drain_before, int reopen_after,
                           h3_lora_projection *prepared, int shared_projection_input,
                           char *error, size_t error_size,
                           const char *label) {
@@ -3117,6 +3148,11 @@ static int dit_gguf_stage_tile(h3_dit *dit, const char *engine_name,
     if (!weight) {
         fail(error, error_size, "GGUF stage %s: metal weight not bound",
              engine_name);
+        return 0;
+    }
+    if (!tokens || src_first > src_rows || tokens > src_rows-src_first ||
+        dst_first > dst_rows || tokens > dst_rows-dst_first) {
+        fail(error,error_size,"%s: invalid packed projection span",label);
         return 0;
     }
     const size_t in_count = (size_t)tokens * (size_t)entry->cols;
@@ -3143,22 +3179,22 @@ static int dit_gguf_stage_tile(h3_dit *dit, const char *engine_name,
         return 0;
     }
     int ok = 0;
-    if (first == 0 && !h3_gpu_submit(dit->gpu)) {
+    if (drain_before && !h3_gpu_submit(dit->gpu)) {
         fail(error, error_size, "%s: chain drain failed: %s", label,
              h3_gpu_error(dit->gpu));
         goto done;
     }
     const uint16_t *source = direct ?
-        h3_gpu_tensor_bf16_host_view(act, (size_t)total*entry->cols) : owned;
-    if (direct && source) source += (size_t)first*entry->cols;
+        h3_gpu_tensor_bf16_host_view(act, (size_t)src_rows*entry->cols) : owned;
+    if (direct && source) source += (size_t)src_first*entry->cols;
     if (!source || (!direct && !h3_gpu_tensor_read_bf16(act, owned, in_count))) {
         fail(error, error_size, "%s: activation readback failed: %s", label,
              h3_gpu_error(dit->gpu));
         goto done;
     }
     if (direct) {
-        bf16 = h3_gpu_tensor_bf16_host_view(out, (size_t)total*entry->rows);
-        if (bf16) bf16 += (size_t)first*entry->rows;
+        bf16 = h3_gpu_tensor_bf16_host_view(out, (size_t)dst_rows*entry->rows);
+        if (bf16) bf16 += (size_t)dst_first*entry->rows;
         if (!bf16) {
             fail(error, error_size, "%s: output BF16 view failed", label);
             goto done;
@@ -3191,7 +3227,7 @@ static int dit_gguf_stage_tile(h3_dit *dit, const char *engine_name,
         fail(error, error_size, "%s: no completed GGUF output", label);
         goto done;
     }
-    if (first+tokens == total && !h3_gpu_begin(dit->gpu)) {
+    if (reopen_after && !h3_gpu_begin(dit->gpu)) {
         fail(error, error_size, "%s: chain reopen failed: %s", label,
              h3_gpu_error(dit->gpu));
         goto done;
@@ -3296,6 +3332,8 @@ static int dit_gguf_stage(h3_dit *dit, const char *engine_name,
     for (uint32_t first = 0; first < tokens;) {
         const uint32_t n = tokens-first < tile ? tokens-first : tile;
         if (!dit_gguf_stage_tile(dit, engine_name, act, out, n, first, tokens,
+                                  first, tokens, first, tokens,
+                                  first == 0, first+n == tokens,
                                   prepared, shared_input, error, error_size, label)) {
             ok = 0;
             break;
@@ -3304,6 +3342,112 @@ static int dit_gguf_stage(h3_dit *dit, const char *engine_name,
     }
     if (shared_input) h3_gguf_metal_release_stage_input(dit->gguf_metal);
     h3_lora_projection_free(prepared);
+    return ok;
+}
+
+/* FC1 and SwiGLU write only per-token intermediates, so their two
+ * BF16 buffers can be reused once the matching FC2 span has completed. */
+static int dit_gguf_mlp_bounded(h3_dit *dit, unsigned block, uint32_t rows,
+                                h3_gpu_tensor *output,
+                                char *error, size_t error_size) {
+    const uint32_t tile = dit->packed_mlp_tile < rows ? dit->packed_mlp_tile : rows;
+    char name[2][160];
+    h3_lora_projection *lora[2] = {NULL,NULL};
+    int ok = 0, staged = 0;
+    if (!tile) return 0;
+    for (unsigned s=0; s<2; ++s) {
+        snprintf(name[s],sizeof name[s],"blocks.%u.mlp.fc%u.weight",block,s+1);
+        if (dit->packed_lora_probe && h3_lora_has(dit->packed_lora_probe,name[s]) &&
+            (dit->packed_lora_all || (!block && s==1))) {
+            lora[s] = h3_lora_projection_open(dit->packed_lora_probe,name[s],
+                         s ? HIDDEN : FFN*2, s ? FFN : HIDDEN,error,error_size);
+            if (!lora[s]) goto done;
+        }
+    }
+    const size_t max_cols = FFN > HIDDEN ? FFN : HIDDEN;
+    if (!h3_gguf_metal_stage_input(dit->gguf_metal,(size_t)tile*max_cols)) {
+        fail(error,error_size,"packed MLP cannot allocate shared projection tile");
+        goto done;
+    }
+    staged = 1;
+    if (!block && !dit->dump_step)
+        fprintf(stderr,"[h3-packed-mlp-tile] rows=%u tile=%u bf16_tmp=%zu untiled=%zu bytes\n",
+                rows,tile,(size_t)tile*FFN*6,(size_t)rows*FFN*6);
+    for (uint32_t first=0; first<rows;) {
+        const uint32_t n = rows-first < tile ? rows-first : tile;
+        if (!dit_gguf_stage_tile(dit,name[0],dit->mod_mlp,dit->fc1,n,first,rows,
+                                  first,rows,0,tile,first==0,1,lora[0],1,
+                                  error,error_size,"packed MLP tiled FC1") ||
+            !gpu_op(dit,h3_gpu_swiglu_bf16(dit->gpu,dit->activated,dit->fc1,n,FFN),
+                    error,error_size,"packed MLP tiled SwiGLU") ||
+            !dit_gguf_stage_tile(dit,name[1],dit->activated,output,n,first,rows,
+                                  0,tile,first,rows,1,first+n==rows,lora[1],1,
+                                  error,error_size,"packed MLP tiled FC2")) goto done;
+        first += n;
+    }
+    ok = 1;
+done:
+    if (staged) h3_gguf_metal_release_stage_input(dit->gguf_metal);
+    for (unsigned s=0; s<2; ++s) h3_lora_projection_free(lora[s]);
+    return ok;
+}
+
+/* Same-input A/B on the first diagnostic block at a small canvas.
+ * The legacy residual still receives the legacy result. */
+static int dit_compare_packed_mlp(h3_dit *dit, unsigned block, uint32_t rows,
+                                  h3_gpu_tensor *reference,
+                                  char *error, size_t error_size) {
+    const char *bf_view = getenv("H3_PACKED_BF16_HOST_VIEW");
+    const char *f32_view = getenv("H3_PACKED_F32_UPLOAD_VIEW");
+    if (!dit->gguf || dit->packed_mlp_tile || rows > 2048 ||
+        !bf_view || strcmp(bf_view,"1") || !f32_view || strcmp(f32_view,"1") ||
+        dit->dump_active || getenv("H3_PACKED_ROW_AUDIT_DIR")) {
+        fail(error,error_size,"packed MLP A/B requires stock packed input, no dumps and <=2048 rows");
+        return 0;
+    }
+    const size_t count = (size_t)rows*HIDDEN;
+    h3_gpu_tensor *gold_fc1 = dit->fc1, *gold_act = dit->activated;
+    h3_gpu_tensor *y = h3_gpu_tensor_new_bf16(dit->gpu,count);
+    h3_gpu_tensor *x1 = h3_gpu_tensor_new_bf16(dit->gpu,192u*FFN*2);
+    h3_gpu_tensor *x2 = h3_gpu_tensor_new_bf16(dit->gpu,192u*FFN);
+    int ok = 0;
+    if (!y || !x1 || !x2) {
+        fail(error,error_size,"packed MLP A/B scratch could not be allocated");
+        goto done;
+    }
+    dit->fc1=x1; dit->activated=x2; dit->packed_mlp_tile=192;
+    ok = dit_gguf_mlp_bounded(dit,block,rows,y,error,error_size) &&
+         gpu_op(dit,h3_gpu_submit(dit->gpu),error,error_size,"submit packed MLP A/B");
+    dit->fc1=gold_fc1; dit->activated=gold_act; dit->packed_mlp_tile=0;
+    if (!ok) goto done;
+    const uint16_t *a = h3_gpu_tensor_bf16_host_view(reference,count);
+    const uint16_t *b = h3_gpu_tensor_bf16_host_view(y,count);
+    if (!a || !b) {
+        fail(error,error_size,"packed MLP A/B output view missing");
+        ok=0;
+        goto done;
+    }
+    size_t mismatches=0;
+    double err2=0, ref2=0, max_abs=0;
+    for (size_t i=0;i<count;++i) {
+        uint32_t ab=(uint32_t)a[i]<<16, bb=(uint32_t)b[i]<<16;
+        float av,bv;
+        memcpy(&av,&ab,sizeof av); memcpy(&bv,&bb,sizeof bv);
+        if (!isfinite(av) || !isfinite(bv)) {
+            fail(error,error_size,"packed MLP A/B nonfinite output");
+            ok=0;
+            goto done;
+        }
+        double d=(double)av-bv;
+        err2+=d*d; ref2+=(double)av*av;
+        if (fabs(d)>max_abs) max_abs=fabs(d);
+        mismatches+=a[i]!=b[i];
+    }
+    fprintf(stderr,"[h3-packed-mlp-ab] count=%zu mismatches=%zu rel_l2=%.9g max_abs=%.9g\n",
+            count,mismatches,sqrt(err2/fmax(ref2,1e-30)),max_abs);
+    ok=gpu_op(dit,h3_gpu_begin(dit->gpu),error,error_size,"begin after packed MLP A/B");
+done:
+    h3_gpu_tensor_free(y); h3_gpu_tensor_free(x1); h3_gpu_tensor_free(x2);
     return ok;
 }
 
@@ -3647,7 +3791,11 @@ static int run_block(h3_dit *dit, unsigned index, int step,
     }
     h3_gpu_tensor *mlp_output = dit->activation_aliases ?
         dit->attention_output : dit->mlp_output;
-    if (dit->gguf) {
+    if (dit->packed_mlp_tile) {
+        if (!dit_gguf_mlp_bounded(dit,index,rows,mlp_output,error,error_size))
+            return 0;
+        BLOCK_MARK("fc1_swiglu_fc2_tiled");
+    } else if (dit->gguf) {
         /* R51 mixed-type routing (same predicate as QKV/out_proj). */
         char gname[160];
         snprintf(gname, sizeof gname, "blocks.%u.mlp.fc1.weight", index);
@@ -3713,6 +3861,9 @@ static int run_block(h3_dit *dit, unsigned index, int step,
         OP(h3_gpu_linear_bf16(dit->gpu, mlp_output, dit->activated,
             weight->fc2, NULL, rows, FFN, HIDDEN), "DiT MLP output");
     }
+    if (first_probe && getenv("H3_PACKED_MLP_AB") &&
+        !dit_compare_packed_mlp(dit,index,rows,mlp_output,error,error_size))
+        return 0;
     if (dit->dump_active &&
         (dit->dump_all || (index == 0 && step == 0) || h3_dump_gate_open(dit))) {
         if (dit_dump_pause(dit)) {
@@ -3776,8 +3927,12 @@ static int run_block(h3_dit *dit, unsigned index, int step,
         const uint32_t checks[] = {0, rows/2, rows-1};
         for (size_t i=0; i<sizeof checks/sizeof *checks; ++i) {
             double sq = 0;
+            uint64_t hash = UINT64_C(14695981039346656037);
             for (unsigned j=0; j<HIDDEN; ++j) {
-                uint32_t bits = (uint32_t)hidden[(size_t)checks[i]*HIDDEN+j] << 16;
+                const uint16_t word = hidden[(size_t)checks[i]*HIDDEN+j];
+                hash ^= word & 255u; hash *= UINT64_C(1099511628211);
+                hash ^= word >> 8; hash *= UINT64_C(1099511628211);
+                uint32_t bits = (uint32_t)word << 16;
                 float x;
                 memcpy(&x,&bits,sizeof x);
                 if (!isfinite(x)) {
@@ -3786,8 +3941,8 @@ static int run_block(h3_dit *dit, unsigned index, int step,
                 }
                 sq += (double)x*x;
             }
-            fprintf(stderr,"[h3-packed-block-probe] row=%u rms=%.8g\n",
-                    checks[i],sqrt(sq/(double)HIDDEN));
+            fprintf(stderr,"[h3-packed-block-probe] row=%u rms=%.8g fnv64=%016llx\n",
+                    checks[i],sqrt(sq/(double)HIDDEN),(unsigned long long)hash);
         }
         fprintf(stderr,"[h3-packed-block-probe] complete; stopped before block 1\n");
         fail(error,error_size,"intentional packed block diagnostic stop; no video");

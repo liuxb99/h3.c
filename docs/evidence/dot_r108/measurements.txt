@@ -1,0 +1,121 @@
+=== .local-r108-block-baseline ===
+PRODUCED: one real DiT block only; no video
+1
+3a5c6f215fbd1929e01fd2d5d7523d6f88e00711b5b8d1713abb59d8faebdf2e  /Users/cyliu99/ComfyUI-Shared/input/ref_pilot_profile.png
+530fce3adb1c499f66d31237a4d3e027b7f8fddb02d19f52042463f9e408e7ca  ./h3
+8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c  .local-r108-block-baseline/health.before.json
+8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c  .local-r108-block-baseline/health.after.json
+vm.swapusage: total = 66560.00M  used = 65386.06M  free = 1173.94M  (encrypted)
+vm.swapusage: total = 66560.00M  used = 65386.06M  free = 1173.94M  (encrypted)
+[h3-dit-row-admission] packed=39781 cap=40000 video=37296 audio=414 text=1063 image_cond=1008
+denoise                      0/6   [h3-packed-block-probe] stage=input rows=39781 rss=18463244288 footprint=5380831536
+[h3-packed-block-probe] stage=qkv rows=39781 rss=20618428416 footprint=5003165512
+[h3-packed-block-probe] stage=sdpa rows=39781 rss=20618788864 footprint=5024890696
+[h3-packed-block-probe] stage=out_proj rows=39781 rss=21052162048 footprint=5440209072
+[h3-packed-block-probe] stage=fc1_swiglu rows=39781 rss=23327866880 footprint=8857634576
+[h3-packed-block-probe] stage=residual rows=39781 rss=24469143552 footprint=8858864192
+[h3-packed-block-probe] row=0 rms=247.37299 fnv64=557e7516bcd198ff
+[h3-packed-block-probe] row=19890 rms=151.79131 fnv64=547011fcfcdfb1ef
+[h3-packed-block-probe] row=39780 rms=152.38523 fnv64=2878e4599f76bc24
+[h3-packed-block-probe] complete; stopped before block 1
+h3 profile: H3 DiT                   Pika renoise denoise wall=  15.907s encode=  0.036s wait=   1.254s root-gpu=  1.114s peak=  8.875GiB alloc=  0.005GiB submissions=218 direct=7 linear=0 conv=0 attention=208
+       33.11 real        10.86 user         9.06 sys
+         24480153600  maximum resident set size
+          9109791600  peak memory footprint
+=== .local-r108-block-tiled ===
+PRODUCED: one real DiT block only; no video
+1
+3a5c6f215fbd1929e01fd2d5d7523d6f88e00711b5b8d1713abb59d8faebdf2e  /Users/cyliu99/ComfyUI-Shared/input/ref_pilot_profile.png
+530fce3adb1c499f66d31237a4d3e027b7f8fddb02d19f52042463f9e408e7ca  ./h3
+8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c  .local-r108-block-tiled/health.before.json
+8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c  .local-r108-block-tiled/health.after.json
+vm.swapusage: total = 66560.00M  used = 65386.06M  free = 1173.94M  (encrypted)
+vm.swapusage: total = 66560.00M  used = 65386.06M  free = 1173.94M  (encrypted)
+[h3-dit-row-admission] packed=39781 cap=40000 video=37296 audio=414 text=1063 image_cond=1008
+denoise                      0/6   [h3-packed-block-probe] stage=input rows=39781 rss=18457706496 footprint=4856461472
+[h3-packed-block-probe] stage=qkv rows=39781 rss=20612890624 footprint=5000232632
+[h3-packed-block-probe] stage=sdpa rows=39781 rss=20613398528 footprint=5022105272
+[h3-packed-block-probe] stage=out_proj rows=39781 rss=21046640640 footprint=5437505568
+[h3-packed-mlp-tile] rows=39781 tile=192 bf16_tmp=16515072 untiled=3421802496 bytes
+[h3-packed-block-probe] stage=fc1_swiglu_fc2_tiled rows=39781 rss=21073674240 footprint=5464358992
+[h3-packed-block-probe] stage=residual rows=39781 rss=21062664192 footprint=5453332536
+[h3-packed-block-probe] row=0 rms=245.8014 fnv64=7cf6f405fd59f771
+[h3-packed-block-probe] row=19890 rms=151.83425 fnv64=57fa3dbc5e98421a
+[h3-packed-block-probe] row=39780 rms=152.24353 fnv64=a1c9355824c9c706
+[h3-packed-block-probe] complete; stopped before block 1
+h3 profile: H3 DiT                   Pika renoise denoise wall=  15.762s encode=  1.454s wait=   1.358s root-gpu=  1.125s peak=  5.703GiB alloc=  0.005GiB submissions=425 direct=214 linear=0 conv=0 attention=208
+       32.16 real        10.73 user         8.46 sys
+         23614308352  maximum resident set size
+          9128764368  peak memory footprint
+=== .local-r108-smoke-tiled ===
+PRODUCED; visual review pending
+0
+3a5c6f215fbd1929e01fd2d5d7523d6f88e00711b5b8d1713abb59d8faebdf2e  /Users/cyliu99/ComfyUI-Shared/input/ref_pilot_profile.png
+530fce3adb1c499f66d31237a4d3e027b7f8fddb02d19f52042463f9e408e7ca  ./h3
+8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c  .local-r108-smoke-tiled/health.before.json
+8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c  .local-r108-smoke-tiled/health.after.json
+vm.swapusage: total = 66560.00M  used = 65386.06M  free = 1173.94M  (encrypted)
+vm.swapusage: total = 66560.00M  used = 65386.06M  free = 1173.94M  (encrypted)
+[h3-dit-row-admission] packed=705 cap=800 video=448 audio=74 text=119 image_cond=64
+denoise                      0/6
+[h3-packed-mlp-tile] rows=705 tile=192 bf16_tmp=16515072 untiled=60641280 bytes
+denoise                      1/6
+denoise                      2/6
+denoise                      3/6
+denoise                      4/6
+denoise                      5/6
+denoise                      6/6
+h3 profile: H3 DiT                   Pika renoise denoise wall=  79.599s encode= 10.693s wait=   2.166s root-gpu=  0.401s peak=  0.834GiB alloc=  1.538GiB submissions=3312 direct=2166 linear=0 conv=0 attention=1200
+       90.19 real        28.38 user        10.44 sys
+         28055437312  maximum resident set size
+         10656502520  peak memory footprint
+=== .local-r108-smoke-compare ===
+PRODUCED: one real DiT block only; no video
+1
+3a5c6f215fbd1929e01fd2d5d7523d6f88e00711b5b8d1713abb59d8faebdf2e  /Users/cyliu99/ComfyUI-Shared/input/ref_pilot_profile.png
+ad57f56c85df60feb2ad40a8946cb93138f549b2ea08205a6da2bc0e661eee5c  ./h3
+8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c  .local-r108-smoke-compare/health.before.json
+8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c  .local-r108-smoke-compare/health.after.json
+vm.swapusage: total = 66560.00M  used = 65386.06M  free = 1173.94M  (encrypted)
+vm.swapusage: total = 66560.00M  used = 65386.06M  free = 1173.94M  (encrypted)
+[h3-dit-row-admission] packed=705 cap=800 video=448 audio=74 text=119 image_cond=64
+denoise                      0/6   [h3-packed-block-probe] stage=input rows=705 rss=18091327488 footprint=4303582960
+[h3-packed-block-probe] stage=qkv rows=705 rss=18132107264 footprint=4374656800
+[h3-packed-block-probe] stage=sdpa rows=705 rss=18132353024 footprint=4384798496
+[h3-packed-block-probe] stage=out_proj rows=705 rss=18145443840 footprint=4087232288
+[h3-packed-block-probe] stage=fc1_swiglu rows=705 rss=18185879552 footprint=3670882080
+[h3-packed-mlp-tile] rows=705 tile=192 bf16_tmp=16515072 untiled=60641280 bytes
+[h3-packed-mlp-ab] count=3790080 mismatches=0 rel_l2=0 max_abs=0
+[h3-packed-block-probe] stage=residual rows=705 rss=18233688064 footprint=2916333392
+[h3-packed-block-probe] row=0 rms=376.24789 fnv64=63ef955dceca73e0
+[h3-packed-block-probe] row=352 rms=148.79215 fnv64=1beae0ae0f80d3a5
+[h3-packed-block-probe] row=704 rms=149.71942 fnv64=d0874fc06f515fe8
+[h3-packed-block-probe] complete; stopped before block 1
+h3 profile: H3 DiT                   Pika renoise denoise wall=   0.482s encode=  0.070s wait=   0.011s root-gpu=  0.001s peak=  0.834GiB alloc=  0.028GiB submissions=20 direct=11 linear=0 conv=0 attention=4
+       10.86 real        11.70 user         9.77 sys
+         23172759552  maximum resident set size
+          8635638496  peak memory footprint
+{
+    "programs": [
+
+    ],
+    "stream_groups": [
+
+    ],
+    "streams": [
+        {
+            "codec_name": "h264",
+            "width": 256,
+            "height": 256,
+            "avg_frame_rate": "24/1",
+            "nb_read_frames": "22"
+        },
+        {
+            "codec_name": "aac",
+            "avg_frame_rate": "0/0",
+            "nb_read_frames": "29"
+        }
+    ]
+}
+9cbfae74ee768847e5fa392071b930226090506357dc12a24d40fb0e6c5dd9aa  /Users/cyliu99/AI/wt-dot-h3c-metal/.local-r108-smoke-tiled/matched.mp4
+fbf6df283a61e1879b0f0086e4120b3ed651ada3fc8757d1fc1aaf81d1796eb1  /Users/cyliu99/AI/wt-dot-h3c-metal/.local-r108-smoke-tiled/strip.png
