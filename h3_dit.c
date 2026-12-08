@@ -5129,7 +5129,9 @@ int h3_dit_denoise_flow_preview(
     int previous_evaluated = -1;
     /* Ladder taps (s*_*) dump outside h3_dit_forward(); set dump_step per
      * sampler step so the selective H3_DUMP_STEPS gate sees the right step. */
-    const int ladder_taps = dit->dump_active && dit->dump_all;
+    const char *sampler_taps = getenv("H3_DUMP_SAMPLER_ONLY");
+    const int ladder_taps = dit->dump_active &&
+        (dit->dump_all || (sampler_taps && !strcmp(sampler_taps, "1")));
     for (int step = 0; step < dit->sigmas.steps && ok; step++) {
         report(progress, progress_opaque, "denoise", step, dit->sigmas.steps);
         dit->dump_step = step;
@@ -5146,6 +5148,9 @@ int h3_dit_denoise_flow_preview(
                 dit_dump_raw(dit, video_velocity,
                              video_count * sizeof(*video_velocity),
                              tag, (uint32_t)video_count, 1, "f32");
+            snprintf(tag, sizeof(tag), "s%d_audio_raw_f32", step);
+            dit_dump_raw(dit, audio_velocity, audio_count * sizeof(*audio_velocity),
+                         tag, (uint32_t)audio_count, 1, "f32");
             }
             if (ok && reuse_interval > 1) {
                 if (last_evaluated >= 0) {
@@ -5189,7 +5194,7 @@ int h3_dit_denoise_flow_preview(
             for (size_t index = 0; index < audio_count; index++)
                 audio_velocity[index] = -audio_velocity[index];
         }
-        if (ok && dit->dump_active && dit->dump_all) {
+        if (ok && ladder_taps) {
             /* Ladder tap 2: prediction after mode conversion (the exact
              * quantity Euler consumes). */
             char tag[96];
@@ -5226,13 +5231,16 @@ int h3_dit_denoise_flow_preview(
             if (!ok) fail(error, error_size,
                           "%s solver rejected step %d", renoise ? "Pika" : "Euler", step);
         }
-        if (ok && dit->dump_active && dit->dump_all) {
+        if (ok && ladder_taps) {
             /* Ladder tap 3: updated latent after the Euler step. */
             char tag[96];
             snprintf(tag, sizeof(tag), "s%d_latent_after_%s_f32", step, renoise ? "renoise" : "euler");
             dit_dump_raw(dit, video_latent,
                          video_count * sizeof(*video_latent),
                          tag, (uint32_t)video_count, 1, "f32");
+            snprintf(tag, sizeof(tag), "s%d_audio_after_renoise_f32", step);
+            dit_dump_raw(dit, audio_latent, audio_count * sizeof(*audio_latent),
+                         tag, (uint32_t)audio_count, 1, "f32");
         }
         if (ok && preview &&
             preview(step + 1, dit->sigmas.steps, video_latent, video_count,
@@ -5245,7 +5253,7 @@ int h3_dit_denoise_flow_preview(
                        dit->sigmas.steps);
     }
     if (dit->dump_active) {
-        if (dit->dump_all)
+        if (ladder_taps)
             dit_dump_raw(dit, video_latent,
                          video_count * sizeof(*video_latent),
                          "video_latent_final_f32",
