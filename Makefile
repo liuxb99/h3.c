@@ -365,3 +365,6 @@ h3_dot_video_roundtrip: tests/test_dot_video_roundtrip.o $(LIB_OBJ)
 
 h3_dot_r102_vae: tests/test_dot_r102_vae.o $(LIB_OBJ)
 	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS) $(LDLIBS)
+
+h3_dot_r104_sdpa: tests/test_dot_r104_sdpa.o $(LIB_OBJ)
+	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS) $(LDLIBS)

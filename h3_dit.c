@@ -3440,7 +3440,30 @@ static int run_block(h3_dit *dit, unsigned index, int step,
         !dit->use_slower_row_major_attention_output &&
         !dit->use_slower_uncached_int8_scales &&
         !getenv("H3_DISABLE_HEAD_MAJOR_ATTENTION_OUTPUT");
-    if (head_major_attention_output)
+    const char *tile_env = dit->gguf ? getenv("H3_DIT_EXACT_SDPA_TILE") : NULL;
+    unsigned long query_tile = 0;
+    if (tile_env) {
+        char *end = NULL;
+        query_tile = strtoul(tile_env, &end, 10);
+        if (*tile_env < '1' || *tile_env > '9' || !end || *end ||
+            query_tile > 2048) {
+            fail(error, error_size, "H3_DIT_EXACT_SDPA_TILE must be 1..2048");
+            return 0;
+        }
+        if (head_major_attention_output || dit->sol_attn_tau != 0.0f) {
+            fail(error, error_size, "bounded exact SDPA requires row-major non-Sol attention");
+            return 0;
+        }
+    }
+    if (query_tile) {
+        if (!index && !step)
+            fprintf(stderr, "[h3-bounded-exact-sdpa] Q tile=%lu K/V=%u staging=%zu bytes\n",
+                    query_tile, rows, (size_t)query_tile * INNER * 4u);
+        OP(h3_gpu_sdpa_bf16_bounded(dit->gpu, dit->attention_heads,
+            dit->query, dit->key, dit->value, rows, HEADS, HEAD_DIM,
+            1.0f / sqrtf((float)HEAD_DIM), (uint32_t)query_tile),
+            "DiT bounded exact attention");
+    } else if (head_major_attention_output)
         OP(h3_gpu_sdpa_bf16_head_major_output(
             dit->gpu, dit->attention_heads, dit->query, dit->key, dit->value,
             rows, HEADS, HEAD_DIM, 1.0f / sqrtf((float)HEAD_DIM)),

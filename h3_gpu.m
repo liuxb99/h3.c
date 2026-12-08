@@ -38,6 +38,7 @@
 @property(nonatomic, strong) MPSGraphTensor *value;
 @property(nonatomic, strong) MPSGraphTensor *output;
 @property(nonatomic, strong) NSArray<NSNumber *> *inputShape;
+@property(nonatomic, strong) NSArray<NSNumber *> *kvShape;
 @property(nonatomic, strong) NSArray<NSNumber *> *outputShape;
 @end
 @implementation H3SDPA
@@ -1517,14 +1518,14 @@ int h3_gpu_qkv_rope_f32(h3_gpu *opaque, h3_gpu_tensor *query,
 }
 
 static H3SDPA *h3_gpu_sdpa_graph(H3GPU *gpu, uint32_t batch,
-                                 uint32_t sequence,
+                                 uint32_t sequence, uint32_t kv_sequence,
                                  uint32_t heads, uint32_t head_dim, float scale,
                                  MPSDataType dataType, int causal,
                                  int headMajor, int outputHeadMajor) {
     @autoreleasepool {
         NSString *cacheKey = [NSString stringWithFormat:
-                              @"%u:%u:%u:%u:%u:%.9g:%d:%d:%d",
-                              (unsigned)dataType, batch, sequence, heads,
+                              @"%u:%u:%u:%u:%u:%u:%.9g:%d:%d:%d",
+                              (unsigned)dataType, batch, sequence, kv_sequence, heads,
                               head_dim, scale, causal, headMajor,
                               outputHeadMajor];
         H3SDPA *cached = gpu.sdpaCache[cacheKey];
@@ -1540,9 +1541,12 @@ static H3SDPA *h3_gpu_sdpa_graph(H3GPU *gpu, uint32_t batch,
             headMajorShape : rowMajorShape;
         MPSGraphTensor *q = [graph placeholderWithShape:inputShape
                                                dataType:dataType name:nil];
-        MPSGraphTensor *k = [graph placeholderWithShape:inputShape
+        NSArray<NSNumber *> *kvShape = headMajor ?
+            @[@(batch), @(heads), @(kv_sequence), @(head_dim)] :
+            @[@(batch), @(kv_sequence), @(heads), @(head_dim)];
+        MPSGraphTensor *k = [graph placeholderWithShape:kvShape
                                                dataType:dataType name:nil];
-        MPSGraphTensor *v = [graph placeholderWithShape:inputShape
+        MPSGraphTensor *v = [graph placeholderWithShape:kvShape
                                                dataType:dataType name:nil];
         MPSGraphTensor *qt = headMajor ? q :
             [graph transposeTensor:q dimension:1 withDimension:2 name:nil];
@@ -1584,6 +1588,7 @@ static H3SDPA *h3_gpu_sdpa_graph(H3GPU *gpu, uint32_t batch,
             [graph transposeTensor:attention dimension:1 withDimension:2
              name:nil];
         result.inputShape = inputShape;
+        result.kvShape = kvShape;
         result.outputShape = outputShape;
         gpu.sdpaCache[cacheKey] = result;
         return result;
@@ -1593,7 +1598,7 @@ static H3SDPA *h3_gpu_sdpa_graph(H3GPU *gpu, uint32_t batch,
 static int h3_gpu_sdpa(h3_gpu *opaque, h3_gpu_tensor *output,
                        const h3_gpu_tensor *query, const h3_gpu_tensor *key,
                        const h3_gpu_tensor *value, uint32_t batch,
-                       uint32_t sequence,
+                       uint32_t sequence, uint32_t kv_sequence,
                        uint32_t heads, uint32_t head_dim, float scale,
                        h3_gpu_dtype tensor_dtype, MPSDataType mps_dtype,
                        int causal, int outputHeadMajor) {
@@ -1602,30 +1607,29 @@ static int h3_gpu_sdpa(h3_gpu *opaque, h3_gpu_tensor *output,
         tensor_dtype == H3_GPU_BF16 && batch == 1 && !causal;
     gpu.headMajorSDPAInputs = NO;
     size_t count = (size_t)batch * sequence * heads * head_dim;
-    if (!batch || !sequence || !heads || !head_dim ||
+    size_t kv_count = (size_t)batch * kv_sequence * heads * head_dim;
+    if (!batch || !sequence || !kv_sequence || !heads || !head_dim ||
+        (causal && sequence != kv_sequence) ||
         !h3_gpu_require_command(gpu) ||
         !h3_gpu_require_elements(gpu, query, count, @"SDPA query") ||
-        !h3_gpu_require_elements(gpu, key, count, @"SDPA key") ||
-        !h3_gpu_require_elements(gpu, value, count, @"SDPA value") ||
+        !h3_gpu_require_elements(gpu, key, kv_count, @"SDPA key") ||
+        !h3_gpu_require_elements(gpu, value, kv_count, @"SDPA value") ||
         !h3_gpu_require_elements(gpu, output, count, @"SDPA output")) return 0;
     if (TENSOR(query).dtype != tensor_dtype || TENSOR(key).dtype != tensor_dtype ||
         TENSOR(value).dtype != tensor_dtype || TENSOR(output).dtype != tensor_dtype) {
         h3_gpu_set_error(gpu, @"SDPA tensor dtype mismatch");
         return 0;
     }
-    H3SDPA *cache = h3_gpu_sdpa_graph(gpu, batch, sequence, heads, head_dim,
+    H3SDPA *cache = h3_gpu_sdpa_graph(gpu, batch, sequence, kv_sequence, heads, head_dim,
                                       scale, mps_dtype, causal, headMajor,
                                       outputHeadMajor);
     if (!cache) return 0;
     @autoreleasepool {
         MPSCommandBuffer *command = h3_gpu_mps_command(gpu);
-        MPSGraphTensorData *(^data)(const h3_gpu_tensor *) =
-            ^MPSGraphTensorData *(const h3_gpu_tensor *tensor) {
-                return h3_gpu_graph_data(tensor, cache.inputShape,
-                                         mps_dtype, 0);
-            };
         NSDictionary *feeds = @{
-            cache.query: data(query), cache.key: data(key), cache.value: data(value)
+            cache.query: h3_gpu_graph_data(query, cache.inputShape, mps_dtype, 0),
+            cache.key: h3_gpu_graph_data(key, cache.kvShape, mps_dtype, 0),
+            cache.value: h3_gpu_graph_data(value, cache.kvShape, mps_dtype, 0)
         };
         MPSGraphTensorData *outputData = h3_gpu_graph_data(
             output, cache.outputShape, mps_dtype, 0);
@@ -1649,7 +1653,7 @@ int h3_gpu_sdpa_f32(h3_gpu *opaque, h3_gpu_tensor *output,
                     const h3_gpu_tensor *query, const h3_gpu_tensor *key,
                     const h3_gpu_tensor *value, uint32_t sequence,
                     uint32_t heads, uint32_t head_dim, float scale) {
-    return h3_gpu_sdpa(opaque, output, query, key, value, 1, sequence, heads,
+    return h3_gpu_sdpa(opaque, output, query, key, value, 1, sequence, sequence, heads,
                        head_dim, scale, H3_GPU_F32, MPSDataTypeFloat32, 0, 0);
 }
 
@@ -1658,7 +1662,7 @@ int h3_gpu_sdpa_causal_f32(h3_gpu *opaque, h3_gpu_tensor *output,
                     const h3_gpu_tensor *value, uint32_t batch,
                     uint32_t sequence, uint32_t heads, uint32_t head_dim,
                     float scale) {
-    return h3_gpu_sdpa(opaque, output, query, key, value, batch, sequence,
+    return h3_gpu_sdpa(opaque, output, query, key, value, batch, sequence, sequence,
                        heads, head_dim, scale, H3_GPU_F32,
                        MPSDataTypeFloat32, 1, 0);
 }
@@ -1667,7 +1671,7 @@ int h3_gpu_sdpa_bf16(h3_gpu *opaque, h3_gpu_tensor *output,
                      const h3_gpu_tensor *query, const h3_gpu_tensor *key,
                      const h3_gpu_tensor *value, uint32_t sequence,
                      uint32_t heads, uint32_t head_dim, float scale) {
-    return h3_gpu_sdpa(opaque, output, query, key, value, 1, sequence, heads,
+    return h3_gpu_sdpa(opaque, output, query, key, value, 1, sequence, sequence, heads,
                        head_dim, scale, H3_GPU_BF16, MPSDataTypeBFloat16, 0,
                        0);
 }
@@ -1677,9 +1681,57 @@ int h3_gpu_sdpa_bf16_head_major_output(
                      const h3_gpu_tensor *query, const h3_gpu_tensor *key,
                      const h3_gpu_tensor *value, uint32_t sequence,
                      uint32_t heads, uint32_t head_dim, float scale) {
-    return h3_gpu_sdpa(opaque, output, query, key, value, 1, sequence, heads,
+    return h3_gpu_sdpa(opaque, output, query, key, value, 1, sequence, sequence, heads,
                        head_dim, scale, H3_GPU_BF16, MPSDataTypeBFloat16, 0,
                        1);
+}
+
+/* Exact noncausal rectangular attention: every tile uses all K/V rows.
+ * Explicitly submit/restart after each tile, so the staging tensors and
+ * transient MPS work for previous tiles are not queued concurrently. */
+int h3_gpu_sdpa_bf16_bounded(h3_gpu *opaque, h3_gpu_tensor *output,
+                            const h3_gpu_tensor *query,
+                            const h3_gpu_tensor *key,
+                            const h3_gpu_tensor *value, uint32_t rows,
+                            uint32_t heads, uint32_t head_dim, float scale,
+                            uint32_t tile_rows) {
+    H3GPU *gpu = GPU(opaque);
+    if (!gpu || !rows || !heads || !head_dim || !tile_rows ||
+        tile_rows > 2048 || !isfinite(scale) || scale <= 0.f ||
+        output == query || output == key || output == value ||
+        heads > SIZE_MAX / head_dim ||
+        rows > SIZE_MAX / ((size_t)heads * head_dim) ||
+        gpu.headMajorSDPAInputs) {
+        if (gpu) h3_gpu_set_error(gpu, @"invalid bounded row-major SDPA arguments");
+        return 0;
+    }
+    if (tile_rows >= rows)
+        return h3_gpu_sdpa_bf16(opaque, output, query, key, value, rows, heads,
+                                head_dim, scale);
+    size_t stride = (size_t)heads * head_dim;
+    if (!h3_gpu_require_command(gpu) ||
+        !h3_gpu_require_elements(gpu, output, (size_t)rows * stride,
+                                 @"bounded SDPA output") ||
+        !h3_gpu_require_elements(gpu, query, (size_t)rows * stride,
+                                 @"bounded SDPA query")) return 0;
+    h3_gpu_tensor *q_tile = h3_gpu_tensor_new_bf16(opaque, tile_rows * stride);
+    h3_gpu_tensor *o_tile = h3_gpu_tensor_new_bf16(opaque, tile_rows * stride);
+    int ok = q_tile && o_tile;
+    if (!ok) h3_gpu_set_error(gpu, @"cannot allocate bounded SDPA staging");
+    for (uint32_t first = 0; first < rows && ok; ) {
+        uint32_t n = rows - first < tile_rows ? rows - first : tile_rows;
+        size_t offset = (size_t)first * stride, count = (size_t)n * stride;
+        ok = h3_gpu_copy_bf16(opaque, q_tile, 0, query, offset, count) &&
+             h3_gpu_sdpa(opaque, o_tile, q_tile, key, value, 1, n, rows,
+                         heads, head_dim, scale, H3_GPU_BF16,
+                         MPSDataTypeBFloat16, 0, 0) &&
+             h3_gpu_copy_bf16(opaque, output, offset, o_tile, 0, count) &&
+             h3_gpu_submit(opaque) && h3_gpu_begin(opaque);
+        first += n;
+    }
+    h3_gpu_tensor_free(q_tile);
+    h3_gpu_tensor_free(o_tile);
+    return ok;
 }
 
 const unsigned char *h3_gpu_tensor_bytes(h3_gpu_tensor *tensor, size_t *length) {

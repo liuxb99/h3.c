@@ -540,6 +540,13 @@ int h3_gpu_sdpa_bf16(h3_gpu *gpu, h3_gpu_tensor *output,
                      uint32_t heads, uint32_t head_dim, float scale);
 /* Preserve SDPA's native [head,row,dimension] output for an immediately
  * following layout-aware projection. */
+/* Exact row-major SDPA over all K/V with bounded query tiles. */
+int h3_gpu_sdpa_bf16_bounded(h3_gpu *opaque, h3_gpu_tensor *output,
+                            const h3_gpu_tensor *query,
+                            const h3_gpu_tensor *key,
+                            const h3_gpu_tensor *value, uint32_t rows,
+                            uint32_t heads, uint32_t head_dim, float scale,
+                            uint32_t tile_rows);
 int h3_gpu_sdpa_bf16_head_major_output(
                      h3_gpu *gpu, h3_gpu_tensor *output,
                      const h3_gpu_tensor *query, const h3_gpu_tensor *key,
