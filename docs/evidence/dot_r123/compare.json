@@ -1,0 +1,46 @@
+{
+  "fixed_input_sha256": {
+    "e1_text_source_191x5120_bf16.raw": "30d627a33435338e0e0c3c885d5b447557131ea3d6269f907ce3e95d1d197ea9",
+    "e0_video_input_0x96_f32.raw": "aa8d5e10c6220e8d1435e674918bef24ff6493e7ba8c7bc0d056126c9ce16773",
+    "e0_audio_input_0x32_f32.raw": "bddd6c9789cb38672a4acbeb38f8b72f9f7027236dab615e3cd3b2c90b6e9c23",
+    "step0_denoise_input_latents_43008x1_f32.raw": "ca48bd23df4cd709f294af26126794c11a230c45fec1bdb9aecb37eed9b52173",
+    "step0_denoise_input_audio_2368x1_f32.raw": "bcf9de592c25f7b2c480b6a878b16cf420c63e6243444f8bcbe78e0e709cdd82"
+  },
+  "step0_head": {
+    "elements": 43008,
+    "relative_change": 0.010014957694535621,
+    "rms_default": 0.518614293803948,
+    "rms_staged": 0.518173912785427
+  },
+  "terminal": {
+    "elements": 43008,
+    "relative_change": 0.003546866070048984,
+    "rms_default": 0.6246302340842901,
+    "rms_staged": 0.6246583503204922
+  },
+  "frames": [
+    0,
+    5,
+    11,
+    16,
+    21
+  ],
+  "reference_rgb_psnr_db": {
+    "default": [
+      7.852,
+      7.995,
+      7.833,
+      7.887,
+      8.002
+    ],
+    "staged": [
+      7.855,
+      7.995,
+      7.818,
+      7.88,
+      8.006
+    ]
+  },
+  "note": "pixel error is not a visual pass",
+  "default_mp4_equals_r119": true
+}

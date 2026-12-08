@@ -1041,6 +1041,7 @@ typedef struct { uint32_t rows, width; float epsilon; } norm_args;
 typedef struct {
     uint32_t rows, width, slots, shift_slot, scale_slot;
     float epsilon;
+    uint32_t round_stages;
 } adaln_args;
 typedef struct { uint32_t rows, width, slots, gate_slot, round_product; } gate_args;
 
@@ -1048,6 +1049,10 @@ typedef struct { uint32_t rows, width, slots, gate_slot, round_product; } gate_a
  * tensor operations. The opt-in keeps both rounding points in one dispatch. */
 static uint32_t h3_pika_gate_product(void) {
     const char *v = getenv("H3_PIKA_GATE_BF16_PRODUCT");
+    return v && strcmp(v, "1") == 0;
+}
+static uint32_t h3_pika_adaln_stages(void) {
+    const char *v = getenv("H3_PIKA_ADALN_BF16_STAGES");
     return v && strcmp(v, "1") == 0;
 }
 typedef struct {
@@ -1442,7 +1447,7 @@ int h3_gpu_adaln_f32(h3_gpu *opaque, h3_gpu_tensor *output,
         !h3_gpu_require_elements(gpu, row_map, rows, @"AdaLN row map") ||
         !h3_gpu_require_elements(gpu, output, count, @"AdaLN output") ||
         !modulation || shift_slot >= slots || scale_slot >= slots) return 0;
-    adaln_args args = {rows, width, slots, shift_slot, scale_slot, epsilon};
+    adaln_args args = {rows, width, slots, shift_slot, scale_slot, epsilon, 0};
     return h3_gpu_dispatch_2d(gpu, @"h3_adaln_f32", width, rows,
         ^(id<MTLComputeCommandEncoder> encoder) {
             [encoder setBuffer:TENSOR(input).buffer offset:0 atIndex:0];
@@ -3709,7 +3714,7 @@ int h3_gpu_adaln_bf16_offset(h3_gpu *opaque, h3_gpu_tensor *output,
         TENSOR(row_map).dtype != H3_GPU_U32 ||
         !h3_gpu_require_bf16(gpu, output, count, @"AdaLN output") ||
         shift_slot >= slots || scale_slot >= slots) return 0;
-    adaln_args args = {rows, width, slots, shift_slot, scale_slot, epsilon};
+    adaln_args args = {rows, width, slots, shift_slot, scale_slot, epsilon, h3_pika_adaln_stages()};
     return h3_gpu_dispatch_rows(gpu, @"h3_adaln_bf16", rows,
         ^(id<MTLComputeCommandEncoder> encoder) {
             [encoder setBuffer:TENSOR(input).buffer
@@ -3889,10 +3894,11 @@ int h3_gpu_gate_adaln_bf16(
     typedef struct {
         uint32_t rows, width, slots, gate_slot, shift_slot, scale_slot;
         float epsilon;
-        uint32_t round_product;
+        uint32_t round_product, round_stages;
     } gate_adaln_args;
     gate_adaln_args args = {
-        rows, width, slots, gate_slot, shift_slot, scale_slot, epsilon, h3_pika_gate_product()
+        rows, width, slots, gate_slot, shift_slot, scale_slot, epsilon,
+        h3_pika_gate_product(), h3_pika_adaln_stages()
     };
     NSString *pipeline_name = getenv("H3_DISABLE_EXACT_SIMD_GATE_ADALN") ?
         @"h3_gate_adaln_bf16" : @"h3_gate_adaln_bf16_exact_simd";
@@ -3970,10 +3976,10 @@ int h3_gpu_gate_adaln_quantize_int8(
     typedef struct {
         uint32_t rows, width, slots, gate_slot, shift_slot, scale_slot;
         float epsilon;
-        uint32_t round_product;
+        uint32_t round_product, round_stages;
     } gate_adaln_args;
     gate_adaln_args args = {
-        rows, width, slots, gate_slot, shift_slot, scale_slot, epsilon, 0
+        rows, width, slots, gate_slot, shift_slot, scale_slot, epsilon, 0, 0
     };
     NSString *pipeline_name = width == 5376 &&
         getenv("H3_DISABLE_VECTOR_GATE_ADALN") == NULL ?

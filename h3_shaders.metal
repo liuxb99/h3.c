@@ -352,6 +352,7 @@ struct adaln_args {
     uint shift_slot;
     uint scale_slot;
     float epsilon;
+    uint round_stages;
 };
 
 kernel void h3_adaln_f32(device const float *input [[buffer(0)]],
@@ -3309,6 +3310,18 @@ kernel void h3_vision_qkv_rope_bf16(
     value[output_index] = qkv[v_base + dimension];
 }
 
+inline ushort h3_apply_adaln_bf16(float norm, float scale, float shift,
+                                  uint round_stages) {
+    float factor = 1.0f + scale;
+    if (round_stages) {
+        norm = h3_bf16_to_f32(h3_f32_to_bf16(norm));
+        factor = h3_bf16_to_f32(h3_f32_to_bf16(factor));
+        float product = h3_bf16_to_f32(h3_f32_to_bf16(norm * factor));
+        return h3_f32_to_bf16(product + shift);
+    }
+    return h3_f32_to_bf16(norm * factor + shift);
+}
+
 kernel void h3_adaln_bf16(device const ushort *input [[buffer(0)]],
                           device const ushort *weight [[buffer(1)]],
                           device const ushort *modulation [[buffer(2)]],
@@ -3345,7 +3358,7 @@ kernel void h3_adaln_bf16(device const ushort *input [[buffer(0)]],
         float scale = h3_bf16_to_f32(
             modulation[base + args.scale_slot * args.width + column]);
         output[row * args.width + column] =
-            h3_f32_to_bf16(normalized * (1.0f + scale) + shift);
+            h3_apply_adaln_bf16(normalized, scale, shift, args.round_stages);
     }
 }
 
@@ -3473,6 +3486,7 @@ struct h3_gate_adaln_args {
     uint scale_slot;
     float epsilon;
     uint round_product;
+    uint round_stages;
 };
 
 /* Preserve the gate's BF16 rounding boundary while retaining that rounded row
@@ -3526,7 +3540,7 @@ kernel void h3_gate_adaln_bf16(
         float scale = h3_bf16_to_f32(
             norm_modulation[base + args.scale_slot * args.width + column]);
         output[row * args.width + column] =
-            h3_f32_to_bf16(normalized * (1.0f + scale) + shift);
+            h3_apply_adaln_bf16(normalized, scale, shift, args.round_stages);
     }
 }
 
@@ -3591,7 +3605,7 @@ kernel void h3_gate_adaln_bf16_exact_simd(
         float scale = h3_bf16_to_f32(
             norm_modulation[base + args.scale_slot * args.width + column]);
         output[row * args.width + column] =
-            h3_f32_to_bf16(normalized * (1.0f + scale) + shift);
+            h3_apply_adaln_bf16(normalized, scale, shift, args.round_stages);
     }
 }
 
