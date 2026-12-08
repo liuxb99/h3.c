@@ -2204,7 +2204,21 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
     } else {
         h3_rng_fill_normal(&video_rng, video, video_count);
     }
-    if (getenv("H3_ZERO_AUDIO") && *getenv("H3_ZERO_AUDIO"))
+    const char *init_audio_bin = getenv("H3_PIKA_TEACHER_AUDIO_F32");
+    if (init_audio_bin && *init_audio_bin) {
+        const char *teacher = getenv("H3_PIKA_TEACHER_LAST_STEP");
+        if (!teacher || strcmp(teacher, "1") || ref2va || !pika_ordered) {
+            h3_set_error(ctx, "teacher audio requires FL2VA diagnostic mode");
+            goto cleanup;
+        }
+        FILE *file = fopen(init_audio_bin, "rb");
+        int ok = file && fread(audio, sizeof(*audio), audio_count, file) == audio_count
+                      && fgetc(file) == EOF && !ferror(file);
+        if (file) fclose(file);
+        if (!ok) {h3_set_error(ctx, "teacher audio buffer size mismatch"); goto cleanup;}
+        for (size_t j = 0; j < audio_count; j++)
+            if (!isfinite(audio[j])) {h3_set_error(ctx, "teacher audio is nonfinite"); goto cleanup;}
+    } else if (getenv("H3_ZERO_AUDIO") && *getenv("H3_ZERO_AUDIO"))
         memset(audio, 0, audio_count * sizeof(*audio));
     else
         h3_rng_fill_normal(pika_ordered ? &video_rng : &audio_rng,

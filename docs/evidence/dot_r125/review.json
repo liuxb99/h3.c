@@ -1,0 +1,49 @@
+{
+  "samples": [
+    0,
+    11,
+    21
+  ],
+  "row_order": [
+    "reference",
+    "anchor",
+    "noise",
+    "clean0",
+    "clean2",
+    "terminal"
+  ],
+  "rgb_source_sha256": "d8350749635558e5b3bebdb21d62f99897a2aa55dbeac1ad635ccaa597f5eaba",
+  "reference_psnr_db": {
+    "anchor": [
+      31.964,
+      17.034,
+      17.411
+    ],
+    "noise": [
+      6.258,
+      6.908,
+      6.831
+    ],
+    "clean0": [
+      14.684,
+      13.133,
+      13.749
+    ],
+    "clean2": [
+      7.837,
+      7.809,
+      7.999
+    ],
+    "terminal": [
+      14.232,
+      12.618,
+      13.219
+    ]
+  },
+  "terminal_vs_actual_h264_psnr_db": [
+    35.851,
+    36.366,
+    36.549
+  ],
+  "note": "Diagnostic pixel metrics; not identity or continuity scores."
+}

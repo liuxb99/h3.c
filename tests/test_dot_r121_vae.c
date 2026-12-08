@@ -36,7 +36,7 @@ static int save(void *ptr,const float *rgb,int n,int h,int w) {
 }
 int main(int argc,char **argv) {
     static const char *names[]={"noise","clean0","clean2","terminal"};
-    if(argc!=8){fprintf(stderr,"usage: %s vae_dir reference output_dir noise clean0 clean2 terminal\n",argv[0]);return 2;}
+    if(argc!=8 && argc!=4){fprintf(stderr,"usage: %s vae_dir reference out_f32 (export only) or output_dir noise clean0 clean2 terminal\n",argv[0]);return 2;}
     char err[1024]={0};
     h3_video_vae_decoder *d=NULL;
     h3_video_latent anchor={0};
@@ -48,6 +48,15 @@ int main(int argc,char **argv) {
     if(!h3_ffmpeg_read_image_f32(argv[2],W,H,H3_IMAGE_FIT_CENTER_CROP_FIRST,&ref,err,sizeof err))goto end;
     if(!h3_video_vae_encode(argv[1],"h3_shaders.metal",ref,1,H,W,NULL,NULL,&anchor,err,sizeof err))goto end;
     if(anchor.time!=1 || anchor.width!=16 || anchor.height!=16)goto end;
+    if(argc==4) {
+        for(int c=0;c<C;c++)for(int t=0;t<T;t++)
+            memcpy(vol+((size_t)c*T+(size_t)t)*G,anchor.values+(size_t)c*G,G*sizeof(float));
+        FILE *out=fopen(argv[3],"wbx");
+        if(!out){strcpy(err,"unable to create observed latent");goto end;}
+        int ok=fwrite(vol,sizeof(float),N,out)==N;
+        if(fclose(out)!=0 || !ok){strcpy(err,"short observed latent write");goto end;}
+        rc=0; goto end;
+    }
     d=h3_video_vae_decoder_load(argv[1],"h3_shaders.metal",16,16,NULL,NULL,err,sizeof err);
     if(!d)goto end;
     for(int run=0;run<5;run++) {

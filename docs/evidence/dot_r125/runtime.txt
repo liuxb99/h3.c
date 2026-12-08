@@ -1,0 +1,4 @@
+[h3-pika-teacher] evaluate held last knot only, video 0.333333343 audio 0.111111112
+       19.50 real        12.77 user         9.17 sys
+         30181081088  maximum resident set size
+         10745125232  peak memory footprint

@@ -5142,7 +5142,22 @@ int h3_dit_denoise_flow_preview(
     const char *sampler_taps = getenv("H3_DUMP_SAMPLER_ONLY");
     const int ladder_taps = dit->dump_active &&
         (dit->dump_all || (sampler_taps && !strcmp(sampler_taps, "1")));
-    for (int step = 0; step < dit->sigmas.steps && ok; step++) {
+    const char *teacher = getenv("H3_PIKA_TEACHER_LAST_STEP");
+    int first_eval = 0;
+    if (teacher && !strcmp(teacher,"1")) {
+        const char *video_file = getenv("H3_INIT_VIDEO_BIN");
+        const char *audio_file = getenv("H3_PIKA_TEACHER_AUDIO_F32");
+        if (!apply_renoise || !clean_velocity || !ladder_taps ||
+            !video_file || !*video_file || !audio_file || !*audio_file) {
+            fail(error,error_size,"teacher evaluation requires both diagnostic streams and real head taps");
+            ok=0;
+        } else {
+            first_eval = dit->sigmas.steps - 1;
+            fprintf(stderr,"[h3-pika-teacher] evaluate held last knot only, video %.9g audio %.9g\n",
+                    dit->sigmas.video[first_eval], dit->sigmas.audio[first_eval]);
+        }
+    }
+    for (int step = first_eval; step < dit->sigmas.steps && ok; step++) {
         report(progress, progress_opaque, "denoise", step, dit->sigmas.steps);
         dit->dump_step = step;
         int evaluate = selected[step];
