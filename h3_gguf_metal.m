@@ -92,7 +92,31 @@ static double gguf_walltime(void) {
     return t.tv_sec+t.tv_nsec*1e-9;
 }
 
+#ifdef H3_EXPERIMENT_GGML_MM
+#include "ggml.h"
+#include "ggml-alloc.h"
+#include "ggml-backend.h"
+#include "ggml-metal.h"
+enum { H3_MM_SLOTS = 4 };
+typedef struct {
+    const h3_gguf_metal_weight *weight;
+    struct ggml_context *ctx;
+    ggml_backend_buffer_t buffer;
+    struct ggml_tensor *x, *y;
+    struct ggml_cgraph *graph;
+    int rows;
+    uint64_t age;
+} h3_mm_slot;
+#endif
+
 struct h3_gguf_metal_ctx {
+#ifdef H3_EXPERIMENT_GGML_MM
+    ggml_backend_t ref_mm;
+    h3_mm_slot mm_slots[H3_MM_SLOTS];
+    uint64_t mm_tick, mm_calls, mm_misses;
+    int use_ref_mm;
+    unsigned ab_seen;
+#endif
     h3_gguf_metal_dispatch_time last_dispatch;
     int timing;
     id<MTLDevice> device;
@@ -212,6 +236,10 @@ h3_gguf_metal_ctx *h3_gguf_metal_ctx_create(const char *shaders_source_path,
         ctx->pipe_iq1s = pipe_iq1s;
         ctx->iq1s_tok2 = use_tok2;
         ctx->timing = getenv("H3_PACKED_STAGE_TIMING") != NULL;
+#ifdef H3_EXPERIMENT_GGML_MM
+        const char *mm = getenv("H3_GGUF_GGML_MM");
+        ctx->use_ref_mm = mm && !strcmp(mm,"1");
+#endif
         if (use_tok2) fprintf(stderr,"[h3-packed-iq1s-token-pair] two tokens per simdgroup dispatch\n");
         ctx->pipe_oracle = pipe_oracle;
         ctx->grid_buffer = grid;
@@ -250,7 +278,47 @@ void h3_gguf_metal_release_stage_input(h3_gguf_metal_ctx *ctx) {
     ctx->stage_input_count = 0;
 }
 
+#ifdef H3_EXPERIMENT_GGML_MM
+static void ref_mm_slot_free(h3_mm_slot *s) {
+    if (s->buffer) ggml_backend_buffer_free(s->buffer);
+    if (s->ctx) ggml_free(s->ctx);
+    memset(s,0,sizeof *s);
+}
+
+static int ref_mm_ensure_slot(h3_gguf_metal_ctx *ctx, h3_mm_slot *s,
+                             const h3_gguf_metal_weight *w, int capacity) {
+    const struct ggml_init_params params={4u*1024u*1024u,NULL,true};
+    ref_mm_slot_free(s);
+    s->ctx=ggml_init(params);
+    if (!s->ctx) return 0;
+    struct ggml_tensor *src=ggml_new_tensor_2d(s->ctx,GGML_TYPE_IQ1_S,w->k,w->n);
+    s->x=ggml_new_tensor_2d(s->ctx,GGML_TYPE_F32,w->k,capacity);
+    s->y=ggml_mul_mat(s->ctx,src,s->x);
+    if (ggml_nbytes(src)!=w->nbytes || !ggml_backend_supports_op(ctx->ref_mm,s->y))
+        return 0;
+    s->graph=ggml_new_graph(s->ctx);
+    ggml_build_forward_expand(s->graph,s->y);
+    s->buffer=ggml_backend_alloc_ctx_tensors(s->ctx,ctx->ref_mm);
+    if (!s->buffer) return 0;
+    const unsigned char *payload=w->buffer.contents;
+    if (!payload) return 0;
+    ggml_backend_tensor_set(src,payload+w->buffer_offset,0,w->nbytes);
+    s->weight=w;
+    s->rows=capacity;
+    return 1;
+}
+#endif
+
 void h3_gguf_metal_ctx_destroy(h3_gguf_metal_ctx *ctx) {
+#ifdef H3_EXPERIMENT_GGML_MM
+    if (ctx && ctx->ref_mm) {
+        fprintf(stderr,"[h3-ggml-mm] calls=%llu cache_misses=%llu slots=%d\n",
+                (unsigned long long)ctx->mm_calls,
+                (unsigned long long)ctx->mm_misses,H3_MM_SLOTS);
+        for (unsigned i=0;i<H3_MM_SLOTS;++i) ref_mm_slot_free(&ctx->mm_slots[i]);
+        ggml_backend_free(ctx->ref_mm);
+    }
+#endif
     h3_gguf_metal_release_stage_input(ctx);
     if (!ctx) return;
     @autoreleasepool {
@@ -579,6 +647,110 @@ static float *h3_gm_oracle_expand(uint32_t ggml_type, const char *name,
     return out;
 }
 
+#ifdef H3_EXPERIMENT_GGML_MM
+/* Match the caller's existing packed weight and return the F32 product
+ * through the same scratch. Separate slots avoid FC1/FC2 upload thrash.
+ * Reuse a larger graph for a shorter terminal tile: extra inputs are
+ * zeroed and no extra output is returned. */
+static int ref_mm_product(h3_gguf_metal_ctx *ctx, const h3_gguf_metal_weight *w,
+                          const float *x, int tokens, float *dst,
+                          char *error, size_t error_size) {
+    if (w->nbytes > 40u*1024u*1024u || w->k > 32768 || w->n > 32768) {
+        h3_gm_err(error,error_size,"GGML MM exceeds guarded slot limits"); return 0;
+    }
+    const double t=ctx->timing?gguf_walltime():0;
+    if (!ctx->ref_mm) ctx->ref_mm=ggml_backend_metal_init();
+    if (!ctx->ref_mm) {
+        h3_gm_err(error,error_size,"GGML Metal backend unavailable"); return 0;
+    }
+    h3_mm_slot *s=NULL, *lru=&ctx->mm_slots[0];
+    for (unsigned i=0;i<H3_MM_SLOTS;++i) {
+        h3_mm_slot *q=&ctx->mm_slots[i];
+        if (q->weight==w) { s=q; break; }
+        if (q->age<lru->age) lru=q;
+    }
+    if (!s) s=lru;
+    if (s->weight!=w || tokens>s->rows) {
+        const int capacity=(tokens+31)&~31;
+        ++ctx->mm_misses;
+        if (!ref_mm_ensure_slot(ctx,s,w,capacity)) {
+            ref_mm_slot_free(s);
+            h3_gm_err(error,error_size,"GGML MM allocation or setup failed"); return 0;
+        }
+    }
+    s->age=++ctx->mm_tick;
+    const size_t in_bytes=(size_t)w->k*tokens*sizeof(float);
+    const size_t out_count=(size_t)w->n*tokens;
+    ggml_backend_tensor_set(s->x,x,0,in_bytes);
+    if (tokens<s->rows) {
+        const size_t tail=(size_t)w->k*(s->rows-tokens)*sizeof(float);
+        const int reusable=ctx->stage_input && ctx->stage_input.contents==x &&
+                           ctx->stage_input.length>=in_bytes+tail;
+        float *zeros=reusable ? (float *)((unsigned char *)ctx->stage_input.contents+in_bytes) :
+                               calloc(1,tail);
+        if (!zeros) {
+            h3_gm_err(error,error_size,"GGML MM tail allocation failed"); return 0;
+        }
+        if (reusable) memset(zeros,0,tail);
+        ggml_backend_tensor_set(s->x,zeros,in_bytes,tail);
+        if (!reusable) free(zeros);
+    }
+    if (ctx->out_capacity<out_count) {
+        [ctx->out_buffer release];
+        ctx->out_buffer=[ctx->device newBufferWithLength:out_count*sizeof(float) options:0];
+        ctx->out_capacity=ctx->out_buffer?out_count:0;
+    }
+    if (!ctx->out_buffer) {
+        h3_gm_err(error,error_size,"GGML MM output scratch allocation failed"); return 0;
+    }
+    const double submit=ctx->timing?gguf_walltime():0;
+    if (ggml_backend_graph_compute(ctx->ref_mm,s->graph)!=GGML_STATUS_SUCCESS) {
+        h3_gm_err(error,error_size,"GGML Metal graph execution failed"); return 0;
+    }
+    if (ctx->timing) ctx->last_dispatch=(h3_gguf_metal_dispatch_time){
+        .setup_s=submit-t,.wait_s=gguf_walltime()-submit,.device_s=0,.device_valid=0};
+    ggml_backend_tensor_get(s->y,ctx->out_buffer.contents,0,out_count*sizeof(float));
+    if (getenv("H3_GGUF_GGML_AB") && strstr(w->name,"diffusion_model.blocks.0.")) {
+        const char *ops[]={"attn.qkv_proj.weight","attn.out_proj.weight","mlp.fc1.weight","mlp.fc2.weight"};
+        for (unsigned i=0;i<sizeof ops/sizeof *ops;++i) {
+            if ((ctx->ab_seen&(1u<<i)) || !strstr(w->name,ops[i])) continue;
+            float *candidate=malloc(out_count*sizeof(float));
+            if (!candidate) {
+                h3_gm_err(error,error_size,"GGML live A/B scratch allocation failed"); return 0;
+            }
+            memcpy(candidate,ctx->out_buffer.contents,out_count*sizeof(float));
+            const h3_gguf_metal_dispatch_time saved=ctx->last_dispatch;
+            ctx->use_ref_mm=0;
+            int ok=h3_dit_mm_gguf(ctx,w,x,tokens,NULL,error,error_size);
+            ctx->use_ref_mm=1;
+            ctx->last_dispatch=saved;
+            double e2=0,r2=0,max=0;
+            if (ok) {
+                const float *ref=ctx->out_buffer.contents;
+                for (size_t j=0;j<out_count;++j) {
+                    if (!isfinite(ref[j]) || !isfinite(candidate[j])) {ok=0;break;}
+                    const double d=(double)ref[j]-candidate[j];
+                    e2+=d*d; r2+=(double)ref[j]*ref[j];
+                    if (fabs(d)>max) max=fabs(d);
+                }
+            }
+            memcpy(ctx->out_buffer.contents,candidate,out_count*sizeof(float));
+            free(candidate);
+            if (!ok) {
+                h3_gm_err(error,error_size,"GGML live input comparison failed"); return 0;
+            }
+            fprintf(stderr,"[h3-ggml-mm-ab] %s tokens=%d checked=%zu relative_l2=%.9g max_abs=%.9g\n",
+                    ops[i],tokens,out_count,sqrt(e2/fmax(r2,1e-30)),max);
+            ctx->ab_seen|=1u<<i;
+            break;
+        }
+    }
+    if (dst) memcpy(dst,ctx->out_buffer.contents,out_count*sizeof(float));
+    ++ctx->mm_calls;
+    return 1;
+}
+#endif
+
 /* ---- dispatcher ---- */
 int h3_dit_mm_gguf(h3_gguf_metal_ctx *ctx,
                    const h3_gguf_metal_weight *weight,
@@ -589,6 +761,10 @@ int h3_dit_mm_gguf(h3_gguf_metal_ctx *ctx,
         return 0;
     }
 
+#ifdef H3_EXPERIMENT_GGML_MM
+    if (ctx->use_ref_mm && weight->ggml_type==19 && tokens>=32 && tokens<=512)
+        return ref_mm_product(ctx,weight,activations,tokens,dst,error,error_size);
+#endif
     const char *kernel = h3_gguf_kernel_lookup(weight->ggml_type);
     if (getenv("H3_DISPATCH_TRACE"))
         fprintf(stderr, "[trace] dispatch name='%s' type=%u n=%d k=%d "

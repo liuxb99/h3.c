@@ -1,0 +1,191 @@
+{
+  ".local-r113-block-ggml": {
+    "rows": 39781,
+    "units": "seconds, nested fields are not additive",
+    "projections": {
+      "blocks.0.attn.out_proj.weight": {
+        "calls": 208,
+        "rows": 39781,
+        "valid_device_queries": 0,
+        "drain": 3.4e-05,
+        "pack": 0.071731,
+        "mm": 0.174584,
+        "setup": 0.016843,
+        "wait": 0.14555,
+        "device": 0.0,
+        "post": 0.347876
+      },
+      "blocks.0.attn.qkv_proj.weight": {
+        "calls": 208,
+        "rows": 39781,
+        "valid_device_queries": 0,
+        "drain": 0.008491,
+        "pack": 0.067526,
+        "mm": 0.547792,
+        "setup": 0.014757,
+        "wait": 0.485336,
+        "device": 0.0,
+        "post": 1.541924
+      },
+      "blocks.0.mlp.fc1.weight": {
+        "calls": 208,
+        "rows": 39781,
+        "valid_device_queries": 0,
+        "drain": 0.008075,
+        "pack": 0.054318,
+        "mm": 0.533652,
+        "setup": 0.015693,
+        "wait": 0.451522,
+        "device": 0.0,
+        "post": 1.434911
+      },
+      "blocks.0.mlp.fc2.weight": {
+        "calls": 208,
+        "rows": 39781,
+        "valid_device_queries": 0,
+        "drain": 0.119321,
+        "pack": 0.144942,
+        "mm": 0.333916,
+        "setup": 0.034344,
+        "wait": 0.287309,
+        "device": 0.0,
+        "post": 0.390221
+      }
+    },
+    "sum": {
+      "drain": 0.135921,
+      "pack": 0.338517,
+      "mm": 1.589944,
+      "setup": 0.081637,
+      "wait": 1.369717,
+      "device": 0.0,
+      "post": 3.714932
+    }
+  },
+  ".local-r113-smoke-ggml": {
+    "rows": 841,
+    "units": "seconds, nested fields are not additive",
+    "projections": {
+      "blocks.0.attn.out_proj.weight": {
+        "calls": 5,
+        "rows": 841,
+        "valid_device_queries": 0,
+        "drain": 2.6e-05,
+        "pack": 0.001745,
+        "mm": 0.006583,
+        "setup": 0.001651,
+        "wait": 0.004546,
+        "device": 0.0,
+        "post": 0.007343
+      },
+      "blocks.0.attn.qkv_proj.weight": {
+        "calls": 5,
+        "rows": 841,
+        "valid_device_queries": 0,
+        "drain": 0.00093,
+        "pack": 0.001631,
+        "mm": 0.014265,
+        "setup": 0.00337,
+        "wait": 0.009339,
+        "device": 0.0,
+        "post": 0.033101
+      },
+      "blocks.0.mlp.fc1.weight": {
+        "calls": 5,
+        "rows": 841,
+        "valid_device_queries": 0,
+        "drain": 0.000367,
+        "pack": 0.001315,
+        "mm": 0.018577,
+        "setup": 0.004619,
+        "wait": 0.010789,
+        "device": 0.0,
+        "post": 0.030637
+      },
+      "blocks.0.mlp.fc2.weight": {
+        "calls": 5,
+        "rows": 841,
+        "valid_device_queries": 0,
+        "drain": 0.002424,
+        "pack": 0.003473,
+        "mm": 0.01049,
+        "setup": 0.003286,
+        "wait": 0.006798,
+        "device": 0.0,
+        "post": 0.008472
+      }
+    },
+    "sum": {
+      "drain": 0.003747,
+      "pack": 0.008164,
+      "mm": 0.049915,
+      "setup": 0.012926,
+      "wait": 0.031472,
+      "device": 0.0,
+      "post": 0.079553
+    }
+  },
+  ".local-r113-block-ab": {
+    "rows": 39781,
+    "units": "seconds, nested fields are not additive",
+    "projections": {
+      "blocks.0.attn.out_proj.weight": {
+        "calls": 208,
+        "rows": 39781,
+        "valid_device_queries": 0,
+        "drain": 2.9e-05,
+        "pack": 0.071606,
+        "mm": 0.175628,
+        "setup": 0.016464,
+        "wait": 0.140907,
+        "device": 0.0,
+        "post": 0.329696
+      },
+      "blocks.0.attn.qkv_proj.weight": {
+        "calls": 208,
+        "rows": 39781,
+        "valid_device_queries": 0,
+        "drain": 0.022601,
+        "pack": 0.069696,
+        "mm": 0.586055,
+        "setup": 0.016024,
+        "wait": 0.499571,
+        "device": 0.0,
+        "post": 1.59016
+      },
+      "blocks.0.mlp.fc1.weight": {
+        "calls": 208,
+        "rows": 39781,
+        "valid_device_queries": 0,
+        "drain": 0.007774,
+        "pack": 0.053215,
+        "mm": 0.569748,
+        "setup": 0.015276,
+        "wait": 0.458933,
+        "device": 0.0,
+        "post": 1.388941
+      },
+      "blocks.0.mlp.fc2.weight": {
+        "calls": 208,
+        "rows": 39781,
+        "valid_device_queries": 0,
+        "drain": 0.129462,
+        "pack": 0.143152,
+        "mm": 0.338122,
+        "setup": 0.032759,
+        "wait": 0.280871,
+        "device": 0.0,
+        "post": 0.384913
+      }
+    },
+    "sum": {
+      "drain": 0.159866,
+      "pack": 0.337669,
+      "mm": 1.669553,
+      "setup": 0.080523,
+      "wait": 1.380282,
+      "device": 0.0,
+      "post": 3.69371
+    }
+  }
+}

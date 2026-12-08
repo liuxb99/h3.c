@@ -1,0 +1,100 @@
+=== .local-r113-block-ggml ===
+PRODUCED: one real DiT block only; no video
+1
+3a5c6f215fbd1929e01fd2d5d7523d6f88e00711b5b8d1713abb59d8faebdf2e  /Users/cyliu99/ComfyUI-Shared/input/ref_pilot_profile.png
+3bc56280b106a294244f59efa593aa8c6ca59d9c7beb68a7c204281778b7c7c5  ./.local-r113-bin/h3
+8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c  .local-r113-block-ggml/health.before.json
+8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c  .local-r113-block-ggml/health.after.json
+vm.swapusage: total = 66560.00M  used = 65362.06M  free = 1197.94M  (encrypted)
+vm.swapusage: total = 66560.00M  used = 65362.06M  free = 1197.94M  (encrypted)
+[h3-dit-row-admission] packed=39781 cap=40000 video=37296 audio=414 text=1063 image_cond=1008
+denoise                      0/6   [h3-packed-block-probe] stage=input rows=39781 rss=18848235520 footprint=5316475496
+[h3-packed-block-probe] stage=qkv rows=39781 rss=21025751040 footprint=5199528088
+[h3-packed-block-probe] stage=sdpa rows=39781 rss=21026308096 footprint=5221204120
+[h3-packed-block-probe] stage=out_proj rows=39781 rss=21461581824 footprint=5643846096
+[h3-packed-block-probe] stage=fc1_swiglu_fc2_tiled rows=39781 rss=21523300352 footprint=5647630824
+[h3-packed-block-probe] stage=residual rows=39781 rss=21523300352 footprint=5647630824
+[h3-packed-block-probe] row=0 rms=245.87126 fnv64=a86ef461085d14de
+[h3-packed-block-probe] row=19890 rms=151.78736 fnv64=824b43e052c92480
+[h3-packed-block-probe] row=39780 rms=152.22937 fnv64=569444dec77d49f8
+[h3-packed-block-probe] complete; stopped before block 1
+h3 profile: H3 DiT                   Pika renoise denoise wall=   7.045s encode=  1.472s wait=   1.339s root-gpu=  1.122s peak=  5.703GiB alloc=  0.005GiB submissions=425 direct=214 linear=0 conv=0 attention=208
+[h3-ggml-mm] calls=880 cache_misses=12 slots=4
+       23.69 real        11.03 user         8.26 sys
+         23680958464  maximum resident set size
+          9078760352  peak memory footprint
+=== .local-r113-smoke-ggml ===
+PRODUCED; visual review pending
+0
+3a5c6f215fbd1929e01fd2d5d7523d6f88e00711b5b8d1713abb59d8faebdf2e  /Users/cyliu99/ComfyUI-Shared/input/ref_pilot_profile.png
+3bc56280b106a294244f59efa593aa8c6ca59d9c7beb68a7c204281778b7c7c5  ./.local-r113-bin/h3
+8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c  .local-r113-smoke-ggml/health.before.json
+8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c  .local-r113-smoke-ggml/health.after.json
+vm.swapusage: total = 66560.00M  used = 65362.06M  free = 1197.94M  (encrypted)
+vm.swapusage: total = 66560.00M  used = 65362.06M  free = 1197.94M  (encrypted)
+[h3-dit-row-admission] packed=841 cap=1000 video=448 audio=74 text=191 image_cond=128
+denoise                      0/6
+denoise                      1/6
+denoise                      2/6
+denoise                      3/6
+denoise                      4/6
+denoise                      5/6
+denoise                      6/6
+h3 profile: H3 DiT                   Pika renoise denoise wall=  42.953s encode= 11.287s wait=   2.305s root-gpu=  0.523s peak=  0.835GiB alloc=  1.538GiB submissions=3912 direct=2466 linear=0 conv=0 attention=1500
+[h3-ggml-mm] calls=6008 cache_misses=1208 slots=4
+       54.59 real        35.23 user        13.17 sys
+         30063034368  maximum resident set size
+         10708900040  peak memory footprint
+=== .local-r113-block-ab ===
+PRODUCED: one real DiT block only; no video
+1
+3a5c6f215fbd1929e01fd2d5d7523d6f88e00711b5b8d1713abb59d8faebdf2e  /Users/cyliu99/ComfyUI-Shared/input/ref_pilot_profile.png
+cf47a30ed0f634b09c2408438ad7e5df2f9c78bc4dfac84c5777ab7cee59d32e  ./.local-r113-bin/h3
+8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c  .local-r113-block-ab/health.before.json
+8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c  .local-r113-block-ab/health.after.json
+vm.swapusage: total = 66560.00M  used = 65362.06M  free = 1197.94M  (encrypted)
+vm.swapusage: total = 66560.00M  used = 65362.06M  free = 1197.94M  (encrypted)
+[h3-dit-row-admission] packed=39781 cap=40000 video=37296 audio=414 text=1063 image_cond=1008
+denoise                      0/6   [h3-packed-block-probe] stage=input rows=39781 rss=18850873344 footprint=5659523688
+[h3-ggml-mm-ab] attn.qkv_proj.weight tokens=192 checked=4128768 relative_l2=0.000133770148 max_abs=0.00795173645
+[h3-packed-block-probe] stage=qkv rows=39781 rss=21045444608 footprint=5299519640
+[h3-packed-block-probe] stage=sdpa rows=39781 rss=21045952512 footprint=5321343128
+[h3-ggml-mm-ab] attn.out_proj.weight tokens=192 checked=1032192 relative_l2=0.000145820729 max_abs=0.0229468346
+[h3-packed-block-probe] stage=out_proj rows=39781 rss=21486731264 footprint=5749309928
+[h3-ggml-mm-ab] mlp.fc1.weight tokens=192 checked=5505024 relative_l2=0.000181340037 max_abs=0.00943851471
+[h3-ggml-mm-ab] mlp.fc2.weight tokens=192 checked=1032192 relative_l2=0.000177701946 max_abs=0.469848633
+[h3-packed-block-probe] stage=fc1_swiglu_fc2_tiled rows=39781 rss=21564997632 footprint=5769642496
+[h3-packed-block-probe] stage=residual rows=39781 rss=21564997632 footprint=5769642496
+[h3-packed-block-probe] row=0 rms=248.01456 fnv64=01904c8e2d1c75c8
+[h3-packed-block-probe] row=19890 rms=151.77324 fnv64=1e5deead87e6081c
+[h3-packed-block-probe] row=39780 rms=152.25781 fnv64=d27f078c66683123
+[h3-packed-block-probe] complete; stopped before block 1
+h3 profile: H3 DiT                   Pika renoise denoise wall=   7.122s encode=  1.431s wait=   1.354s root-gpu=  1.118s peak=  5.703GiB alloc=  0.005GiB submissions=425 direct=214 linear=0 conv=0 attention=208
+[h3-ggml-mm] calls=880 cache_misses=12 slots=4
+       23.97 real        11.15 user         8.89 sys
+         23721984000  maximum resident set size
+          9165464408  peak memory footprint
+{
+    "programs": [
+
+    ],
+    "stream_groups": [
+
+    ],
+    "streams": [
+        {
+            "codec_name": "h264",
+            "width": 256,
+            "height": 256,
+            "avg_frame_rate": "24/1",
+            "nb_read_frames": "22"
+        },
+        {
+            "codec_name": "aac",
+            "avg_frame_rate": "0/0",
+            "nb_read_frames": "29"
+        }
+    ]
+}
+7637ac1a8a185ee83d1b4434b0b72cd38c170cddce48804d4e871bfb933bc5b1  /Users/cyliu99/AI/wt-dot-h3c-metal/.local-r113-smoke-ggml/matched.mp4
+82f1289df57c8fea0179f570b913a7036c8e7d40b7d13a4a23bf1c8e23a0dfa6  /Users/cyliu99/AI/wt-dot-h3c-metal/.local-r113-smoke-ggml/strip.png
