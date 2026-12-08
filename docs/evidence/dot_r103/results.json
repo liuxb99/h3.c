@@ -1,0 +1,100 @@
+{
+  "new_124f_iq1s": {
+    "mp4_sha256": "23edfb96e548fc1ee7cc66d671a93b4534e77e44f1f17e4118eb780d73ad2ca5",
+    "frames": 124,
+    "fps": 24,
+    "aac": true,
+    "wall_seconds": 349.03,
+    "peak_rss_bytes": 28460515328,
+    "peak_footprint_bytes": 10640839896,
+    "minimum_free_pct": 88,
+    "sampled_rss_peak_kib": 27793104,
+    "health_sha256": "8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c",
+    "swap_unchanged": false,
+    "sequential_steps_anchor_vs_shifted_cosines": [
+      [
+        0,
+        0.069082424,
+        0.0620643782
+      ],
+      [
+        1,
+        0.0490094299,
+        0.0411753891
+      ],
+      [
+        2,
+        0.0383891077,
+        0.0444896394
+      ],
+      [
+        3,
+        0.0463948774,
+        0.0550908379
+      ],
+      [
+        4,
+        0.02333927,
+        0.034841914
+      ],
+      [
+        5,
+        0.0301530535,
+        0.0385283973
+      ]
+    ],
+    "layout": {
+      "all_rows": 2965,
+      "row_cap": 3100,
+      "video": 2368,
+      "audio": 414,
+      "text": 119,
+      "image_condition": 64
+    }
+  },
+  "r101_22f_iq1s": {
+    "mp4_sha256": "41bb6e492a336b31877c98cd0476451b1c5d207148e1c1afb0cf45c6e9bf0597",
+    "frames": 22,
+    "fps": 24,
+    "aac": true,
+    "wall_seconds": 89.05,
+    "peak_rss_bytes": 28118466560,
+    "peak_footprint_bytes": 10702738384,
+    "minimum_free_pct": 91,
+    "sampled_rss_peak_kib": 17805488,
+    "health_sha256": "8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c",
+    "swap_unchanged": false,
+    "sequential_steps_anchor_vs_shifted_cosines": [
+      [
+        0,
+        0.0546497995,
+        0.0661976305
+      ],
+      [
+        1,
+        0.0760593216,
+        0.0695479537
+      ],
+      [
+        2,
+        0.0600384318,
+        0.048618348
+      ],
+      [
+        3,
+        0.0556596597,
+        0.0497115383
+      ],
+      [
+        4,
+        0.0370156378,
+        0.0351437352
+      ],
+      [
+        5,
+        0.0328587682,
+        0.0281853658
+      ]
+    ]
+  }
+}

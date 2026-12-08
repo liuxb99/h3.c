@@ -1,0 +1,50 @@
+3a5c6f215fbd1929e01fd2d5d7523d6f88e00711b5b8d1713abb59d8faebdf2e  /Users/cyliu99/ComfyUI-Shared/input/ref_pilot_profile.png
+dcc86b7f1abd0418a3090e020c763ed524d6b1443b67c952593d895e8ed24164  ./h3
+23edfb96e548fc1ee7cc66d671a93b4534e77e44f1f17e4118eb780d73ad2ca5  /Users/cyliu99/AI/wt-dot-h3c-metal/.local-r103-iq1s-124/matched.mp4
+7d8ad5490a516c419774e5b8bbd69d27ed5f4a56e4cb2a8a9c1e341eba107f90  /Users/cyliu99/AI/wt-dot-h3c-metal/.local-r103-iq1s-124/strip.png
+{
+    "programs": [
+
+    ],
+    "stream_groups": [
+
+    ],
+    "streams": [
+        {
+            "codec_name": "h264",
+            "width": 256,
+            "height": 256,
+            "avg_frame_rate": "24/1",
+            "nb_read_frames": "124"
+        },
+        {
+            "codec_name": "aac",
+            "avg_frame_rate": "0/0",
+            "nb_read_frames": "162"
+        }
+    ]
+}
+8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c  .local-r103-iq1s-124/health.before.json
+8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c  .local-r103-iq1s-124/health.after.json
+vm.swapusage: total = 66560.00M  used = 65410.06M  free = 1149.94M  (encrypted)
+vm.swapusage: total = 66560.00M  used = 65394.06M  free = 1165.94M  (encrypted)
+[h3-dit-row-admission] packed=2965 cap=3100 video=2368 audio=414 text=119 image_cond=64
+h3: memlog: after DiT load           resident 4690 MiB
+h3: memlog: denoise begin            resident 4690 MiB
+[h3-packed-token-tile] FC1 total=2965 tile=192 max_base_output=22020096 full_base_output=340049920 bytes
+[h3-packed-anchor-audit] step=0 sigma=1 n=6144 rms_ref=1.12870527 rms_in=1.00133052 rms_velocity=0.524817958 rms_x0=0.911130354 cos_input=0.014908325 cos_x0_first=0.069082424 cos_x0_shifted_ref=0.0620643782 cos_x0_last=0.0716281076 rel_x0_l2=1.24100636
+[h3-packed-anchor-audit] step=1 sigma=0.972972989 n=6144 rms_ref=1.12870527 rms_in=0.957601746 rms_velocity=0.499566742 rms_x0=0.889079623 cos_input=-8.18852245e-05 cos_x0_first=0.0490094299 cos_x0_shifted_ref=0.0411753891 cos_x0_last=0.047147342 rel_x0_l2=1.2422801
+[h3-packed-anchor-audit] step=2 sigma=0.923076928 n=6144 rms_ref=1.12870527 rms_in=0.922163249 rms_velocity=0.472566195 rms_x0=0.863840987 cos_input=-0.00500915512 cos_x0_first=0.0383891077 cos_x0_shifted_ref=0.0444896394 cos_x0_last=0.067418617 rel_x0_l2=1.23571069
+[h3-packed-anchor-audit] step=3 sigma=0.800000012 n=6144 rms_ref=1.12870527 rms_in=0.814473284 rms_velocity=0.441091541 rms_x0=0.805959665 cos_input=0.0211655157 cos_x0_first=0.0463948774 cos_x0_shifted_ref=0.0550908379 cos_x0_last=0.0547725783 rel_x0_l2=1.20150737
+[h3-packed-anchor-audit] step=4 sigma=0.571428597 n=6144 rms_ref=1.12870527 rms_in=0.668865017 rms_velocity=0.415589962 rms_x0=0.708760723 cos_input=0.00999090622 cos_x0_first=0.02333927 cos_x0_shifted_ref=0.034841914 cos_x0_last=0.0537782942 rel_x0_l2=1.1683317
+[h3-packed-anchor-audit] step=5 sigma=0.333333343 n=6144 rms_ref=1.12870527 rms_in=0.579876597 rms_velocity=0.404611635 rms_x0=0.630269337 cos_input=0.0257402919 cos_x0_first=0.0301530535 cos_x0_shifted_ref=0.0385283973 cos_x0_last=0.0642574948 rel_x0_l2=1.13054674
+h3: memlog: after denoise            resident 1374 MiB
+h3: memlog: free DiT after denoise   resident 584 MiB
+h3: memlog: after audio VAE decode   resident 1004 MiB
+h3: streaming RGB directly to MP4 (124 frames)
+h3: memlog: video VAE begin          resident 9691 MiB
+h3: memlog: after video decode       resident 9889 MiB
+h3: streamed RGB24 window peak 3342336 bytes
+      349.03 real       102.97 user        12.37 sys
+         28460515328  maximum resident set size
+         10640839896  peak memory footprint

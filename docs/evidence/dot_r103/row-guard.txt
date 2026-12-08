@@ -1,0 +1,2 @@
+h3: packed DiT rows 2965 exceed hard cap 2964
+Verified fail-closed before packed DiT mapping; no MP4; same health.

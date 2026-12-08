@@ -2149,6 +2149,26 @@ static h3_dit *load_dit(const char *weight_directory,
         !validate_layout(dit, text, error, error_size) ||
         !configure_token_reduction(dit, token_reduction,
                                    error, error_size)) goto failed;
+    /* Optional hard cap for conservative packed-window trials. This runs
+     * before DiT weights, activation arena, or attention workspace. */
+    const char *row_limit = getenv("H3_DIT_MAX_PACKED_ROWS");
+    if (row_limit) {
+        char *end = NULL;
+        const unsigned long max_rows = strtoul(row_limit, &end, 10);
+        if (*row_limit < '1' || *row_limit > '9' || !end || *end ||
+            max_rows > UINT32_MAX) {
+            fail(error, error_size, "H3_DIT_MAX_PACKED_ROWS must be a positive decimal uint32");
+            goto failed;
+        }
+        fprintf(stderr, "[h3-dit-row-admission] packed=%u cap=%lu video=%u audio=%u text=%u image_cond=%u\n",
+                dit->sequence, max_rows, dit->video_rows, dit->audio_rows,
+                dit->text_rows, dit->video_condition_rows);
+        if (dit->sequence > max_rows) {
+            fail(error, error_size, "packed DiT rows %u exceed hard cap %lu",
+                 dit->sequence, max_rows);
+            goto failed;
+        }
+    }
     size_t wanted_video_condition =
         (size_t)dit->video_condition_rows * VIDEO_PATCH;
     size_t wanted_audio_condition =
