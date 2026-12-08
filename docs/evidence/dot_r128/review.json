@@ -1,0 +1,53 @@
+{
+  "samples": [
+    0,
+    11,
+    21
+  ],
+  "ordered_rows": [
+    "observed",
+    "native_unnoised",
+    "noised_before",
+    "after",
+    "actual_mp4"
+  ],
+  "observed_psnr": {
+    "native_unnoised": [
+      35.045,
+      35.031,
+      23.283
+    ],
+    "noised_before": [
+      16.408,
+      17.479,
+      17.18
+    ],
+    "after": [
+      17.144,
+      17.976,
+      17.907
+    ],
+    "actual_mp4": [
+      17.237,
+      18.103,
+      18.012
+    ]
+  },
+  "known_latent_decode_psnr": {
+    "noised_before": [
+      16.32,
+      17.362,
+      17.04
+    ],
+    "after": [
+      17.081,
+      17.858,
+      17.772
+    ]
+  },
+  "actual_mp4_vs_direct_decode": [
+    35.707,
+    35.606,
+    35.806
+  ]
+}

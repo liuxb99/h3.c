@@ -1,0 +1,19 @@
+{
+  "elements": 43008,
+  "input_video_exact": true,
+  "input_audio_exact": true,
+  "sigma": 0.3333333432674408,
+  "teacher_prediction_sha256": "b2419ba5d8a7819b9b683713708eac50d17d26a6a653145269cf2a76f82397ac",
+  "reference_latent_sha256": "01ab3f1e9ff3171c0472b4cbda78ed46b7d5dd2c2653fed8500928e75d24ebb1",
+  "reference_rms": 1.1177132171018649,
+  "input_error_rms": 0.4988194551016888,
+  "output_error_rms": 0.5175970812135628,
+  "improvement_percent": -3.7644133403028635,
+  "offline_reversed_head_error_rms": 0.5216976784445958,
+  "best_unconstrained_linear_gain": 0.05021655332526226,
+  "input_cosine": 0.9133159513566538,
+  "output_cosine": 0.9044651915221916,
+  "head_vs_ideal_correction_cosine": 0.014663680571471506,
+  "final_step_max_residual": 1.1856022164025148e-07,
+  "note": "Known-moving-clip diagnostic, not free generation"
+}

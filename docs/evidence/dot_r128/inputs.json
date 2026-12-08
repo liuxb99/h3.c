@@ -1,0 +1,9 @@
+{
+  "sigma": 0.3333333432674408,
+  "sha256": {
+    "clean": "01ab3f1e9ff3171c0472b4cbda78ed46b7d5dd2c2653fed8500928e75d24ebb1",
+    "noise": "ca48bd23df4cd709f294af26126794c11a230c45fec1bdb9aecb37eed9b52173",
+    "video": "616b4f6a869cb32cb5398b4c9a1e80620037169227ecf9861af3d4d9f54ef1b8",
+    "audio": "8b44bb2f234eceb1b2f989c163d7975000953f17c6aee0d1439724779c1cee2a"
+  }
+}
