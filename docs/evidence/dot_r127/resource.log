@@ -1,0 +1,8 @@
+phase=encode age=0 free=95 rss_kib=32 health=1
+phase=encode age=2 free=89 rss_kib=842336 health=1
+phase=encode age=4 free=93 rss_kib=848400 health=1
+phase=encode age=7 free=89 rss_kib=1567504 health=1
+phase=encode age=9 free=93 rss_kib=0 health=1
+phase=decode age=0 free=95 rss_kib=32 health=1
+phase=decode age=2 free=88 rss_kib=10241872 health=1
+phase=decode age=4 free=88 rss_kib=10323488 health=1

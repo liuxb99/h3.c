@@ -1,0 +1,13 @@
+tail: 22 observed, 25 padded input frames, 7 latent rows in time
+head: 22 observed, 25 padded input frames, 7 latent rows in time
+        8.36 real         0.21 user         1.27 sys
+          1606156288  maximum resident set size
+          9405417440  peak memory footprint
+anchor: 22 frames decoded; saved 0, 11, 21
+noise: 22 frames decoded; saved 0, 11, 21
+clean0: 22 frames decoded; saved 0, 11, 21
+clean2: 22 frames decoded; saved 0, 11, 21
+terminal: 22 frames decoded; saved 0, 11, 21
+        5.42 real         0.19 user         0.94 sys
+         10571431936  maximum resident set size
+         10986659976  peak memory footprint

@@ -377,3 +377,6 @@ h3_dot_r110_lora_cache: tests/test_dot_r110_lora_cache.o $(LIB_OBJ)
 
 h3_dot_r121_vae: tests/test_dot_r121_vae.o $(LIB_OBJ)
 	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS) $(LDLIBS)
+
+h3_dot_r127_video_encode: tests/test_dot_r127_video_encode.o $(LIB_OBJ)
+	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS) $(LDLIBS)
