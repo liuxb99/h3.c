@@ -1,0 +1,109 @@
+fixture q=16 kv=38837 heads=56 dim=128 explicit_bf16_bytes=1113993216
+Failed to import MPS module
+measurement 0 0.281228s
+measurement 1 0.004111s
+measurement 2 0.003511s
+measurement 3 0.003211s
+row=0 head=0 channel=0 GPU=0.50000000 FP64=0.49907075 omit-final=-0.00110101 abs=0.00092925 late-key-effect=0.50017176
+row=8 head=27 channel=63 GPU=0.62109375 FP64=0.62254751 omit-final=0.00052006 abs=0.00145376 late-key-effect=0.62202745
+row=15 head=55 channel=127 GPU=0.75000000 FP64=0.74908781 omit-final=0.00088734 abs=0.00091219 late-key-effect=0.74820046
+PASS q=16 kv=38837 cold=0.281228 warm_avg=0.003611 max_abs=0.00145376 max_late_effect=0.74820046
+        1.23 real         0.60 user         0.09 sys
+          1145896960  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               70317  page reclaims
+                   9  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   2  voluntary context switches
+                 771  involuntary context switches
+          7453942751  instructions retired
+          2964026862  cycles elapsed
+          1258489368  peak memory footprint
+fixture q=192 kv=38837 heads=56 dim=128 explicit_bf16_bytes=1119039488
+Failed to import MPS module
+measurement 0 0.282582s
+measurement 1 0.006685s
+measurement 2 0.006604s
+measurement 3 0.006872s
+row=0 head=0 channel=0 GPU=0.50000000 FP64=0.49907075 omit-final=-0.00110101 abs=0.00092925 late-key-effect=0.50017176
+row=96 head=27 channel=63 GPU=0.62109375 FP64=0.62067743 omit-final=-0.00066238 abs=0.00041632 late-key-effect=0.62133981
+row=191 head=55 channel=127 GPU=0.75000000 FP64=0.74860442 omit-final=-0.00001245 abs=0.00139558 late-key-effect=0.74861687
+PASS q=192 kv=38837 cold=0.282582 warm_avg=0.006720 max_abs=0.00139558 max_late_effect=0.74861687
+        0.94 real         0.57 user         0.08 sys
+          1150255104  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               70586  page reclaims
+                   9  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   0  voluntary context switches
+                 793  involuntary context switches
+          7508454672  instructions retired
+          2977475295  cycles elapsed
+          1271678488  peak memory footprint
+q=16 elapsed=0 free=95 rss_kib=32 health=1
+q=192 elapsed=0 free=95 rss_kib=28800 health=1
+8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c  .local-r105-rect/health.before.json
+8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c  .local-r105-rect/health.after.json
+8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c  .local-r105-rect-iq1s/health.before.json
+8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c  .local-r105-rect-iq1s/health.after.json
+vm.swapusage: total = 66560.00M  used = 65386.06M  free = 1173.94M  (encrypted)
+vm.swapusage: total = 66560.00M  used = 65386.06M  free = 1173.94M  (encrypted)
+3a5c6f215fbd1929e01fd2d5d7523d6f88e00711b5b8d1713abb59d8faebdf2e  /Users/cyliu99/ComfyUI-Shared/input/ref_pilot_profile.png
+8811678ff3afd99e6ea632a7939d8c39e95db3e2a7fced5e600f7f0eafdb3480  ./h3
+77750b56a4a4d4b6700eb2dcfe88dc0753b1dac62aa29b53d66a18af9dc88767  /Users/cyliu99/AI/wt-dot-h3c-metal/.local-r105-rect-iq1s/matched.mp4
+b259b8e480217f9d5ad3d1a04559084cbd908299e80223f9a53ddb90a5f9d88f  /Users/cyliu99/AI/wt-dot-h3c-metal/.local-r105-rect-iq1s/strip.png
+{
+    "programs": [
+
+    ],
+    "stream_groups": [
+
+    ],
+    "streams": [
+        {
+            "codec_name": "h264",
+            "width": 256,
+            "height": 256,
+            "avg_frame_rate": "24/1",
+            "nb_read_frames": "22"
+        },
+        {
+            "codec_name": "aac",
+            "avg_frame_rate": "0/0",
+            "nb_read_frames": "29"
+        }
+    ]
+}
+[h3-dit-row-admission] packed=705 cap=850 video=448 audio=74 text=119 image_cond=64
+h3: memlog: after DiT load           resident 4353 MiB
+h3: memlog: denoise begin            resident 4353 MiB
+[h3-bounded-exact-sdpa] Q tile=192 K/V=705 staging=5505024 bytes
+[h3-packed-anchor-audit] step=0 sigma=1 n=6144 rms_ref=1.12870527 rms_in=0.991986563 rms_velocity=0.522263077 rms_x0=0.907290749 cos_input=-0.00487997396 cos_x0_first=0.0543590201 cos_x0_shifted_ref=0.0659665994 cos_x0_last=0.0467379661 rel_x0_l2=1.24850175
+[h3-packed-anchor-audit] step=1 sigma=0.972972989 n=6144 rms_ref=1.12870527 rms_in=0.986220418 rms_velocity=0.500511029 rms_x0=0.909179842 cos_input=0.0270161422 cos_x0_first=0.0759671994 cos_x0_shifted_ref=0.0694957285 cos_x0_last=0.0526230837 rel_x0_l2=1.23549873
+[h3-packed-anchor-audit] step=2 sigma=0.923076928 n=6144 rms_ref=1.12870527 rms_in=0.925034341 rms_velocity=0.474333645 rms_x0=0.857049025 cos_input=0.0220047801 cos_x0_first=0.0600112824 cos_x0_shifted_ref=0.0486756055 cos_x0_last=0.0535315362 rel_x0_l2=1.218783
+[h3-packed-anchor-audit] step=3 sigma=0.800000012 n=6144 rms_ref=1.12870527 rms_in=0.827596115 rms_velocity=0.442428251 rms_x0=0.81390997 cos_input=0.0308036478 cos_x0_first=0.0554272743 cos_x0_shifted_ref=0.0495131948 cos_x0_last=0.0533717122 rel_x0_l2=1.20002029
+[h3-packed-anchor-audit] step=4 sigma=0.571428597 n=6144 rms_ref=1.12870527 rms_in=0.664194973 rms_velocity=0.415437899 rms_x0=0.704631021 cos_input=0.0249765873 cos_x0_first=0.0368266547 cos_x0_shifted_ref=0.0349033751 cos_x0_last=0.0445964737 rel_x0_l2=1.15920155
+[h3-packed-anchor-audit] step=5 sigma=0.333333343 n=6144 rms_ref=1.12870527 rms_in=0.576993524 rms_velocity=0.408075656 rms_x0=0.626618754 cos_input=0.0296708713 cos_x0_first=0.0327297198 cos_x0_shifted_ref=0.0280027928 cos_x0_last=0.0626392907 rel_x0_l2=1.12777143
+h3: memlog: after denoise            resident 728 MiB
+h3: memlog: free DiT after denoise   resident 584 MiB
+h3: memlog: after audio VAE decode   resident 642 MiB
+h3: memlog: video VAE begin          resident 9751 MiB
+h3: memlog: after video decode       resident 9887 MiB
+h3: streamed RGB24 window peak 3342336 bytes
+       89.48 real        28.02 user         9.71 sys
+         28116762624  maximum resident set size
+         10707063784  peak memory footprint

@@ -1,0 +1,74 @@
+{
+  "bounded": {
+    "MP4_sha256": "77750b56a4a4d4b6700eb2dcfe88dc0753b1dac62aa29b53d66a18af9dc88767",
+    "wall_s": 89.48,
+    "max_rss_bytes": 28116762624,
+    "peak_footprint_bytes": 10707063784,
+    "min_system_free_pct": 87,
+    "swap_unchanged": true,
+    "Strata_sha256": "8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c",
+    "cos_x0_first_and_shifted": [
+      [
+        0.0543590201,
+        0.0659665994
+      ],
+      [
+        0.0759671994,
+        0.0694957285
+      ],
+      [
+        0.0600112824,
+        0.0486756055
+      ],
+      [
+        0.0554272743,
+        0.0495131948
+      ],
+      [
+        0.0368266547,
+        0.0349033751
+      ],
+      [
+        0.0327297198,
+        0.0280027928
+      ]
+    ]
+  },
+  "whole_graph_R101": {
+    "MP4_sha256": "41bb6e492a336b31877c98cd0476451b1c5d207148e1c1afb0cf45c6e9bf0597",
+    "wall_s": 89.05,
+    "max_rss_bytes": 28118466560,
+    "peak_footprint_bytes": 10702738384,
+    "min_system_free_pct": 91,
+    "swap_unchanged": false,
+    "Strata_sha256": "8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c",
+    "cos_x0_first_and_shifted": [
+      [
+        0.0546497995,
+        0.0661976305
+      ],
+      [
+        0.0760593216,
+        0.0695479537
+      ],
+      [
+        0.0600384318,
+        0.048618348
+      ],
+      [
+        0.0556596597,
+        0.0497115383
+      ],
+      [
+        0.0370156378,
+        0.0351437352
+      ],
+      [
+        0.0328587682,
+        0.0281853658
+      ]
+    ]
+  },
+  "decoded_clip_RGB_exact": false,
+  "mean_pixel_abs_difference_255": 2.517821572043679
+}

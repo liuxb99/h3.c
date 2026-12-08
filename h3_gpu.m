@@ -1686,6 +1686,26 @@ int h3_gpu_sdpa_bf16_head_major_output(
                        1);
 }
 
+int h3_gpu_sdpa_bf16_rect(h3_gpu *opaque, h3_gpu_tensor *output,
+                        const h3_gpu_tensor *query, const h3_gpu_tensor *key,
+                        const h3_gpu_tensor *value, uint32_t q_rows,
+                        uint32_t kv_rows, uint32_t heads, uint32_t head_dim,
+                        float scale) {
+    H3GPU *gpu = GPU(opaque);
+    if (!gpu || !q_rows || !kv_rows || !heads || !head_dim ||
+        heads > SIZE_MAX / head_dim ||
+        (q_rows > SIZE_MAX / ((size_t)heads * head_dim) ||
+         kv_rows > SIZE_MAX / ((size_t)heads * head_dim)) ||
+        gpu.headMajorSDPAInputs || !isfinite(scale) || scale <= 0 ||
+        output == query || output == key || output == value) {
+        if (gpu) h3_gpu_set_error(gpu, @"invalid row-major rectangular SDPA arguments");
+        return 0;
+    }
+    return h3_gpu_sdpa(opaque, output, query, key, value, 1, q_rows, kv_rows,
+                        heads, head_dim, scale, H3_GPU_BF16,
+                        MPSDataTypeBFloat16, 0, 0);
+}
+
 /* Exact noncausal rectangular attention: every tile uses all K/V rows.
  * Explicitly submit/restart after each tile, so the staging tensors and
  * transient MPS work for previous tiles are not queued concurrently. */
@@ -1722,9 +1742,8 @@ int h3_gpu_sdpa_bf16_bounded(h3_gpu *opaque, h3_gpu_tensor *output,
         uint32_t n = rows - first < tile_rows ? rows - first : tile_rows;
         size_t offset = (size_t)first * stride, count = (size_t)n * stride;
         ok = h3_gpu_copy_bf16(opaque, q_tile, 0, query, offset, count) &&
-             h3_gpu_sdpa(opaque, o_tile, q_tile, key, value, 1, n, rows,
-                         heads, head_dim, scale, H3_GPU_BF16,
-                         MPSDataTypeBFloat16, 0, 0) &&
+             h3_gpu_sdpa_bf16_rect(opaque, o_tile, q_tile, key, value, n, rows,
+                                   heads, head_dim, scale) &&
              h3_gpu_copy_bf16(opaque, output, offset, o_tile, 0, count) &&
              h3_gpu_submit(opaque) && h3_gpu_begin(opaque);
         first += n;
