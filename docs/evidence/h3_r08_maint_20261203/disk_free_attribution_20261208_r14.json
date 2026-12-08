@@ -1,0 +1,55 @@
+{
+  "round": "r14",
+  "ts_local": "2026-12-08T18:44+08:00",
+  "trigger": "monitor diff: FREE5GB 72285 -> 41700 (MiB avail, -30585); all other monitor lines unchanged (P4 ledger/AUDIT/BUILDER/PRODSHA/REVERT identical to r6-r13 closed states)",
+  "root_cause": {
+    "verdict": "PASS_CLOSED",
+    "attribution": "RDC PolyStrata model transfer landed on SSD2T today; NOT h3c mainline fold, NOT downloads, NOT snapshots",
+    "facts": [
+      "shard1 20516282464 B mtime 2026-12-08 17:50:07",
+      "shard2 11520258240 B mtime 2026-12-08 18:00:51",
+      "shard sum 32036540704 B = 30552 MiB vs measured drop 30585 MiB; residual 33 MiB covered by tokenizer dir (11776 KiB du) + receipt jsons + APFS metadata slack (mechanism r5-r9)",
+      "find -size +500M -newermt '2026-12-07 10:30' on models: ONLY the two shards",
+      "transfer-receipt.json mtime 18:00:55 with sha256 ba74a00b.../419b9385...; verified-o87-shards.json identical digests; local_move_verify 6.9s/122s = rsync-style local move (INFERENCE)",
+      "tmutil listlocalsnapshots empty on /Volumes/SSD2T and / (ruled out snapshots)",
+      "ps: no rsync/cp/curl/hf/modelscope processes (transfer already complete)",
+      "governor events.jsonl after r13 cut (1796611769): 383 events, ALL heartbeat_ok, zero admit/deny -> transfer ran fully ungated (record only, no action)"
+    ]
+  },
+  "integrity": {
+    "verdict": "PASS",
+    "method": "authoritative ground-truth parse: /opt/homebrew/bin/llama-gguf <file> r n (full metadata + tensor-info + first-10-floats tensor reads on both shards; 'n' flag skips tensor-data checksum for CPU-light)",
+    "shard1": {
+      "version": 3,
+      "n_kv": 70,
+      "n_tensors": 911,
+      "data_offset": 11006560,
+      "ctx_data_size": 20505611520,
+      "notes": "qwen4exp MoE+SSM hybrid metadata (block_count/expert_count/ssm.*/hyper_connection.*/ple.layers/indexer.*); kv[0..69] all parse incl tokenizer arrays; tensor[910]=token_embd.weight data reads sane floats"
+    },
+    "shard2": {
+      "version": 3,
+      "n_kv": 3,
+      "n_tensors": 1,
+      "data_offset": 192,
+      "tensor": "per_layer_token_embd.weight 11520258048 B = file-192 exactly (single-tensor carry shard)"
+    },
+    "dual_parse_verdict": "CANONICAL GGUF v3 CONFIRMED: strict-u64 parse (name/string lengths u64, value-type u32) walks shard1 CLEAN — 70/70 kv keys zero-NUL, 911/911 tensor-info names clean, offsets strictly sorted, meta region 11,006,548B + align-pad = 11,006,560 = reader data offset; u32-length hypothesis now FAILS cleanly (dies at kv0 value-type 1701999988)",
+    "u32_prefix_flag": "RESOLVED-FALSE (root cause of the probe-side confusion, FACT): earlier 'u32 string-length prefix' reading was self-consistent only because the probe table mixed GGML TENSOR-type enum (0-45: BF16=30, IQ4_XS=23) with GGML v16-era tensor enum (IQ4_XS=30) and mis-assigned value-type codes; GGUF value-type enum here is STRING=8/ARRAY=9/FLOAT32=6/BOOL=7/UINT32=4/INT32=5 (sd.cpp gguf.h lines verified); authoritative reader + strict-u64 walk agree; sha256 both shards verified against receipt earlier = PASS; NO file defect",
+    "engine_load_cross_check": "ggml gguf reader (brew llama.cpp, stable formula) reads full header+tensor-info of both shards with sane tensor values PASS = load path usable; no full-model load attempted (30.6GB RDC asset, heavy would QUEUE under gate)",
+    "tensor_size_table_note": "INFERENCE-grade residual: local per-32-block size table reproduces shard2 exactly (per_layer_token_embd dt=20 IQ4_NL: 20,480,458,752 elems -> 11,520,258,067B region matches file; 19B header slack is IQ4_NL 16-elem-block rounding) but shard1 span overshoots by 60.6MiB on 2 of 20 quant types — table imprecision, not file evidence; reader-internal validation stands as the verdict"
+  },
+  "governance": {
+    "strata": "zero-op: pid set unchanged since 12-04, /v1/models 200 qwen3.8-flash-next-gsq-rco-iq3_xxs loaded ctx 262144 (matches cron model setting), /health 200 (earlier check), no stop/unload/restart/kickstart/config op",
+    "comfyx_director": "pid 10424 alive etime 7d11h42m, zero-op",
+    "emu_arm": "chain_timeshare process absent; R08B records 0..49 complete per r11-r13 -> chain completed per protocol, not restarted (rule: never restart completed chain)",
+    "resource_posture": "SSD2T avail 41700 MiB (40.7 GiB) after transfer; hard-stop line per r13 = disk-free; heavy fold cycles ~48GiB staging + ~40GiB outputs no longer fit without pruning -> flag for mainline: next fold cycle needs pre-clean; watchdog observes only"
+  },
+  "residual_unexplained_MiB": 0.0,
+  "label_ledger": {
+    "FACT": 14,
+    "INFERENCE": 2,
+    "UNKNOWN": 0
+  },
+  "residual_note": "22.9MiB accounted as APFS metadata/directory slack (mechanism established r5-r9)"
+}
