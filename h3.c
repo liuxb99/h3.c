@@ -1930,6 +1930,37 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
             goto cleanup;
         }
     }
+    /* A/B diagnostic: keep the live local TE, prompt layout and anchors,
+       but lock the already-observed pre-refiner BF16 values for both arms. */
+    const char *pika_text_fixture = getenv("H3_PIKA_TEXT_FIXTURE_BF16");
+    if (pika_text_fixture && *pika_text_fixture) {
+        const char *sampler_taps = getenv("H3_DUMP_SAMPLER_ONLY");
+        if (ref2va || visual_count != 2 || !sampler_taps ||
+            strcmp(sampler_taps, "1") || params->cond_file_path ||
+            !text.values || !text.tags || !text.tokens || text.tokens > 512 ||
+            text.width != H3_TEXT_HIDDEN_SIZE) {
+            h3_set_error(ctx, "locked text fixture requires diagnostic dual-anchor FL2VA");
+            goto cleanup;
+        }
+        const size_t count = text.tokens * text.width;
+        FILE *source = fopen(pika_text_fixture, "rb");
+        const int ok = source &&
+            fread(text.values, sizeof(*text.values), count, source) == count &&
+            fgetc(source) == EOF && !ferror(source);
+        if (source) fclose(source);
+        if (!ok) {
+            h3_set_error(ctx, "locked BF16 text fixture has wrong size or cannot be read");
+            goto cleanup;
+        }
+        for (size_t i = 0; i < count; i++) {
+            if ((text.values[i] & 0x7f80u) == 0x7f80u) {
+                h3_set_error(ctx, "locked BF16 text fixture is nonfinite");
+                goto cleanup;
+            }
+        }
+        fprintf(stderr, "[h3-pika-locked-text] tokens=%zu width=%zu bytes=%zu\n",
+                text.tokens, text.width, count * sizeof(*text.values));
+    }
     conditioned = visual_count != 0 || condition_audio_elements != 0 ||
                   replayed_conditions;
     if (params->unload_te_after_encode) {
