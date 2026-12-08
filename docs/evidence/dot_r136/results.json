@@ -1,0 +1,102 @@
+{
+  "pages": {
+    "n": 3,
+    "median_dit_s": 6.661,
+    "median_wall_s": 22.7,
+    "runs": [
+      {
+        "dit_s": 6.661,
+        "wall_s": 23.21,
+        "rss_bytes": 23677059072,
+        "footprint_bytes": 9093047080,
+        "packed_input_elided": 5407008768,
+        "packed_input_fallback": 0,
+        "packed_output_elided": 10213238784,
+        "sample_fnv64": {
+          "0": "571c77cef3d782ff",
+          "19890": "aac64aca85a7c1aa",
+          "39780": "0e3e4516ba801ec2"
+        }
+      },
+      {
+        "dit_s": 6.638,
+        "wall_s": 22.39,
+        "rss_bytes": 23695507456,
+        "footprint_bytes": 9107874696,
+        "packed_input_elided": 5407008768,
+        "packed_input_fallback": 0,
+        "packed_output_elided": 10213238784,
+        "sample_fnv64": {
+          "0": "7180092e3b1912fc",
+          "19890": "1f62dc56cbb3642c",
+          "39780": "8dd190109d899c11"
+        }
+      },
+      {
+        "dit_s": 6.726,
+        "wall_s": 22.7,
+        "rss_bytes": 23685185536,
+        "footprint_bytes": 9128420208,
+        "packed_input_elided": 5407008768,
+        "packed_input_fallback": 0,
+        "packed_output_elided": 10213238784,
+        "sample_fnv64": {
+          "0": "295b93208018f8f5",
+          "19890": "fcb59ca6be949e78",
+          "39780": "9e7ccfc976545d4d"
+        }
+      }
+    ]
+  },
+  "control": {
+    "n": 3,
+    "median_dit_s": 6.961,
+    "median_wall_s": 22.98,
+    "runs": [
+      {
+        "dit_s": 6.961,
+        "wall_s": 22.77,
+        "rss_bytes": 23700914176,
+        "footprint_bytes": 9092080496,
+        "packed_input_elided": 0,
+        "packed_input_fallback": 0,
+        "packed_output_elided": 0,
+        "sample_fnv64": {
+          "0": "40a9696d9540963a",
+          "19890": "4185311622aa5f61",
+          "39780": "82e26c33d5ae0db6"
+        }
+      },
+      {
+        "dit_s": 6.987,
+        "wall_s": 23.62,
+        "rss_bytes": 23662395392,
+        "footprint_bytes": 9067340560,
+        "packed_input_elided": 0,
+        "packed_input_fallback": 0,
+        "packed_output_elided": 0,
+        "sample_fnv64": {
+          "0": "f70eda1b68f316f4",
+          "19890": "70225119bffe020c",
+          "39780": "37dc2f18aa029097"
+        }
+      },
+      {
+        "dit_s": 6.9,
+        "wall_s": 22.98,
+        "rss_bytes": 23640096768,
+        "footprint_bytes": 9057411976,
+        "packed_input_elided": 0,
+        "packed_input_fallback": 0,
+        "packed_output_elided": 0,
+        "sample_fnv64": {
+          "0": "8cb1bb6611d64bc3",
+          "19890": "224ee6dae17d495a",
+          "39780": "3e66eea13d3bbbd3"
+        }
+      }
+    ]
+  },
+  "dit_change_percent": -4.309725614135907,
+  "note": "Timing comparison, not end-to-end target synthesis and not a same-activation arithmetic control."
+}
