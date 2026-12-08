@@ -1,0 +1,480 @@
+{
+  "2": {
+    "rows_files": 12,
+    "sample_metric_names": [
+      "n",
+      "rel_l2",
+      "cos",
+      "rms_first",
+      "rms_second"
+    ],
+    "actual_mp4_sha256": "fbedb0e9d70271b530c4a4c554beed74c1e4d1422a6580a14e0a2cf6b26b5ff8",
+    "same_as_untraced_R130": true,
+    "original_payload_bytes": 4128768,
+    "groups": {
+      "attn.qkv_proj": [
+        {
+          "name": "blocks.0.attn.qkv_proj.weight",
+          "source_difference": {
+            "n": 384,
+            "rel_l2": 0.2450469935147172,
+            "cos": 0.9706987467694776,
+            "rms_first": 7.319127240304125,
+            "rms_second": 7.184774523806173
+          },
+          "packed_cpu_difference": {
+            "n": 384,
+            "rel_l2": 0.00011856848807168274,
+            "cos": 0.9999999930287717,
+            "rms_first": 7.319426975781555,
+            "rms_second": 7.319348184856505
+          },
+          "adapter_delta_vs_original_base_rms": 0.006248403173080416
+        },
+        {
+          "name": "blocks.25.attn.qkv_proj.weight",
+          "source_difference": {
+            "n": 384,
+            "rel_l2": 0.4267678232002704,
+            "cos": 0.9220333891308198,
+            "rms_first": 7.873390451789302,
+            "rms_second": 7.1466505820744315
+          },
+          "packed_cpu_difference": {
+            "n": 384,
+            "rel_l2": 0.0001850882235806475,
+            "cos": 0.999999983407482,
+            "rms_first": 7.849974418273769,
+            "rms_second": 7.850231649862062
+          },
+          "adapter_delta_vs_original_base_rms": 0.05863233029617154
+        },
+        {
+          "name": "blocks.49.attn.qkv_proj.weight",
+          "source_difference": {
+            "n": 384,
+            "rel_l2": 0.21164071958671712,
+            "cos": 0.9779338483055335,
+            "rms_first": 93.97725802239917,
+            "rms_second": 99.5442468614302
+          },
+          "packed_cpu_difference": {
+            "n": 384,
+            "rel_l2": 9.064032518382938e-05,
+            "cos": 0.9999999962309665,
+            "rms_first": 93.8835447093894,
+            "rms_second": 93.88110126529567
+          },
+          "adapter_delta_vs_original_base_rms": 0.018620931301876132
+        }
+      ],
+      "attn.out_proj": [
+        {
+          "name": "blocks.0.attn.out_proj.weight",
+          "source_difference": {
+            "n": 128,
+            "rel_l2": 0.33157763290731634,
+            "cos": 0.9549756585308072,
+            "rms_first": 36.77100862475003,
+            "rms_second": 33.33614400281614
+          },
+          "packed_cpu_difference": {
+            "n": 128,
+            "rel_l2": 0.00012000947397943866,
+            "cos": 0.9999999928480139,
+            "rms_first": 36.77396349059004,
+            "rms_second": 36.773599154013574
+          },
+          "adapter_delta_vs_original_base_rms": 0.010414472611972843
+        },
+        {
+          "name": "blocks.25.attn.out_proj.weight",
+          "source_difference": {
+            "n": 128,
+            "rel_l2": 0.3947873840463853,
+            "cos": 0.9305835559048334,
+            "rms_first": 89.21501081016683,
+            "rms_second": 82.73083543224594
+          },
+          "packed_cpu_difference": {
+            "n": 128,
+            "rel_l2": 0.0001939804089651708,
+            "cos": 0.9999999812041751,
+            "rms_first": 89.5353985245643,
+            "rms_second": 89.5348574335407
+          },
+          "adapter_delta_vs_original_base_rms": 0.01109391502047022
+        },
+        {
+          "name": "blocks.49.attn.out_proj.weight",
+          "source_difference": {
+            "n": 128,
+            "rel_l2": 0.4894857035273746,
+            "cos": 0.8837626855768458,
+            "rms_first": 1331.04573132992,
+            "rms_second": 1295.543069657244
+          },
+          "packed_cpu_difference": {
+            "n": 128,
+            "rel_l2": 0.0001301331958306098,
+            "cos": 0.9999999916192207,
+            "rms_first": 1335.631676077038,
+            "rms_second": 1335.6141154402742
+          },
+          "adapter_delta_vs_original_base_rms": 0.021383147083515255
+        }
+      ],
+      "mlp.fc1": [
+        {
+          "name": "blocks.0.mlp.fc1.weight",
+          "source_difference": {
+            "n": 128,
+            "rel_l2": 0.37806728184766725,
+            "cos": 0.9582823355489452,
+            "rms_first": 4.274475916013399,
+            "rms_second": 3.5450784627789815
+          },
+          "packed_cpu_difference": {
+            "n": 128,
+            "rel_l2": 0.00019644368230320637,
+            "cos": 0.9999999839860542,
+            "rms_first": 4.272967381226834,
+            "rms_second": 4.273313620474041
+          },
+          "adapter_delta_vs_original_base_rms": 0.0023139770012654396
+        },
+        {
+          "name": "blocks.25.mlp.fc1.weight",
+          "source_difference": {
+            "n": 128,
+            "rel_l2": 0.42820192758986503,
+            "cos": 0.9037381272526667,
+            "rms_first": 6.655440600304663,
+            "rms_second": 7.283952724869416
+          },
+          "packed_cpu_difference": {
+            "n": 128,
+            "rel_l2": 0.00013734144577773487,
+            "cos": 0.9999999907369511,
+            "rms_first": 6.6417729983868385,
+            "rms_second": 6.641894911990898
+          },
+          "adapter_delta_vs_original_base_rms": 0.011284351321569217
+        },
+        {
+          "name": "blocks.49.mlp.fc1.weight",
+          "source_difference": {
+            "n": 128,
+            "rel_l2": 0.24267603087940134,
+            "cos": 0.9702619439368284,
+            "rms_first": 25.73384569894169,
+            "rms_second": 27.004560307634605
+          },
+          "packed_cpu_difference": {
+            "n": 128,
+            "rel_l2": 0.00013082291863757552,
+            "cos": 0.9999999916773386,
+            "rms_first": 25.720162137905476,
+            "rms_second": 25.71960517155827
+          },
+          "adapter_delta_vs_original_base_rms": 0.0017850229541932017
+        }
+      ],
+      "mlp.fc2": [
+        {
+          "name": "blocks.0.mlp.fc2.weight",
+          "source_difference": {
+            "n": 128,
+            "rel_l2": 0.5309078457027963,
+            "cos": 0.8585054376748231,
+            "rms_first": 195.52895277422687,
+            "rms_second": 196.32139820820458
+          },
+          "packed_cpu_difference": {
+            "n": 128,
+            "rel_l2": 0.00021933768168175784,
+            "cos": 0.9999999763060008,
+            "rms_first": 195.64771656424884,
+            "rms_second": 195.65297483890237
+          },
+          "adapter_delta_vs_original_base_rms": 0.004060864349523314
+        },
+        {
+          "name": "blocks.25.mlp.fc2.weight",
+          "source_difference": {
+            "n": 128,
+            "rel_l2": 0.43678230371120325,
+            "cos": 0.9339386648788109,
+            "rms_first": 338.39610510494254,
+            "rms_second": 285.57189301952553
+          },
+          "packed_cpu_difference": {
+            "n": 128,
+            "rel_l2": 0.00015984407261851208,
+            "cos": 0.9999999877756325,
+            "rms_first": 338.28861007112516,
+            "rms_second": 338.29984144342586
+          },
+          "adapter_delta_vs_original_base_rms": 0.0021311446617599547
+        },
+        {
+          "name": "blocks.49.mlp.fc2.weight",
+          "source_difference": {
+            "n": 128,
+            "rel_l2": 0.15435013389899407,
+            "cos": 0.9946868173130247,
+            "rms_first": 73305.67147615737,
+            "rms_second": 66059.56961477612
+          },
+          "packed_cpu_difference": {
+            "n": 128,
+            "rel_l2": 0.00019158608135057988,
+            "cos": 0.9999999857713527,
+            "rms_first": 73440.31077457477,
+            "rms_second": 73446.9821369523
+          },
+          "adapter_delta_vs_original_base_rms": 0.010268687042424935
+        }
+      ]
+    }
+  },
+  "5": {
+    "rows_files": 12,
+    "sample_metric_names": [
+      "n",
+      "rel_l2",
+      "cos",
+      "rms_first",
+      "rms_second"
+    ],
+    "actual_mp4_sha256": "b3943e8c8b6685034cde5f15d08e8cec7d57db042dde3af4ac8b83f50b518b9e",
+    "same_as_untraced_R130": true,
+    "original_payload_bytes": 4128768,
+    "groups": {
+      "attn.qkv_proj": [
+        {
+          "name": "blocks.0.attn.qkv_proj.weight",
+          "source_difference": {
+            "n": 384,
+            "rel_l2": 0.2674942949685529,
+            "cos": 0.9639202067429974,
+            "rms_first": 6.770052022767738,
+            "rms_second": 6.836434212247517
+          },
+          "packed_cpu_difference": {
+            "n": 384,
+            "rel_l2": 0.0001647259354175054,
+            "cos": 0.9999999865163478,
+            "rms_first": 6.769320391675514,
+            "rms_second": 6.769232918840754
+          },
+          "adapter_delta_vs_original_base_rms": 0.006144101406156493
+        },
+        {
+          "name": "blocks.25.attn.qkv_proj.weight",
+          "source_difference": {
+            "n": 384,
+            "rel_l2": 0.41597897127543076,
+            "cos": 0.927171596072901,
+            "rms_first": 8.04748021491741,
+            "rms_second": 7.263308770300684
+          },
+          "packed_cpu_difference": {
+            "n": 384,
+            "rel_l2": 0.00018212189786163656,
+            "cos": 0.9999999837932659,
+            "rms_first": 8.038103488567701,
+            "rms_second": 8.03832447800384
+          },
+          "adapter_delta_vs_original_base_rms": 0.05667363954241634
+        },
+        {
+          "name": "blocks.49.attn.qkv_proj.weight",
+          "source_difference": {
+            "n": 384,
+            "rel_l2": 0.22084115321675438,
+            "cos": 0.9760017498746479,
+            "rms_first": 100.24457391814414,
+            "rms_second": 106.72760750367381
+          },
+          "packed_cpu_difference": {
+            "n": 384,
+            "rel_l2": 9.27474123785203e-05,
+            "cos": 0.9999999958889668,
+            "rms_first": 100.2192607509229,
+            "rms_second": 100.21730752653096
+          },
+          "adapter_delta_vs_original_base_rms": 0.017557333202914072
+        }
+      ],
+      "attn.out_proj": [
+        {
+          "name": "blocks.0.attn.out_proj.weight",
+          "source_difference": {
+            "n": 128,
+            "rel_l2": 0.3257075975352436,
+            "cos": 0.9507288991866857,
+            "rms_first": 66.04375394391745,
+            "rms_second": 62.86389763952484
+          },
+          "packed_cpu_difference": {
+            "n": 128,
+            "rel_l2": 0.00021390135176356937,
+            "cos": 0.99999998756587,
+            "rms_first": 66.21665612589644,
+            "rms_second": 66.20708881564074
+          },
+          "adapter_delta_vs_original_base_rms": 0.013576018411830352
+        },
+        {
+          "name": "blocks.25.attn.out_proj.weight",
+          "source_difference": {
+            "n": 128,
+            "rel_l2": 0.3609505817528937,
+            "cos": 0.939043548875236,
+            "rms_first": 94.02683048553722,
+            "rms_second": 89.63562715859591
+          },
+          "packed_cpu_difference": {
+            "n": 128,
+            "rel_l2": 0.00021679326952426387,
+            "cos": 0.999999976501004,
+            "rms_first": 94.25771799906056,
+            "rms_second": 94.25782892464235
+          },
+          "adapter_delta_vs_original_base_rms": 0.009467707225614134
+        },
+        {
+          "name": "blocks.49.attn.out_proj.weight",
+          "source_difference": {
+            "n": 128,
+            "rel_l2": 0.48011320492792253,
+            "cos": 0.8877666096133057,
+            "rms_first": 1348.8952211475073,
+            "rms_second": 1316.9093896142215
+          },
+          "packed_cpu_difference": {
+            "n": 128,
+            "rel_l2": 0.00013295404169226784,
+            "cos": 0.9999999912413402,
+            "rms_first": 1353.083053527699,
+            "rms_second": 1353.0659793314753
+          },
+          "adapter_delta_vs_original_base_rms": 0.021344863121500645
+        }
+      ],
+      "mlp.fc1": [
+        {
+          "name": "blocks.0.mlp.fc1.weight",
+          "source_difference": {
+            "n": 128,
+            "rel_l2": 0.38787752742919435,
+            "cos": 0.9493467320007385,
+            "rms_first": 4.0137200672848365,
+            "rms_second": 3.4108778073017203
+          },
+          "packed_cpu_difference": {
+            "n": 128,
+            "rel_l2": 0.00018648482002697137,
+            "cos": 0.9999999845202286,
+            "rms_first": 4.0128761059065114,
+            "rms_second": 4.013124107848076
+          },
+          "adapter_delta_vs_original_base_rms": 0.002513048918713772
+        },
+        {
+          "name": "blocks.25.mlp.fc1.weight",
+          "source_difference": {
+            "n": 128,
+            "rel_l2": 0.3742603594377311,
+            "cos": 0.9281996880694937,
+            "rms_first": 7.591607327716555,
+            "rms_second": 8.550238946967633
+          },
+          "packed_cpu_difference": {
+            "n": 128,
+            "rel_l2": 0.00011745640863152408,
+            "cos": 0.999999993324117,
+            "rms_first": 7.580742825629336,
+            "rms_second": 7.580902659327413
+          },
+          "adapter_delta_vs_original_base_rms": 0.009468621343019403
+        },
+        {
+          "name": "blocks.49.mlp.fc1.weight",
+          "source_difference": {
+            "n": 128,
+            "rel_l2": 0.24331915576425672,
+            "cos": 0.9699536378615329,
+            "rms_first": 27.211285986189832,
+            "rms_second": 28.163904172853094
+          },
+          "packed_cpu_difference": {
+            "n": 128,
+            "rel_l2": 0.0001282108709619443,
+            "cos": 0.9999999921036816,
+            "rms_first": 27.212387000602945,
+            "rms_second": 27.211695914744173
+          },
+          "adapter_delta_vs_original_base_rms": 0.0019452341872418424
+        }
+      ],
+      "mlp.fc2": [
+        {
+          "name": "blocks.0.mlp.fc2.weight",
+          "source_difference": {
+            "n": 128,
+            "rel_l2": 0.5940258774247156,
+            "cos": 0.8420155739643113,
+            "rms_first": 218.2878226107824,
+            "rms_second": 200.1307247279464
+          },
+          "packed_cpu_difference": {
+            "n": 128,
+            "rel_l2": 0.00018481702717138384,
+            "cos": 0.9999999848064727,
+            "rms_first": 218.4026093604165,
+            "rms_second": 218.41602399046226
+          },
+          "adapter_delta_vs_original_base_rms": 0.0033334893050511512
+        },
+        {
+          "name": "blocks.25.mlp.fc2.weight",
+          "source_difference": {
+            "n": 128,
+            "rel_l2": 0.429569601775791,
+            "cos": 0.9373087274558503,
+            "rms_first": 408.5395088707854,
+            "rms_second": 343.75495024844736
+          },
+          "packed_cpu_difference": {
+            "n": 128,
+            "rel_l2": 0.00016536586069601408,
+            "cos": 0.9999999872203397,
+            "rms_first": 408.5279077509217,
+            "rms_second": 408.54518118444537
+          },
+          "adapter_delta_vs_original_base_rms": 0.0020462928918874783
+        },
+        {
+          "name": "blocks.49.mlp.fc2.weight",
+          "source_difference": {
+            "n": 128,
+            "rel_l2": 0.14915645029741886,
+            "cos": 0.9954678711618834,
+            "rms_first": 98125.75175436556,
+            "rms_second": 88371.62555909855
+          },
+          "packed_cpu_difference": {
+            "n": 128,
+            "rel_l2": 0.00018957683641215297,
+            "cos": 0.999999985997675,
+            "rms_first": 98148.55945537568,
+            "rms_second": 98157.30439644886
+          },
+          "adapter_delta_vs_original_base_rms": 0.003760682685425819
+        }
+      ]
+    }
+  }
+}

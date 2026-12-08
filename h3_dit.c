@@ -3079,14 +3079,20 @@ static void cond_debug(h3_dit *dit, const h3_gpu_tensor *input,
    first: this host round-trip costs more than the fused kernels, and the
    ggml-metal simdgroup port is tracked as a separate milestone. */
 /* Sample rows already in the packed bridge: no extra GPU drain, activation
- * or weight allocations. Only step 0, four linears and three blocks. */
+ * or weight allocations. One selected step, four linears and three blocks. */
 static int h3_capture_packed_rows(const h3_dit *dit, const char *name,
                                   const float *input, const float *base,
                                   const uint16_t *output, uint32_t tokens,
                                   uint32_t first, uint32_t tile,
                                   uint64_t in_size, uint64_t out_size) {
     const char *dir = getenv("H3_PACKED_ROW_AUDIT_DIR");
-    if (!dir || !*dir || dit->dump_step != 0) return 1;
+    if (!dir || !*dir) return 1;
+    const char *step_text = getenv("H3_PACKED_ROW_AUDIT_STEP");
+    char *end = NULL;
+    long capture_step = step_text ? strtol(step_text, &end, 10) : 0;
+    if (capture_step < 0 || capture_step >= dit->sigmas.steps ||
+        (step_text && (step_text == end || !end || *end))) return 0;
+    if (dit->dump_step != capture_step) return 1;
     const char *kinds[] = {"attn.qkv_proj", "attn.out_proj", "mlp.fc1", "mlp.fc2"};
     unsigned block; char stem[32];
     if (sscanf(name, "blocks.%u.%31s", &block, stem) != 2 ||

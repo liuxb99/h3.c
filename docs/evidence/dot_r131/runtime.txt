@@ -1,0 +1,8 @@
+knot 2
+       19.13 real        12.53 user         8.79 sys
+         30184226816  maximum resident set size
+         10701986184  peak memory footprint
+knot 5
+       18.93 real        12.53 user         8.57 sys
+         30157897728  maximum resident set size
+         10695727304  peak memory footprint
