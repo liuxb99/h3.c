@@ -1,0 +1,37 @@
+{
+  "ordered_rows": [
+    "source",
+    "unit4",
+    "gain4",
+    "unit5",
+    "gain5"
+  ],
+  "sample_frames": [
+    0,
+    11,
+    21
+  ],
+  "rgb_psnr_db": {
+    "unit4": [
+      12.606,
+      13.872,
+      13.802
+    ],
+    "gain4": [
+      11.722,
+      13.131,
+      12.997
+    ],
+    "unit5": [
+      16.838,
+      17.673,
+      17.811
+    ],
+    "gain5": [
+      16.131,
+      17.179,
+      17.179
+    ]
+  },
+  "provenance": "gain variants are offline proposals decoded by native VAE; not generation"
+}

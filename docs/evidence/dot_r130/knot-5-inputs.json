@@ -1,0 +1,12 @@
+{
+  "step": 5,
+  "sigma": 0.3333333432674408,
+  "gain": 0.05021655332526226,
+  "noise_seed": 20261228,
+  "noise_sha256": "9cf54f223cf102ff7d09da826295899e0519a1f66fa3f7465133243d7bf6a9d7",
+  "asset_sha256": {
+    "observed-repeated.f32": "cd6c64e552f707912364be8b1caaad6e1a652be5fb2b1957992ce44c873cf463",
+    "teacher-video.f32": "3cbf4a0638765ae827cb698d7a727a4cf4ab2bd7247a5967351b1da891f2bb23",
+    "teacher-audio.f32": "8b44bb2f234eceb1b2f989c163d7975000953f17c6aee0d1439724779c1cee2a"
+  }
+}

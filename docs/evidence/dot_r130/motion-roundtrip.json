@@ -1,0 +1,90 @@
+{
+  "sample_frames": [
+    0,
+    11,
+    21
+  ],
+  "source_end_to_end_psnr_db": 16.4381934100606,
+  "cases": {
+    "tail": {
+      "same_frame_psnr_db": [
+        33.7698,
+        34.5283,
+        22.5604
+      ],
+      "best_nearby": [
+        {
+          "source_frame": 0,
+          "delta": 0,
+          "psnr_db": 33.7698
+        },
+        {
+          "source_frame": 11,
+          "delta": 0,
+          "psnr_db": 34.5283
+        },
+        {
+          "source_frame": 20,
+          "delta": -1,
+          "psnr_db": 22.7427
+        }
+      ],
+      "mean_same_frame_db": 30.286166666666663
+    },
+    "head": {
+      "same_frame_psnr_db": [
+        34.429,
+        23.8249,
+        22.633
+      ],
+      "best_nearby": [
+        {
+          "source_frame": 0,
+          "delta": 0,
+          "psnr_db": 34.429
+        },
+        {
+          "source_frame": 8,
+          "delta": -3,
+          "psnr_db": 34.6824
+        },
+        {
+          "source_frame": 20,
+          "delta": -1,
+          "psnr_db": 22.7851
+        }
+      ],
+      "mean_same_frame_db": 26.9623
+    },
+    "still": {
+      "same_frame_psnr_db": [
+        27.3819,
+        17.2865,
+        16.1722
+      ],
+      "best_nearby": [
+        {
+          "source_frame": 0,
+          "delta": 0,
+          "psnr_db": 27.3819
+        },
+        {
+          "source_frame": 6,
+          "delta": -5,
+          "psnr_db": 18.0278
+        },
+        {
+          "source_frame": 16,
+          "delta": -5,
+          "psnr_db": 16.6007
+        }
+      ],
+      "mean_same_frame_db": 20.2802
+    }
+  },
+  "sha256": {
+    "observed.mp4": "96db1beb824bdbf5af96f1c37b6459fc403c93f3b1eca803f342b51ef54651e2",
+    "head-padded.f32": "07cd6ed069e21b2888cf8f8e681f90b39f9dc9e4e3892d29f845da43c848d8f7",
+    "tail-padded.f32": "cd6c64e552f707912364be8b1caaad6e1a652be5fb2b1957992ce44c873cf463"
+  }
+}
