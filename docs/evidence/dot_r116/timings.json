@@ -1,0 +1,65 @@
+{
+  ".local-r116-smoke-mapped480-124": {
+    "rows": 9702,
+    "units": "seconds, nested fields are not additive",
+    "projections": {
+      "blocks.0.attn.out_proj.weight": {
+        "calls": 51,
+        "rows": 9702,
+        "valid_device_queries": 0,
+        "drain": 1.8e-05,
+        "pack": 0.016456,
+        "mm": 0.045761,
+        "setup": 0.004021,
+        "wait": 0.037433,
+        "device": 0.0,
+        "post": 0.078429
+      },
+      "blocks.0.attn.qkv_proj.weight": {
+        "calls": 51,
+        "rows": 9702,
+        "valid_device_queries": 0,
+        "drain": 0.00652,
+        "pack": 0.016573,
+        "mm": 0.12713,
+        "setup": 0.003641,
+        "wait": 0.110167,
+        "device": 0.0,
+        "post": 0.3801
+      },
+      "blocks.0.mlp.fc1.weight": {
+        "calls": 51,
+        "rows": 9702,
+        "valid_device_queries": 0,
+        "drain": 0.00162,
+        "pack": 0.012437,
+        "mm": 0.126929,
+        "setup": 0.003593,
+        "wait": 0.105784,
+        "device": 0.0,
+        "post": 0.329964
+      },
+      "blocks.0.mlp.fc2.weight": {
+        "calls": 51,
+        "rows": 9702,
+        "valid_device_queries": 0,
+        "drain": 0.038229,
+        "pack": 0.034408,
+        "mm": 0.078834,
+        "setup": 0.007866,
+        "wait": 0.066217,
+        "device": 0.0,
+        "post": 0.095549
+      }
+    },
+    "sum": {
+      "drain": 0.046387,
+      "pack": 0.079874,
+      "mm": 0.378654,
+      "setup": 0.019121,
+      "wait": 0.319601,
+      "device": 0.0,
+      "post": 0.884042
+    }
+  }
+}
