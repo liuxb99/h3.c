@@ -2254,7 +2254,7 @@ static h3_dit *load_dit(const char *weight_directory,
                          matched,h3_lora_targets(dit->packed_lora_probe));
                     goto failed;
                 }
-                fprintf(stderr,"\n[h3-packed-lora-all] validated %zu adapter pairs on resident IQ1_S, identity rows\n",matched);
+                fprintf(stderr,"\n[h3-packed-lora-all] validated %zu adapter pairs on packed resident weights, identity rows\n",matched);
             }
             dit->gguf_metal = h3_gguf_metal_ctx_create(gguf_shaders, error, error_size);
             if (dit->gguf_metal == NULL) goto failed;
@@ -2262,7 +2262,7 @@ static h3_dit *load_dit(const char *weight_directory,
                                              error, error_size)) goto failed;
             h3_weights_set_gguf_fallback(dit->gguf);
             fprintf(stderr,
-                    "\n[H3_GGUF_MODEL] %s: %zu tensors mapped, %zu IQ1_S weights resident (%.2f GiB packed), %zu adaln-table basis rows; DiT forward routed through GGUF Metal matmul (R01)\n",
+                    "\n[H3_GGUF_MODEL] %s: %zu tensors mapped, %zu packed weights resident (%.2f GiB packed), %zu adaln-table basis rows; DiT forward routed through GGUF Metal matmul (R01)\n",
                     gguf_model,
                     h3_dit_gguf_entry_count(dit->gguf),
                     h3_dit_gguf_disposition_count(dit->gguf, H3_GGUF_DISP_IQ1S_METAL),

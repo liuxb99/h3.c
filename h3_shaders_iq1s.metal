@@ -128,6 +128,52 @@ kernel void h3_mm_gguf_iq1_s_f32(
     }
 }
 
+/* Q4_K subblock: binary16 base scales, 12 packed scale/min bytes and
+ * 128 nibble bytes. Decode only in registers; no global weight expansion. */
+kernel void h3_mm_gguf_q4_k_f32(
+        constant h3_mm_gguf_iq1_s_args & args [[buffer(0)]],
+        device const uchar *src [[buffer(1)]],
+        device const float *act [[buffer(2)]],
+        device float *dst [[buffer(3)]],
+        uint3 tg [[threadgroup_position_in_grid]],
+        ushort lane [[thread_index_in_simdgroup]],
+        ushort simd [[simdgroup_index_in_threadgroup]]) {
+    const uint row = 4*uint(tg.x) + uint(simd);
+    if (row >= uint(args.n)) return;
+    const uint token = tg.y;
+    device const uchar *wr = src + ulong(row)*args.nb01;
+    device const float *x = act + ulong(token)*uint(args.k);
+    float sum = 0.f;
+    for (uint b=0; b<uint(args.k)/256; ++b) {
+        device const uchar *p=wr+b*144;
+        const ushort dh=ushort(uint(p[0]) | (uint(p[1])<<8));
+        const ushort mh=ushort(uint(p[2]) | (uint(p[3])<<8));
+        const float d=float(as_type<half>(dh)), dm=float(as_type<half>(mh));
+        device const uchar *sc=p+4;
+        for (uint j=0; j<4; ++j) {
+            const uint i=2*j, l=i+1;
+            uint si,sl,mi,ml;
+            if (i<4) {
+                si=sc[i]&63; sl=sc[l]&63;
+                mi=sc[i+4]&63; ml=sc[l+4]&63;
+            } else {
+                si=(sc[i+4]&15)|((sc[i-4]>>6)<<4);
+                sl=(sc[l+4]&15)|((sc[l-4]>>6)<<4);
+                mi=(sc[i+4]>>4)|((sc[i]>>6)<<4);
+                ml=(sc[l+4]>>4)|((sc[l]>>6)<<4);
+            }
+            const uint q=p[16+j*32+lane];
+            const float lo=(d*float(si))*float(q&15)-dm*float(mi);
+            const float hi=(d*float(sl))*float(q>>4)-dm*float(ml);
+            const uint k=b*256+j*64+lane;
+            sum=fma(lo,x[k],sum);
+            sum=fma(hi,x[k+32],sum);
+        }
+    }
+    const float v=simd_sum(sum);
+    if (lane==0) dst[ulong(token)*uint(args.n)+row]=v;
+}
+
 /* Two tokens share each row's quant metadata and codebook accesses.
  * Each token retains its own accumulator and the original reduction order.
  * Odd token tails are masked. No weights are expanded into global memory. */

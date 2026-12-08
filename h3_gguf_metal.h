@@ -105,6 +105,7 @@ const char *h3_gguf_kernel_lookup(uint32_t ggml_type);
 
 /* Kernel names exported by h3_shaders_iq1s.metal (registry values). */
 #define H3_GGUF_KERNEL_IQ1S   "h3_mm_gguf_iq1_s_f32"
+#define H3_GGUF_KERNEL_Q4K    "h3_mm_gguf_q4_k_f32"
 #define H3_GGUF_KERNEL_ORACLE "h3_mm_f32_f32_oracle"
 
 #ifdef __cplusplus

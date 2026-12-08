@@ -45,6 +45,7 @@
 #define H3_F16_TYPE   1u
 #define H3_Q8_0_TYPE  8u
 #define H3_IQ1S_TYPE 19u
+#define H3_Q4K_TYPE  12u
 
 #define H3_KERNEL_IQ1S   H3_GGUF_KERNEL_IQ1S
 #define H3_KERNEL_ORACLE H3_GGUF_KERNEL_ORACLE
@@ -59,6 +60,7 @@ static const uint32_t h3_gguf_registered_types[] = {
 
 const char *h3_gguf_kernel_lookup(uint32_t ggml_type) {
     if (ggml_type == H3_IQ1S_TYPE) return H3_KERNEL_IQ1S;
+    if (ggml_type == H3_Q4K_TYPE) return H3_GGUF_KERNEL_Q4K;
     for (size_t i = 0; i < sizeof(h3_gguf_registered_types) /
                         sizeof(h3_gguf_registered_types[0]); ++i) {
         if (h3_gguf_registered_types[i] == ggml_type) return H3_KERNEL_ORACLE;
@@ -88,6 +90,7 @@ struct h3_gguf_metal_ctx {
     id<MTLCommandQueue> queue;
     id<MTLLibrary> library;
     id<MTLComputePipelineState> pipe_iq1s;
+    id<MTLComputePipelineState> pipe_q4k;
     int iq1s_tok2;
     id<MTLComputePipelineState> pipe_oracle;
     id<MTLBuffer> grid_buffer;  /* iq1s codebook, constant buffer 4 (+1) */
@@ -254,6 +257,7 @@ void h3_gguf_metal_ctx_destroy(h3_gguf_metal_ctx *ctx) {
         free(ctx->regions);
         [ctx->grid_buffer release];
         [ctx->pipe_iq1s release];
+        [ctx->pipe_q4k release];
         [ctx->pipe_oracle release];
         [ctx->queue release];
         [ctx->library release];
@@ -305,9 +309,9 @@ const h3_gguf_metal_weight *h3_gguf_metal_weight_bind(
     const int k = (int)tensor->dims[0];  /* GGUF order: dims[0] = input/k */
     const int n = tensor->ndim >= 2 ? (int)tensor->dims[1] : 1;
 
-    if (tensor->ggml_type == H3_IQ1S_TYPE && (k % 256) != 0) {
+    if ((tensor->ggml_type == H3_IQ1S_TYPE || tensor->ggml_type == H3_Q4K_TYPE) && (k % 256) != 0) {
         h3_gm_err(error, error_size,
-                  "tensor '%s' (ggml type %u %s): iq1_s requires k %% 256 == 0 "
+                  "tensor '%s' (ggml type %u %s): packed K-block requires k %% 256 == 0 "
                   "(k=%d)", tensor->name, tensor->ggml_type,
                   tensor->type_name, k);
         return NULL;
@@ -440,9 +444,9 @@ const h3_gguf_metal_weight *h3_gguf_metal_weight_bind_copy(
     const int k = (int)tensor->dims[0];
     const int n = tensor->ndim >= 2 ? (int)tensor->dims[1] : 1;
 
-    if (tensor->ggml_type == H3_IQ1S_TYPE && (k % 256) != 0) {
+    if ((tensor->ggml_type == H3_IQ1S_TYPE || tensor->ggml_type == H3_Q4K_TYPE) && (k % 256) != 0) {
         h3_gm_err(error, error_size,
-                  "tensor '%s' (ggml type %u %s): iq1_s requires k %% 256 == 0 "
+                  "tensor '%s' (ggml type %u %s): packed K-block requires k %% 256 == 0 "
                   "(k=%d)", tensor->name, tensor->ggml_type,
                   tensor->type_name, k);
         return NULL;
@@ -584,7 +588,7 @@ int h3_dit_mm_gguf(h3_gguf_metal_ctx *ctx,
     if (!kernel) {
         h3_gm_err(error, error_size,
                   "no GGUF Metal kernel for ggml type %u (%s) on tensor '%s' "
-                  "(registered: 19 iq1_s fused; 0/1/8 fp32-expansion oracle)",
+                  "(registered: 12 q4_k/19 iq1_s fused; 0/1/8 fp32-expansion oracle)",
                   weight->ggml_type, weight->type_name, weight->name);
         return 0;
     }
@@ -685,6 +689,32 @@ int h3_dit_mm_gguf(h3_gguf_metal_ctx *ctx,
                     MTLSizeMake((NSUInteger)((n + 7) / 8),
                                 (NSUInteger)((tokens + 7) / 8), 1)
                threadsPerThreadgroup:MTLSizeMake(64, 1, 1)];
+        } else if (weight->ggml_type == H3_Q4K_TYPE) {
+            if (!ctx->pipe_q4k) {
+                id<MTLFunction> fn = [ctx->library newFunctionWithName:@H3_GGUF_KERNEL_Q4K];
+                NSError *e = nil;
+                if (fn) ctx->pipe_q4k = [ctx->device newComputePipelineStateWithFunction:fn error:&e];
+                [fn release];
+                if (!ctx->pipe_q4k || ctx->pipe_q4k.threadExecutionWidth != 32 ||
+                    ctx->pipe_q4k.maxTotalThreadsPerThreadgroup < 128) {
+                    [ctx->pipe_q4k release];
+                    ctx->pipe_q4k = nil;
+                    h3_gm_err(error, error_size, "Q4_K Metal pipeline unavailable: %s",
+                              e ? e.localizedDescription.UTF8String : "geometry or kernel");
+                    [enc endEncoding];
+                    enc = nil;
+                    goto cleanup;
+                }
+            }
+            struct h3_mm_q4k_args { int n, k, tokens; uint64_t nb01; } args =
+                { n, k, tokens, (uint64_t)(k / 256) * 144u };
+            [enc setComputePipelineState:ctx->pipe_q4k];
+            [enc setBytes:&args length:sizeof(args) atIndex:0];
+            [enc setBuffer:weight->buffer offset:(NSUInteger)weight->buffer_offset atIndex:1];
+            [enc setBuffer:act_buffer offset:0 atIndex:2];
+            [enc setBuffer:ctx->out_buffer offset:0 atIndex:3];
+            [enc dispatchThreadgroups:MTLSizeMake((n+3)/4, (NSUInteger)tokens, 1)
+               threadsPerThreadgroup:MTLSizeMake(128, 1, 1)];
         } else {
             struct h3_mm_iq1s_args { int n, k, tokens; uint64_t nb01; } args =
                 { n, k, tokens, (uint64_t)(k / 256) * 50u };

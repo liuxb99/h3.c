@@ -100,6 +100,7 @@ struct h3_dit_gguf {
     h3_gguf_file store;
     h3_dit_gguf_entry *entries;
     size_t entry_count;
+    int strict_q4k;
     const h3_gguf_metal_weight **metal;   /* parallel; NULL until bound */
     size_t disp_count[H3_GGUF_DISP_COUNT];
     uint64_t disp_bytes[H3_GGUF_DISP_COUNT];
@@ -173,6 +174,14 @@ h3_dit_gguf *h3_dit_gguf_scan(const char *gguf_path, char *error, size_t error_s
         free(g);
         return NULL;
     }
+    const char *q4k_admission = getenv("H3_DIT_NATIVE_Q4K_DIAG");
+    g->strict_q4k = q4k_admission && strcmp(q4k_admission,"1")==0;
+    const char *q4k_layout = getenv("H3_GGUF_QKV_LAYOUT");
+    if (g->strict_q4k && q4k_layout && strcmp(q4k_layout,"identity")!=0) {
+        fail_at(error,error_size,"native Q4_K diagnostic requires plain-thirds identity QKV");
+        h3_dit_gguf_free(g);
+        return NULL;
+    }
     g->entry_count = g->store.tensor_count;
     g->entries = calloc(g->entry_count ? g->entry_count : 1u,
                         sizeof(*g->entries));
@@ -184,14 +193,24 @@ h3_dit_gguf *h3_dit_gguf_scan(const char *gguf_path, char *error, size_t error_s
     }
     for (size_t i = 0; i < g->entry_count; i++) {
         const h3_gguf_tensor *t = h3_gguf_tensor_at(&g->store, i);
-        if (strncmp(t->name, GGUF_PREFIX, sizeof(GGUF_PREFIX) - 1u) != 0) {
+        const int prefixed = strncmp(t->name, GGUF_PREFIX, sizeof(GGUF_PREFIX)-1u)==0;
+        if (!prefixed && !g->strict_q4k) {
             fail_at(error, error_size,
                     "unregistered tensor '%s' outside the %s weight space (type %u '%s')",
                     t->name, GGUF_PREFIX, t->ggml_type, t->type_name);
             h3_dit_gguf_free(g);
             return NULL;
         }
-        const char *engine_name = t->name + (sizeof(GGUF_PREFIX) - 1u);
+        const char *engine_name = prefixed ? t->name + sizeof(GGUF_PREFIX)-1u : t->name;
+        if (g->strict_q4k) {
+            for (size_t j=0; j<i; ++j) {
+                if (strcmp(g->entries[j].engine_name,engine_name)==0) {
+                    fail_at(error,error_size,"duplicate Q4_K engine weight '%s'",engine_name);
+                    h3_dit_gguf_free(g);
+                    return NULL;
+                }
+            }
+        }
         uint64_t block_index = 0u;
         int refiner = 0;
         const block_entry *be = classify_block(engine_name, &block_index, &refiner);
@@ -216,6 +235,17 @@ h3_dit_gguf *h3_dit_gguf_scan(const char *gguf_path, char *error, size_t error_s
                     t->name, t->ggml_type, t->type_name);
             h3_dit_gguf_free(g);
             return NULL;
+        }
+        if (g->strict_q4k && disp==H3_GGUF_DISP_IQ1S_METAL) {
+            if (t->ggml_type!=GGML_T_Q4K || t->ndim!=2 ||
+                t->dims[0]!=cols || t->dims[1]!=rows || cols%256u!=0) {
+                fail_at(error,error_size,
+                        "native Q4_K diagnostic refuses projection '%s': wrong type or row shape; no fallback",
+                        t->name);
+                h3_dit_gguf_free(g);
+                return NULL;
+            }
+            want_type=GGML_T_Q4K;
         }
         if (t->ggml_type != want_type) {
             /* R51 mixed-type acceptance (2026-12-06): the standing design
@@ -293,6 +323,11 @@ h3_dit_gguf *h3_dit_gguf_scan(const char *gguf_path, char *error, size_t error_s
                     g->disp_count[H3_GGUF_DISP_BF16_UPLOAD],
                 expect[H3_GGUF_DISP_IQ1S_METAL] +
                     expect[H3_GGUF_DISP_BF16_UPLOAD]);
+        h3_dit_gguf_free(g);
+        return NULL;
+    }
+    if (g->strict_q4k && g->disp_count[H3_GGUF_DISP_IQ1S_METAL]!=208u) {
+        fail_at(error,error_size,"native Q4_K diagnostic requires all 208 projections packed");
         h3_dit_gguf_free(g);
         return NULL;
     }
@@ -432,7 +467,7 @@ static int gguf_qkv_split_layout(const h3_gguf_file *store) {
 }
 
 int h3_dit_gguf_identity_qkv(const h3_dit_gguf *g) {
-    return g && !gguf_qkv_split_layout(&g->store);
+    return g && (g->strict_q4k || !gguf_qkv_split_layout(&g->store));
 }
 
 /* Bind one qkv weight with rows gathered into engine interleaved order:
@@ -484,7 +519,7 @@ int h3_dit_gguf_bind_iq1s_metal(h3_dit_gguf *g, h3_gguf_metal_ctx *metal,
         return 0;
     }
     g->bound_ctx = metal;
-    const int qkv_split = gguf_qkv_split_layout(&g->store);
+    const int qkv_split = !g->strict_q4k && gguf_qkv_split_layout(&g->store);
     fprintf(stderr, "h3 gguf: qkv layout=%s\n",
             qkv_split ? "split-gather" : "identity");
     for (size_t i = 0; i < g->entry_count; i++) {
@@ -641,6 +676,10 @@ int h3_dit_gguf_expand_f32(const h3_dit_gguf *g, const char *engine_name,
     const h3_dit_gguf_entry *e = h3_dit_gguf_find(g, engine_name);
     if (!e) {
         fail_at(error, error_size, "no engine weight mapping for '%s'", engine_name);
+        return 0;
+    }
+    if (g->strict_q4k && e->disp==H3_GGUF_DISP_IQ1S_METAL) {
+        fail_at(error,error_size,"native Q4_K diagnostic forbids expansion of '%s'",engine_name);
         return 0;
     }
     const h3_gguf_tensor *t = h3_gguf_find(&g->store, e->gguf_name);

@@ -275,7 +275,8 @@ int main(int argc, char **argv) {
     {
         static const struct { uint32_t type; const char *expect; } table[] = {
             {0, H3_GGUF_KERNEL_ORACLE}, {1, H3_GGUF_KERNEL_ORACLE},
-            {8, H3_GGUF_KERNEL_ORACLE}, {19, H3_GGUF_KERNEL_IQ1S},
+            {8, H3_GGUF_KERNEL_ORACLE}, {12, H3_GGUF_KERNEL_Q4K},
+            {19, H3_GGUF_KERNEL_IQ1S},
         };
         int total = 0, mism = 0;
         snprintf(jpath, sizeof(jpath), "%s/registry.json", out_dir);

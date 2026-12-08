@@ -1,0 +1,32 @@
+synthetic_tail_and_half_subnormals type=12 tokens=3 n=5 k=768 packed_bytes=2160 max_abs=0.00011313157 max_rel=3.4421776e-07 rel_l2=2.62748e-07
+blocks.0.attn.qkv_proj.weight type=12 tokens=3 n=9 k=5376 packed_bytes=27216 max_abs=1.3617166e-05 max_rel=3.1392556e-07 rel_l2=3.1052902e-07
+blocks.0.attn.out_proj.weight type=12 tokens=3 n=9 k=7168 packed_bytes=36288 max_abs=1.0975129e-05 max_rel=3.421064e-07 rel_l2=2.6392949e-07
+blocks.0.mlp.fc1.weight type=12 tokens=3 n=9 k=5376 packed_bytes=27216 max_abs=1.4911174e-05 max_rel=3.372269e-07 rel_l2=2.6998261e-07
+blocks.0.mlp.fc2.weight type=12 tokens=3 n=9 k=14336 packed_bytes=72576 max_abs=1.9966875e-05 max_rel=3.0020478e-07 rel_l2=2.8308111e-07
+blocks.25.attn.qkv_proj.weight type=12 tokens=3 n=9 k=5376 packed_bytes=27216 max_abs=1.1152206e-05 max_rel=2.8088927e-07 rel_l2=2.5544084e-07
+blocks.25.attn.out_proj.weight type=12 tokens=3 n=9 k=7168 packed_bytes=36288 max_abs=1.624867e-05 max_rel=3.9148219e-07 rel_l2=3.300262e-07
+blocks.25.mlp.fc1.weight type=12 tokens=3 n=9 k=5376 packed_bytes=27216 max_abs=1.1092247e-05 max_rel=1.7230251e-07 rel_l2=1.7773324e-07
+blocks.25.mlp.fc2.weight type=12 tokens=3 n=9 k=14336 packed_bytes=72576 max_abs=3.1282807e-05 max_rel=3.7783179e-07 rel_l2=3.647496e-07
+blocks.49.attn.qkv_proj.weight type=12 tokens=3 n=9 k=5376 packed_bytes=27216 max_abs=6.9876578e-06 max_rel=1.3671204e-07 rel_l2=1.9370915e-07
+blocks.49.attn.out_proj.weight type=12 tokens=3 n=9 k=7168 packed_bytes=36288 max_abs=2.1648853e-05 max_rel=2.8805318e-07 rel_l2=2.4061011e-07
+blocks.49.mlp.fc1.weight type=12 tokens=3 n=9 k=5376 packed_bytes=27216 max_abs=9.9449371e-06 max_rel=1.996839e-07 rel_l2=1.8008681e-07
+blocks.49.mlp.fc2.weight type=12 tokens=3 n=9 k=14336 packed_bytes=72576 max_abs=9.9345508e-06 max_rel=2.6948026e-07 rel_l2=2.908668e-07
+token_refiner.blocks.0.attn.qkv_proj.weight type=12 tokens=3 n=9 k=5376 packed_bytes=27216 max_abs=7.2180031e-06 max_rel=2.9563153e-07 rel_l2=2.0294338e-07
+token_refiner.blocks.0.attn.out_proj.weight type=12 tokens=3 n=9 k=7168 packed_bytes=36288 max_abs=7.7366247e-06 max_rel=2.6903046e-07 rel_l2=2.5104915e-07
+token_refiner.blocks.0.mlp.fc1.weight type=12 tokens=3 n=9 k=5376 packed_bytes=27216 max_abs=1.146781e-05 max_rel=2.6219731e-07 rel_l2=2.1447484e-07
+token_refiner.blocks.0.mlp.fc2.weight type=12 tokens=3 n=9 k=14336 packed_bytes=72576 max_abs=3.5311329e-05 max_rel=6.7132099e-07 rel_l2=4.8988374e-07
+token_refiner.blocks.1.attn.qkv_proj.weight type=12 tokens=3 n=9 k=5376 packed_bytes=27216 max_abs=9.6471415e-06 max_rel=3.5270142e-07 rel_l2=3.6936374e-07
+token_refiner.blocks.1.attn.out_proj.weight type=12 tokens=3 n=9 k=7168 packed_bytes=36288 max_abs=9.4513767e-06 max_rel=2.0434355e-07 rel_l2=1.9605404e-07
+token_refiner.blocks.1.mlp.fc1.weight type=12 tokens=3 n=9 k=5376 packed_bytes=27216 max_abs=1.1273217e-05 max_rel=3.0890087e-07 rel_l2=2.4302125e-07
+token_refiner.blocks.1.mlp.fc2.weight type=12 tokens=3 n=9 k=14336 packed_bytes=72576 max_abs=3.1266477e-05 max_rel=5.6362553e-07 rel_l2=4.8466225e-07
+packed_file_bytes_read=816480 packed_bound=818640 weight_views=21
+full_qkv_tile tokens=192 n=21504 k=5376 packed_mmap=65028096 selected_outputs=20 rel_l2=1.606205e-07 seconds=0.287901
+{"event":"qkv_rowmap","status":"pass","rows":1536,"matches_interleave_contract":true}
+{"event":"wiring","status":"pass","tensors":532,"strict_native_q4k_projections":208}
+{"event":"qkv_rowmap","status":"pass","rows":1536,"matches_interleave_contract":true}
+{"event":"wiring_probe","tensor":"blocks.0.attn.qkv_proj.weight","first_1M_mean":-0.000171,"first_1M_rms":0.128143,"first_1M_max_abs":2.461624}
+{"event":"wiring","status":"pass","tensors":532}
+FAIL: g != NULL @27
+scan: unregistered tensor 'adaln_t_table' outside the model.diffusion_model. weight space (type 0 'f32')
+FAIL: g != NULL @27
+scan: native Q4_K diagnostic refuses projection 'model.diffusion_model.blocks.0.attn.out_proj.weight': wrong type or row shape; no fallback

@@ -19,7 +19,10 @@ int main(int argc, char **argv) {
     if (!path) { fprintf(stderr, "usage: %s <gguf>\n", argv[0]); return 2; }
     char err[512] = "";
     int rc = 1;
+    float *full = NULL;
 
+    const char *mode=getenv("H3_DIT_NATIVE_Q4K_DIAG");
+    const int q4k=mode && !strcmp(mode,"1");
     h3_dit_gguf *g = h3_dit_gguf_scan(path, err, sizeof(err));
     NEED(g != NULL, "scan: %s\n", err);
     NEED(h3_dit_gguf_entry_count(g) == 532u, "entry count %zu != 532\n",
@@ -37,9 +40,15 @@ int main(int argc, char **argv) {
     for (size_t i = 0; i < h3_dit_gguf_entry_count(g); i++) {
         const h3_dit_gguf_entry *e = h3_dit_gguf_entry_at(g, i);
         if (e->disp == H3_GGUF_DISP_IQ1S_METAL)
-            NEED(e->ggml_type == 19u, "iq1s entry type %u @%zu\n", e->ggml_type, i);
+            NEED(e->ggml_type == (q4k?12u:19u), "packed entry type %u @%zu\n", e->ggml_type, i);
     }
 
+    if (q4k) {
+        float dst=0;
+        NEED(h3_dit_gguf_identity_qkv(g),"Q4_K must stay plain thirds\n");
+        NEED(!h3_dit_gguf_expand_f32(g,"blocks.0.attn.qkv_proj.weight",&dst,1,err,sizeof err)
+             && strstr(err,"forbids expansion"),"Q4_K expansion must fail closed: %s\n",err);
+    }
     /* registry lookups on both block scopes + final layer + negatives */
     NEED(h3_dit_gguf_find(g, "blocks.0.attn.qkv_proj.weight") != NULL, "qkv b0\n");
     NEED(h3_dit_gguf_find(g, "blocks.49.mlp.fc1.weight") != NULL, "fc1 b49\n");
@@ -110,6 +119,11 @@ int main(int argc, char **argv) {
                                     sizeof(fold_b) / 2u, err, sizeof(err)) == 0,
          "block 51 must be out of range\n");
 
+    if (q4k) {
+        printf("{\"event\":\"wiring\",\"status\":\"pass\",\"tensors\":532,\"strict_native_q4k_projections\":208}\n");
+        rc=0;
+        goto fail;
+    }
     /* expand path: iq1_s weight dequant must produce a sane distribution */
     static float probe[1024u * 128u];   /* first 1024 rows of qkv b0 */
     const h3_dit_gguf_entry *qkv = h3_dit_gguf_find(g, "blocks.0.attn.qkv_proj.weight");
@@ -122,7 +136,7 @@ int main(int argc, char **argv) {
          "capacity guard must reject undersized dst\n");
     double acc = 0.0, acc2 = 0.0, mx = 0.0;
     /* full expand into probe window via a big alloc */
-    float *full = malloc((size_t)qkv->rows * (size_t)qkv->cols * sizeof(float));
+    full = malloc((size_t)qkv->rows * (size_t)qkv->cols * sizeof(float));
     NEED(full != NULL, "oom\n");
     NEED(h3_dit_gguf_expand_f32(g, "blocks.0.attn.qkv_proj.weight", full,
                                 (size_t)qkv->rows * qkv->cols, err, sizeof(err)),

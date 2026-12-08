@@ -118,6 +118,9 @@ h3_native_loader_tests: tests/test_native_loader.o $(LIB_OBJ)
 h3_gguf_tests: tests/test_gguf_loader.o $(LIB_OBJ)
 	$(CC) -o $@ $^ $(LDLIBS)
 
+h3_q4k_packed_metal_test: tests/test_q4k_packed_metal.o $(LIB_OBJ)
+	$(CC) -o $@ $(filter %.o,$^) $(LDLIBS)
+
 h3_gguf_metal_tests: tests/test_gguf_metal.o $(LIB_OBJ)
 	# libggml-base supplies the fork's golden dequantize_row_iq1_s that the
 	# embedded R3 reference (scripts/iq1s_cpu_ref.c main golden leg) needs.
