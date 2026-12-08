@@ -5042,9 +5042,19 @@ int h3_dit_denoise_flow_preview(
         fail(error,error_size,"Pika clean velocity is only supported with packed re-noise");
         return 0;
     }
+    const char *control = getenv("H3_PIKA_MATCHED_EULER");
+    const int euler_control = control && !strcmp(control, "1");
+    if (euler_control && (!renoise || !clean_velocity || !raw_head ||
+                          strcmp(raw_head, "1"))) {
+        fail(error, error_size, "matched Pika Euler requires packed FP32 clean velocity and both RNG streams");
+        return 0;
+    }
+    const int apply_renoise = renoise && !euler_control;
+    if (euler_control)
+        fprintf(stderr, "[h3-pika-matched-euler] preserve input setup and use Euler updates only\n");
     if (clean_velocity)
         fprintf(stderr,"[h3-pika-clean-velocity] x0 = sample + sigma * raw; both modalities\n");
-    if (renoise)
+    if (apply_renoise)
         fprintf(stderr, "h3: sampler=Pika flow re-noise, %d fresh intermediate draws per modality\n",
                 dit->sigmas.steps - 1);
     if (!renoise && gpu_sampler_requested(dit))
@@ -5205,11 +5215,11 @@ int h3_dit_denoise_flow_preview(
         }
         /* Pika raw FL2VA predicts x0-eps. Convert once for the native
            solver/audit contract, which uses eps-x0 and subtracts it. */
-        if (ok && clean_velocity) {
+        if (ok && clean_velocity && !euler_control) {
             for (size_t j=0; j<video_count; ++j) video_velocity[j]=-video_velocity[j];
             for (size_t j=0; j<audio_count; ++j) audio_velocity[j]=-audio_velocity[j];
         }
-        if (ok && renoise && dit->audit_condition_frame) {
+        if (ok && apply_renoise && dit->audit_condition_frame) {
             audit_predicted_anchor(dit,step,video_latent,video_velocity);
             if (!audit_anchor_ab_slice(dit,step,video_latent,video_velocity)) {
                 fail(error,error_size,"cannot write bounded anchor A/B slice");
@@ -5217,7 +5227,7 @@ int h3_dit_denoise_flow_preview(
             }
         }
         if (ok) {
-            ok = renoise ? (
+            ok = apply_renoise ? (
                  h3_flow_renoise_step(video_latent, video_velocity, video_count,
                      dit->sigmas.video[step], dit->sigmas.video[step + 1], video_rng) &&
                  h3_flow_renoise_step(audio_latent, audio_velocity, audio_count,
@@ -5229,16 +5239,17 @@ int h3_dit_denoise_flow_preview(
                      audio_latent, audio_velocity, audio_count,
                      dit->sigmas.audio[step], dit->sigmas.audio[step + 1]);
             if (!ok) fail(error, error_size,
-                          "%s solver rejected step %d", renoise ? "Pika" : "Euler", step);
+                          "%s solver rejected step %d", apply_renoise ? "Pika" : "Euler", step);
         }
         if (ok && ladder_taps) {
             /* Ladder tap 3: updated latent after the Euler step. */
             char tag[96];
-            snprintf(tag, sizeof(tag), "s%d_latent_after_%s_f32", step, renoise ? "renoise" : "euler");
+            snprintf(tag, sizeof(tag), "s%d_latent_after_%s_f32", step, apply_renoise ? "renoise" : "euler");
             dit_dump_raw(dit, video_latent,
                          video_count * sizeof(*video_latent),
                          tag, (uint32_t)video_count, 1, "f32");
-            snprintf(tag, sizeof(tag), "s%d_audio_after_renoise_f32", step);
+            snprintf(tag, sizeof(tag), "s%d_audio_after_%s_f32", step,
+                     apply_renoise ? "renoise" : "euler");
             dit_dump_raw(dit, audio_latent, audio_count * sizeof(*audio_latent),
                          tag, (uint32_t)audio_count, 1, "f32");
         }
@@ -5266,7 +5277,7 @@ int h3_dit_denoise_flow_preview(
     free(previous_video);
     free(last_audio);
     free(previous_audio);
-    h3_gpu_profile_mark(dit->gpu, renoise ? "Pika renoise denoise" : "Euler denoise");
+    h3_gpu_profile_mark(dit->gpu, apply_renoise ? "Pika renoise denoise" : "Euler denoise");
     return ok;
 }
 
