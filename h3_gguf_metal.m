@@ -85,7 +85,16 @@ struct h3_gguf_metal_weight {
     id<MTLBuffer> buffer;     /* noCopy buffer over a mmap page span (+1) */
 };
 
+#include <time.h>
+static double gguf_walltime(void) {
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC,&t);
+    return t.tv_sec+t.tv_nsec*1e-9;
+}
+
 struct h3_gguf_metal_ctx {
+    h3_gguf_metal_dispatch_time last_dispatch;
+    int timing;
     id<MTLDevice> device;
     id<MTLCommandQueue> queue;
     id<MTLLibrary> library;
@@ -202,6 +211,7 @@ h3_gguf_metal_ctx *h3_gguf_metal_ctx_create(const char *shaders_source_path,
         ctx->library = library;
         ctx->pipe_iq1s = pipe_iq1s;
         ctx->iq1s_tok2 = use_tok2;
+        ctx->timing = getenv("H3_PACKED_STAGE_TIMING") != NULL;
         if (use_tok2) fprintf(stderr,"[h3-packed-iq1s-token-pair] two tokens per simdgroup dispatch\n");
         ctx->pipe_oracle = pipe_oracle;
         ctx->grid_buffer = grid;
@@ -595,6 +605,7 @@ int h3_dit_mm_gguf(h3_gguf_metal_ctx *ctx,
     const int oracle = (strcmp(kernel, H3_KERNEL_ORACLE) == 0);
 
     const int n = weight->n, k = weight->k;
+    const double dispatch_start = ctx->timing ? gguf_walltime() : 0;
 
     @autoreleasepool {
         int ok = 0;
@@ -736,8 +747,17 @@ int h3_dit_mm_gguf(h3_gguf_metal_ctx *ctx,
         }
         [enc endEncoding];
         enc = nil;
+        const double commit_at = ctx->timing ? gguf_walltime() : 0;
         [cmdbuf commit];
         [cmdbuf waitUntilCompleted];
+        if (ctx->timing) {
+            h3_gguf_metal_dispatch_time *out=&ctx->last_dispatch;
+            out->setup_s=commit_at-dispatch_start;
+            out->wait_s=gguf_walltime()-commit_at;
+            const double start=cmdbuf.GPUStartTime,end=cmdbuf.GPUEndTime;
+            out->device_valid=start>0 && end>=start;
+            out->device_s=out->device_valid ? end-start : 0;
+        }
         if (cmdbuf.error) {
             h3_gm_err(error, error_size, "GPU dispatch failed: %s",
                       cmdbuf.error.localizedDescription.UTF8String);
@@ -754,6 +774,10 @@ int h3_dit_mm_gguf(h3_gguf_metal_ctx *ctx,
         if (tmp_expand) free(tmp_expand);
         return ok;
     }
+}
+
+h3_gguf_metal_dispatch_time h3_gguf_metal_last_dispatch_time(const h3_gguf_metal_ctx *ctx) {
+    return ctx ? ctx->last_dispatch : (h3_gguf_metal_dispatch_time){0};
 }
 
 const float *h3_gguf_metal_last_output(const h3_gguf_metal_ctx *ctx) {

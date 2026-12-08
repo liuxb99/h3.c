@@ -1,0 +1,96 @@
+=== .local-r111-block-192 ===
+PRODUCED: one real DiT block only; no video
+1
+3a5c6f215fbd1929e01fd2d5d7523d6f88e00711b5b8d1713abb59d8faebdf2e  /Users/cyliu99/ComfyUI-Shared/input/ref_pilot_profile.png
+78c13d8d902a7cbb7e860ca2e694f942e31dcaba88c9dfef61166a7afc1dac91  ./h3
+[h3-dit-row-admission] packed=39781 cap=40000 video=37296 audio=414 text=1063 image_cond=1008
+denoise                      0/6   [h3-packed-block-probe] stage=input rows=39781 rss=18435538944 footprint=5099010232
+[h3-packed-block-probe] stage=qkv rows=39781 rss=20590657536 footprint=4982013672
+[h3-packed-block-probe] stage=sdpa rows=39781 rss=20591099904 footprint=5003820776
+[h3-packed-block-probe] stage=out_proj rows=39781 rss=21025800192 footprint=5420449848
+[h3-packed-mlp-tile] rows=39781 tile=192 bf16_tmp=16515072 untiled=3421802496 bytes
+[h3-packed-block-probe] stage=fc1_swiglu_fc2_tiled rows=39781 rss=21051506688 footprint=5446172752
+[h3-packed-block-probe] stage=residual rows=39781 rss=21040496640 footprint=5435162704
+[h3-packed-block-probe] row=0 rms=245.81206 fnv64=2df9a1cca15290be
+[h3-packed-block-probe] row=19890 rms=151.82973 fnv64=6dfe489fa04bc607
+[h3-packed-block-probe] row=39780 rms=152.38132 fnv64=11a6eff363990392
+[h3-packed-block-probe] complete; stopped before block 1
+h3 profile: H3 DiT                   Pika renoise denoise wall=  15.755s encode=  1.418s wait=   1.373s root-gpu=  1.117s peak=  5.703GiB alloc=  0.005GiB submissions=425 direct=214 linear=0 conv=0 attention=208
+       32.72 real        10.77 user         8.72 sys
+         23745331200  maximum resident set size
+          9175278448  peak memory footprint
+8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c  .local-r111-block-192/health.before.json
+8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c  .local-r111-block-192/health.after.json
+vm.swapusage: total = 66560.00M  used = 65362.06M  free = 1197.94M  (encrypted)
+vm.swapusage: total = 66560.00M  used = 65362.06M  free = 1197.94M  (encrypted)
+=== .local-r111-block-384 ===
+PRODUCED: one real DiT block only; no video
+1
+3a5c6f215fbd1929e01fd2d5d7523d6f88e00711b5b8d1713abb59d8faebdf2e  /Users/cyliu99/ComfyUI-Shared/input/ref_pilot_profile.png
+78c13d8d902a7cbb7e860ca2e694f942e31dcaba88c9dfef61166a7afc1dac91  ./h3
+[h3-dit-row-admission] packed=39781 cap=40000 video=37296 audio=414 text=1063 image_cond=1008
+denoise                      0/6   [h3-packed-block-probe] stage=input rows=39781 rss=18491310080 footprint=4964563056
+[h3-packed-block-probe] stage=qkv rows=39781 rss=20646494208 footprint=5108301400
+[h3-packed-block-probe] stage=sdpa rows=39781 rss=20646871040 footprint=5130042968
+[h3-packed-block-probe] stage=out_proj rows=39781 rss=21085749248 footprint=5551079360
+[h3-packed-mlp-tile] rows=39781 tile=384 bf16_tmp=33030144 untiled=3421802496 bytes
+[h3-packed-block-probe] stage=fc1_swiglu_fc2_tiled rows=39781 rss=21130067968 footprint=5595201496
+[h3-packed-block-probe] stage=residual rows=39781 rss=21108047872 footprint=5573164992
+[h3-packed-block-probe] row=0 rms=245.88265 fnv64=29966ca1d679c925
+[h3-packed-block-probe] row=19890 rms=151.79104 fnv64=8114fa4f6d6e5eee
+[h3-packed-block-probe] row=39780 rms=152.3906 fnv64=aa842a116d413388
+[h3-packed-block-probe] complete; stopped before block 1
+h3 profile: H3 DiT                   Pika renoise denoise wall=  15.623s encode=  1.488s wait=   1.307s root-gpu=  1.126s peak=  5.719GiB alloc=  0.005GiB submissions=321 direct=110 linear=0 conv=0 attention=208
+       31.62 real        10.73 user         8.05 sys
+         23684644864  maximum resident set size
+          9174147880  peak memory footprint
+8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c  .local-r111-block-384/health.before.json
+8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c  .local-r111-block-384/health.after.json
+vm.swapusage: total = 66560.00M  used = 65362.06M  free = 1197.94M  (encrypted)
+vm.swapusage: total = 66560.00M  used = 65362.06M  free = 1197.94M  (encrypted)
+=== .local-r111-smoke-dual480 ===
+PRODUCED; visual review pending
+0
+3a5c6f215fbd1929e01fd2d5d7523d6f88e00711b5b8d1713abb59d8faebdf2e  /Users/cyliu99/ComfyUI-Shared/input/ref_pilot_profile.png
+78c13d8d902a7cbb7e860ca2e694f942e31dcaba88c9dfef61166a7afc1dac91  ./h3
+[h3-dit-row-admission] packed=2612 cap=5000 video=1575 audio=74 text=513 image_cond=450
+denoise                      0/6
+[h3-packed-mlp-tile] rows=2612 tile=192 bf16_tmp=16515072 untiled=224673792 bytes
+denoise                      1/6
+denoise                      2/6
+denoise                      3/6
+denoise                      4/6
+denoise                      5/6
+denoise                      6/6
+h3 profile: H3 DiT                   Pika renoise denoise wall= 299.488s encode= 34.773s wait=   6.916s root-gpu=  2.336s peak=  0.838GiB alloc=  1.538GiB submissions=9312 direct=5166 linear=0 conv=0 attention=4200
+      318.12 real        95.35 user        12.73 sys
+         30289199104  maximum resident set size
+         10623064312  peak memory footprint
+8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c  .local-r111-smoke-dual480/health.before.json
+8e7f2d953d931f53c37f9663cc834fe3d58daf3909c44e9201725e81a3a7376c  .local-r111-smoke-dual480/health.after.json
+vm.swapusage: total = 66560.00M  used = 65362.06M  free = 1197.94M  (encrypted)
+vm.swapusage: total = 66560.00M  used = 65362.06M  free = 1197.94M  (encrypted)
+{
+    "programs": [
+
+    ],
+    "stream_groups": [
+
+    ],
+    "streams": [
+        {
+            "codec_name": "h264",
+            "width": 480,
+            "height": 480,
+            "avg_frame_rate": "24/1",
+            "nb_read_frames": "22"
+        },
+        {
+            "codec_name": "aac",
+            "avg_frame_rate": "0/0",
+            "nb_read_frames": "29"
+        }
+    ]
+}
+f080a03cde54db892cdbe370c7fbb570f35c152b9b846d36f027cf905ae8162a  /Users/cyliu99/AI/wt-dot-h3c-metal/.local-r111-smoke-dual480/matched.mp4
+7daccf8f307636a531e6217960cec7027089230bf8c74d64c9c80fea4016ec7a  /Users/cyliu99/AI/wt-dot-h3c-metal/.local-r111-smoke-dual480/strip.png

@@ -92,6 +92,13 @@ int h3_dit_mm_gguf(h3_gguf_metal_ctx *ctx,
 /* Device-side pointer of the last h3_dit_mm_gguf output
    (tokens x n f32, valid until the next call; engine fast path to avoid
    copy-back).  NULL if no dispatch has run. */
+/* Command and device times for the most recent opt-in measured dispatch. */
+typedef struct {
+    double setup_s, wait_s, device_s;
+    int device_valid;
+} h3_gguf_metal_dispatch_time;
+h3_gguf_metal_dispatch_time h3_gguf_metal_last_dispatch_time(const h3_gguf_metal_ctx *ctx);
+
 const float *h3_gguf_metal_last_output(const h3_gguf_metal_ctx *ctx);
 
 /* Cumulative GPU bytes bound so far (packed quant payloads only) and the

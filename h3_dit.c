@@ -3178,12 +3178,16 @@ static int dit_gguf_stage_tile(h3_dit *dit, const char *engine_name,
         else if (!shared_projection_input && !stage_input) free(act_f32);
         return 0;
     }
+    const int timing = dit->dump_step==0 && !strncmp(engine_name,"blocks.0.",9) &&
+                       getenv("H3_PACKED_STAGE_TIMING") != NULL;
+    const double stage_start=timing ? stream_now() : 0;
     int ok = 0;
     if (drain_before && !h3_gpu_submit(dit->gpu)) {
         fail(error, error_size, "%s: chain drain failed: %s", label,
              h3_gpu_error(dit->gpu));
         goto done;
     }
+    const double stage_drained=timing ? stream_now() : 0;
     const uint16_t *source = direct ?
         h3_gpu_tensor_bf16_host_view(act, (size_t)src_rows*entry->cols) : owned;
     if (direct && source) source += (size_t)src_first*entry->cols;
@@ -3214,6 +3218,7 @@ static int dit_gguf_stage_tile(h3_dit *dit, const char *engine_name,
         fprintf(stderr, "[h3-packed-f32-view] sample FC1 "
                 "separate_host_alloc_elided=%zu upload_copy_elided=%zu bytes\n",
                 in_count*sizeof(float), in_count*sizeof(float));
+    const double stage_packed=timing ? stream_now() : 0;
     if (!h3_dit_mm_gguf(dit->gguf_metal, weight, act_f32, (int)tokens,
                         NULL, error, error_size)) {
         if (error && error_size && !error[0])
@@ -3222,6 +3227,7 @@ static int dit_gguf_stage_tile(h3_dit *dit, const char *engine_name,
     }
     /* Dispatch waits for completion; no next dispatch can overwrite these
        shared results before this synchronous rounding loop finishes. */
+    const double stage_multiplied=timing ? stream_now() : 0;
     const float *out_f32 = h3_gguf_metal_last_output(dit->gguf_metal);
     if (!out_f32) {
         fail(error, error_size, "%s: no completed GGUF output", label);
@@ -3257,6 +3263,13 @@ static int dit_gguf_stage_tile(h3_dit *dit, const char *engine_name,
         fail(error, error_size, "%s: output write failed: %s", label,
              h3_gpu_error(dit->gpu));
         goto done;
+    }
+    if (timing) {
+        const h3_gguf_metal_dispatch_time t=h3_gguf_metal_last_dispatch_time(dit->gguf_metal);
+        fprintf(stderr,"[h3-packed-stage-timing] %s first=%u tokens=%u drain=%.8f pack=%.8f mm=%.8f setup=%.8f wait=%.8f device=%.8f valid=%d post=%.8f\n",
+                engine_name,first,tokens,stage_drained-stage_start,stage_packed-stage_drained,
+                stage_multiplied-stage_packed,t.setup_s,t.wait_s,t.device_s,t.device_valid,
+                stream_now()-stage_multiplied);
     }
     ok = 1;
 done:
