@@ -99,6 +99,8 @@ typedef struct {
 } h3_gguf_metal_dispatch_time;
 h3_gguf_metal_dispatch_time h3_gguf_metal_last_dispatch_time(const h3_gguf_metal_ctx *ctx);
 
+/* On a successful dispatch, borrow its F32 result. Consume it before
+   the next dispatch or destruction; a mapped graph slot may be reused. */
 const float *h3_gguf_metal_last_output(const h3_gguf_metal_ctx *ctx);
 
 /* Cumulative GPU bytes bound so far (packed quant payloads only) and the

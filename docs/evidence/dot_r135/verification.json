@@ -1,0 +1,50 @@
+{
+  "borrowed_calls": 6008,
+  "internal_readback_bytes_elided": 61581635584,
+  "mp4_sha256": "e605d80d91e7889857e8c7972948a0a1d6088bc8c46d41f6941825b268bea0f7",
+  "factually_exact_taps": {
+    "s0_audio_after_renoise_f32_2368x1_f32.raw": "f6f3d20739d5d632a0f3181e9f72088c91bcb77776a7a772256d55836e62ecfd",
+    "s0_audio_raw_f32_2368x1_f32.raw": "ca07d21f687f3e9c4da9bd0b0a3873d5e2cda60056101ab5af02fbaf5a81d677",
+    "s0_latent_after_renoise_f32_43008x1_f32.raw": "081a23add11348a0f31b4fa8f2fbb50bcdfbeddd7a6a03861f3d4fd31c040850",
+    "s0_model_raw_f32_43008x1_f32.raw": "1be00448d48c1e3dd4f103474e74ddb54a4a059ad9a3ef6e88c4eeda22be0a11",
+    "s1_audio_after_renoise_f32_2368x1_f32.raw": "f662c4d5d43d25aac9e1442ecb4e519d165314ea8da09d0e4d04f0d08f3ce95d",
+    "s1_audio_raw_f32_2368x1_f32.raw": "64d3c76aed1a039c468f37c95291c6dd536149818d3a37a03dad6c5d72cb54c7",
+    "s1_latent_after_renoise_f32_43008x1_f32.raw": "e3dd489593ce870f99aa6d43a6d62a11d7ad9fc6caf7ffa62d7d0df339f128e7",
+    "s1_model_raw_f32_43008x1_f32.raw": "9a2f4987a8cf1574f9a1f9a88d0aaefdf96327fed7504da3a2e00f6225c85b4c",
+    "s2_audio_after_renoise_f32_2368x1_f32.raw": "c4ccbbaecae3d369f2da05f9810d820fa6d218fb33ddaa0285e27e956bf27c30",
+    "s2_audio_raw_f32_2368x1_f32.raw": "828085d44e942f6522090e08fafea84c151e0573e9f96367faac6a89cdecae5f",
+    "s2_latent_after_renoise_f32_43008x1_f32.raw": "1e45343e4f3af8603f7073bc1131e021333ec3b1e7a01c49d135f72cecb5fb6f",
+    "s2_model_raw_f32_43008x1_f32.raw": "f8007b7dca1d6328947e443a5cf11e44883ee49977863073a0ee8c378185081d",
+    "s3_audio_after_renoise_f32_2368x1_f32.raw": "9978fbc1f113934708fe2c1cf1ecabc469f6a0a25ea7ed613515269ca3f91154",
+    "s3_audio_raw_f32_2368x1_f32.raw": "5832801bcefc72638977f291947f22278a8a5b6aeea196dbd8cb0663f8dc409a",
+    "s3_latent_after_renoise_f32_43008x1_f32.raw": "ba4a67f3b7e5fd337e0674fe1aa22f6c372d8d3431f0be3e59b54c0a26c5e98a",
+    "s3_model_raw_f32_43008x1_f32.raw": "eeca6a5ce74612e4242d94a8c35938cbfcb30fc11d98f8443e85fcff3e098639",
+    "s4_audio_after_renoise_f32_2368x1_f32.raw": "8b44bb2f234eceb1b2f989c163d7975000953f17c6aee0d1439724779c1cee2a",
+    "s4_audio_raw_f32_2368x1_f32.raw": "ccf4b60608734a11a3c749e042f5560faf4815bc7ba60d0ffaee515c7e338c97",
+    "s4_latent_after_renoise_f32_43008x1_f32.raw": "6503373ed4ff55035d738f4f679e26c0d6d5ffb7f8d0b9e3c0a97284da02e8be",
+    "s4_model_raw_f32_43008x1_f32.raw": "8b241aa7307b155a0acc106d045a1bdd751152030ac4f371c0c2907a16fd4302",
+    "s5_audio_after_renoise_f32_2368x1_f32.raw": "d93cdfaaeb41c8d320e871ed0ba8d3d1efd0835de4c028b201144fc4b8868e32",
+    "s5_audio_raw_f32_2368x1_f32.raw": "f538d90884c0077711b0e806147ac7ddd8aa486884506b04eda8bb4dcb43cb1c",
+    "s5_latent_after_renoise_f32_43008x1_f32.raw": "e3b4f46de85136e3dd152376df57b8d43bfdb4b66193d9c2d0bb274df1005f02",
+    "s5_model_raw_f32_43008x1_f32.raw": "3bde93f1cb72520c782934be9c1c9409ae7f668420a23f8927bef14ac4408b6d",
+    "step0_denoise_input_audio_2368x1_f32.raw": "bcf9de592c25f7b2c480b6a878b16cf420c63e6243444f8bcbe78e0e709cdd82",
+    "step0_denoise_input_latents_43008x1_f32.raw": "ca48bd23df4cd709f294af26126794c11a230c45fec1bdb9aecb37eed9b52173",
+    "video_latent_final_f32_43008x1_f32.raw": "e3b4f46de85136e3dd152376df57b8d43bfdb4b66193d9c2d0bb274df1005f02"
+  },
+  "view": {
+    "wall": 55.02,
+    "rss": 30182522880,
+    "footprint": 10703739272,
+    "dit": 43.855
+  },
+  "control": {
+    "wall": 56.74,
+    "rss": 30167416832,
+    "footprint": 10705213640,
+    "dit": 45.462
+  },
+  "input_borrowed_calls": 6008,
+  "input_upload_bytes_elided": 32602042368,
+  "input_fallback_copy_bytes": 0,
+  "input_bounded_span_bytes": 67108864
+}

@@ -1,0 +1,2 @@
+[h3-ggml-mm-input-view] borrowed_calls=6008 upload_bytes_elided=32602042368 fallback_copy_bytes=0 bounded_span=67108864
+[h3-ggml-mm-output-view] borrowed_calls=6008 internal_readback_bytes_elided=61581635584

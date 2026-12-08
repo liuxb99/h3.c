@@ -121,7 +121,12 @@ struct h3_gguf_metal_ctx {
     uint64_t mm_mapped, mm_copied_bytes;
     uint64_t mm_output_view_calls, mm_output_view_bytes;
     const float *mm_output_view;
-    int use_ref_mm_output_view;
+    int use_ref_mm_output_view, use_ref_mm_input_view;
+    void *mm_input_pages;
+    size_t mm_input_span;
+    id<MTLBuffer> mm_input_mtl;
+    ggml_backend_buffer_t mm_input_view;
+    uint64_t mm_input_direct_calls, mm_input_copy_bytes, mm_input_elided;
     unsigned ab_seen;
 #endif
     h3_gguf_metal_dispatch_time last_dispatch;
@@ -250,6 +255,8 @@ h3_gguf_metal_ctx *h3_gguf_metal_ctx_create(const char *shaders_source_path,
         ctx->use_ref_mm_mapped=ctx->use_ref_mm && mapped && !strcmp(mapped,"1");
         const char *view=getenv("H3_GGUF_GGML_OUTPUT_VIEW");
         ctx->use_ref_mm_output_view=ctx->use_ref_mm && view && !strcmp(view,"1");
+        const char *input_view=getenv("H3_GGUF_GGML_INPUT_VIEW");
+        ctx->use_ref_mm_input_view=ctx->use_ref_mm && input_view && !strcmp(input_view,"1");
 #endif
         if (use_tok2) fprintf(stderr,"[h3-packed-iq1s-token-pair] two tokens per simdgroup dispatch\n");
         ctx->pipe_oracle = pipe_oracle;
@@ -258,9 +265,30 @@ h3_gguf_metal_ctx *h3_gguf_metal_ctx_create(const char *shaders_source_path,
     }
 }
 
+#ifdef H3_EXPERIMENT_GGML_MM
+static int ref_mm_input_pool(h3_gguf_metal_ctx *ctx) {
+    if (ctx->mm_input_pages) return ctx->mm_input_mtl != nil;
+    const long page=sysconf(_SC_PAGESIZE);
+    const size_t span=512u*32768u*sizeof(float);
+    if (page<=0 || span%(size_t)page ||
+        posix_memalign(&ctx->mm_input_pages,(size_t)page,span)) return 0;
+    ctx->mm_input_span=span;
+    ctx->mm_input_mtl=[ctx->device newBufferWithBytesNoCopy:ctx->mm_input_pages
+                  length:span options:MTLResourceStorageModeShared deallocator:nil];
+    return ctx->mm_input_mtl != nil;
+}
+#endif
+
 float *h3_gguf_metal_stage_input(h3_gguf_metal_ctx *ctx, size_t elements) {
     if (!ctx || ctx->stage_input || !elements ||
         elements > SIZE_MAX/sizeof(float)) return NULL;
+#ifdef H3_EXPERIMENT_GGML_MM
+    if (ctx->use_ref_mm_input_view) {
+        if (!ref_mm_input_pool(ctx) || elements*sizeof(float)>ctx->mm_input_span)
+            return NULL;
+        ctx->stage_input=[ctx->mm_input_mtl retain];
+    } else
+#endif
     ctx->stage_input = [ctx->device newBufferWithLength:elements*sizeof(float)
                                                options:MTLResourceStorageModeShared];
     if (!ctx->stage_input) return NULL;
@@ -347,8 +375,21 @@ static int ref_mm_ensure_slot(h3_gguf_metal_ctx *ctx, h3_mm_slot *s,
                 s->output_view,s->y,s->output_pages)!=GGML_STATUS_SUCCESS)
             return 0;
     }
-    s->buffer=ggml_backend_alloc_ctx_tensors(s->ctx,ctx->ref_mm);
-    if (!s->buffer) return 0;
+    if (ctx->use_ref_mm_input_view) {
+        if (!ref_mm_input_pool(ctx) || ggml_nbytes(s->x)>ctx->mm_input_span) return 0;
+        if (!ctx->mm_input_view) {
+            ggml_backend_dev_t dev=ggml_backend_get_device(ctx->ref_mm);
+            ctx->mm_input_view=ggml_backend_dev_buffer_from_host_ptr(
+                dev,ctx->mm_input_pages,ctx->mm_input_span,ctx->mm_input_span);
+        }
+        if (!ctx->mm_input_view || ggml_backend_tensor_alloc(
+                ctx->mm_input_view,s->x,ctx->mm_input_pages)!=GGML_STATUS_SUCCESS)
+            return 0;
+    }
+    if (!(s->packed_view && s->output_view && ctx->mm_input_view)) {
+        s->buffer=ggml_backend_alloc_ctx_tensors(s->ctx,ctx->ref_mm);
+        if (!s->buffer) return 0;
+    }
     if (!s->packed_view) {
         ggml_backend_tensor_set(src,payload+w->buffer_offset,0,w->nbytes);
         ctx->mm_copied_bytes+=w->nbytes;
@@ -365,6 +406,11 @@ static int ref_mm_ensure_slot(h3_gguf_metal_ctx *ctx, h3_mm_slot *s,
 void h3_gguf_metal_ctx_destroy(h3_gguf_metal_ctx *ctx) {
 #ifdef H3_EXPERIMENT_GGML_MM
     if (ctx && ctx->ref_mm) {
+        if (ctx->use_ref_mm_input_view)
+            fprintf(stderr,"[h3-ggml-mm-input-view] borrowed_calls=%llu upload_bytes_elided=%llu fallback_copy_bytes=%llu bounded_span=%zu\n",
+                    (unsigned long long)ctx->mm_input_direct_calls,
+                    (unsigned long long)ctx->mm_input_elided,
+                    (unsigned long long)ctx->mm_input_copy_bytes,ctx->mm_input_span);
         if (ctx->use_ref_mm_output_view)
             fprintf(stderr,"[h3-ggml-mm-output-view] borrowed_calls=%llu internal_readback_bytes_elided=%llu\n",
                     (unsigned long long)ctx->mm_output_view_calls,
@@ -375,11 +421,16 @@ void h3_gguf_metal_ctx_destroy(h3_gguf_metal_ctx *ctx) {
         fprintf(stderr,"[h3-ggml-mm-residency] mapped_slots=%llu copied_bytes=%llu\n",
                 (unsigned long long)ctx->mm_mapped,(unsigned long long)ctx->mm_copied_bytes);
         for (unsigned i=0;i<H3_MM_SLOTS;++i) ref_mm_slot_free(&ctx->mm_slots[i]);
+        if (ctx->mm_input_view) ggml_backend_buffer_free(ctx->mm_input_view);
         ggml_backend_free(ctx->ref_mm);
     }
 #endif
     h3_gguf_metal_release_stage_input(ctx);
     if (!ctx) return;
+#ifdef H3_EXPERIMENT_GGML_MM
+    [ctx->mm_input_mtl release];
+    free(ctx->mm_input_pages);
+#endif
     @autoreleasepool {
         /* noCopy buffers carry deallocator:nil — release them first, then
            drop every mmap in one place. */
@@ -758,6 +809,26 @@ static int ref_mm_product(h3_gguf_metal_ctx *ctx, const h3_gguf_metal_weight *w,
         }
         view=(const float *)s->output_pages;
     }
+    if (ctx->use_ref_mm_input_view) {
+        const size_t tensor_bytes=ggml_nbytes(s->x);
+        if (s->x->buffer!=ctx->mm_input_view || s->x->data!=ctx->mm_input_pages ||
+            !ggml_is_contiguous(s->x) || s->x->type!=GGML_TYPE_F32 ||
+            s->x->ne[0]!=w->k || s->x->ne[1]!=s->rows ||
+            in_bytes>tensor_bytes || tensor_bytes>ctx->mm_input_span ||
+            (ctx->stage_input && x==ctx->mm_input_pages &&
+             ctx->stage_input_count!=in_bytes/sizeof(float))) {
+            h3_gm_err(error,error_size,"GGML input view has invalid staged extent");
+            return 0;
+        }
+        if (x!=ctx->mm_input_pages) {
+            memmove(ctx->mm_input_pages,x,in_bytes);
+            ctx->mm_input_copy_bytes+=in_bytes;
+        } else {
+            ++ctx->mm_input_direct_calls;
+            ctx->mm_input_elided+=in_bytes;
+        }
+        memset((unsigned char *)ctx->mm_input_pages+in_bytes,0,tensor_bytes-in_bytes);
+    } else {
     ggml_backend_tensor_set(s->x,x,0,in_bytes);
     if (tokens<s->rows) {
         const size_t tail=(size_t)w->k*(s->rows-tokens)*sizeof(float);
@@ -771,6 +842,7 @@ static int ref_mm_product(h3_gguf_metal_ctx *ctx, const h3_gguf_metal_weight *w,
         if (reusable) memset(zeros,0,tail);
         ggml_backend_tensor_set(s->x,zeros,in_bytes,tail);
         if (!reusable) free(zeros);
+    }
     }
     if (!view && ctx->out_capacity<out_count) {
         [ctx->out_buffer release];
