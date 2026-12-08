@@ -1,0 +1,48 @@
+{
+  "samples": [
+    0,
+    11,
+    21
+  ],
+  "rows": [
+    "observed",
+    "knot2_before",
+    "knot2_after",
+    "knot4_before",
+    "knot4_after"
+  ],
+  "observed_psnr_db": {
+    "knot2_before": [
+      8.028,
+      9.688,
+      8.805
+    ],
+    "knot2_after": [
+      10.125,
+      11.529,
+      11.106
+    ],
+    "knot4_before": [
+      11.034,
+      12.749,
+      12.368
+    ],
+    "knot4_after": [
+      12.59,
+      13.979,
+      13.844
+    ]
+  },
+  "actual_mp4_vs_direct_db": {
+    "2": [
+      33.187,
+      34.189,
+      32.607
+    ],
+    "4": [
+      33.802,
+      35.712,
+      33.631
+    ]
+  }
+}

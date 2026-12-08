@@ -16,8 +16,10 @@ _,ah=read(root/"teacher-audio.f32",2368)
 _,aih=read(t/"step0_denoise_input_audio_2368x1_f32.raw",2368)
 if h!=vih or ah!=aih: raise ValueError("engine did not consume exact supplied latents")
 p,ph=read(t/"video_latent_final_f32_43008x1_f32.raw",n)
-raw,_=read(t/"s5_model_raw_f32_43008x1_f32.raw",n)
-sig=json.loads((root/"inputs.json").read_text())["sigma"]
+meta=json.loads((root/"inputs.json").read_text())
+step=meta.get("step",5)
+raw,_=read(t/f"s{step}_model_raw_f32_43008x1_f32.raw",n)
+sig=meta["sigma"]
 rms=lambda a:math.sqrt(sum(x*x for x in a)/len(a))
 delta=[z-(y+sig*u) for y,u,z in zip(v,raw,p)]
 if max(map(abs,delta))>1e-6: raise ValueError("unexpected final transition")

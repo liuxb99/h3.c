@@ -1,0 +1,8 @@
+[h3-pika-teacher] evaluation knot 2 only, video 0.923076928 audio 0.750000119; force clean output
+       19.04 real        12.47 user         8.72 sys
+         30182244352  maximum resident set size
+         10774845832  peak memory footprint
+[h3-pika-teacher] evaluation knot 4 only, video 0.571428597 audio 0.25; force clean output
+       18.63 real        12.49 user         8.56 sys
+         30155620352  maximum resident set size
+         10743093472  peak memory footprint

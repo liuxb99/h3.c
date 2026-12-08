@@ -5143,7 +5143,7 @@ int h3_dit_denoise_flow_preview(
     const int ladder_taps = dit->dump_active &&
         (dit->dump_all || (sampler_taps && !strcmp(sampler_taps, "1")));
     const char *teacher = getenv("H3_PIKA_TEACHER_LAST_STEP");
-    int first_eval = 0;
+    int first_eval = 0, stop_eval = dit->sigmas.steps, teacher_clean = 0;
     if (teacher && !strcmp(teacher,"1")) {
         const char *video_file = getenv("H3_INIT_VIDEO_BIN");
         const char *audio_file = getenv("H3_PIKA_TEACHER_AUDIO_F32");
@@ -5152,12 +5152,23 @@ int h3_dit_denoise_flow_preview(
             fail(error,error_size,"teacher evaluation requires both diagnostic streams and real head taps");
             ok=0;
         } else {
-            first_eval = dit->sigmas.steps - 1;
-            fprintf(stderr,"[h3-pika-teacher] evaluate held last knot only, video %.9g audio %.9g\n",
-                    dit->sigmas.video[first_eval], dit->sigmas.audio[first_eval]);
+            const char *idx = getenv("H3_PIKA_TEACHER_INDEX");
+            char *end = NULL;
+            long requested = idx ? strtol(idx, &end, 10) : dit->sigmas.steps - 1;
+            if (requested < 0 || requested >= dit->sigmas.steps ||
+                (idx && (idx == end || !end || *end))) {
+                fail(error,error_size,"teacher index must name an existing evaluation knot");
+                ok=0;
+            } else {
+                first_eval = (int)requested;
+                stop_eval = first_eval + 1;
+                teacher_clean = 1;
+                fprintf(stderr,"[h3-pika-teacher] evaluation knot %d only, video %.9g audio %.9g; force clean output\n",
+                        first_eval, dit->sigmas.video[first_eval], dit->sigmas.audio[first_eval]);
+            }
         }
     }
-    for (int step = first_eval; step < dit->sigmas.steps && ok; step++) {
+    for (int step = first_eval; step < stop_eval && ok; step++) {
         report(progress, progress_opaque, "denoise", step, dit->sigmas.steps);
         dit->dump_step = step;
         int evaluate = selected[step];
@@ -5244,9 +5255,9 @@ int h3_dit_denoise_flow_preview(
         if (ok) {
             ok = apply_renoise ? (
                  h3_flow_renoise_step(video_latent, video_velocity, video_count,
-                     dit->sigmas.video[step], dit->sigmas.video[step + 1], video_rng) &&
+                     dit->sigmas.video[step], teacher_clean ? 0.0f : dit->sigmas.video[step + 1], video_rng) &&
                  h3_flow_renoise_step(audio_latent, audio_velocity, audio_count,
-                     dit->sigmas.audio[step], dit->sigmas.audio[step + 1], audio_rng)) :
+                     dit->sigmas.audio[step], teacher_clean ? 0.0f : dit->sigmas.audio[step + 1], audio_rng)) :
                  h3_euler_velocity_step(
                      video_latent, video_velocity, video_count,
                      dit->sigmas.video[step], dit->sigmas.video[step + 1]) &&

@@ -1,0 +1,10 @@
+{
+  "step": 4,
+  "sigma": 0.5714285969734192,
+  "audio_sigma": 0.25,
+  "hashes": {
+    "observed-repeated.f32": "01ab3f1e9ff3171c0472b4cbda78ed46b7d5dd2c2653fed8500928e75d24ebb1",
+    "teacher-video.f32": "f9aa566370cf1588bf8854377e56aea5d4f45170daec4be10ff1e929dac12771",
+    "teacher-audio.f32": "9978fbc1f113934708fe2c1cf1ecabc469f6a0a25ea7ed613515269ca3f91154"
+  }
+}

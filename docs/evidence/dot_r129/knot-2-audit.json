@@ -1,0 +1,19 @@
+{
+  "elements": 43008,
+  "input_video_exact": true,
+  "input_audio_exact": true,
+  "sigma": 0.9230769276618958,
+  "teacher_prediction_sha256": "e6c818e347f988adb6ab9888a62c1886af0f57a512d11ceacfbc12ed53c55eb8",
+  "reference_latent_sha256": "01ab3f1e9ff3171c0472b4cbda78ed46b7d5dd2c2653fed8500928e75d24ebb1",
+  "reference_rms": 1.1177132171018649,
+  "input_error_rms": 1.3813461504590743,
+  "output_error_rms": 1.2722076831525906,
+  "improvement_percent": 7.900877507800108,
+  "offline_reversed_head_error_rms": 1.6119123817457763,
+  "best_unconstrained_linear_gain": 1.2230367271254619,
+  "input_cosine": 0.09549171328545364,
+  "output_cosine": 0.1888826101455062,
+  "head_vs_ideal_correction_cosine": 0.3962275571858582,
+  "final_step_max_residual": 1.1903305185967383e-07,
+  "note": "Known-image repeated latent diagnostic, not free generation"
+}
