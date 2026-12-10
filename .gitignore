@@ -28,3 +28,8 @@ h3_real_video_vae_test
 h3_semantic_vae_test
 libh3.a
 .DS_Store
+
+# Python tooling and benchmark outputs.
+__pycache__/
+*.pyc
+bench-out/
