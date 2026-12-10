@@ -230,6 +230,11 @@ kernel void h3_sdpa_paged_rola_bf16(
                             h3_bf16_to_f32(k_tile[token][lane + i * H3_LANES]);
                     score = simd_sum(partial) * args.scale;
                 }
+                // A fully masked key (tail or evicted) must not reach the
+                // recurrence: with row_max == -infinity it would evaluate
+                // exp(-inf - -inf) = NaN. h3_rola_block_scores can select a
+                // block whose keys are all beyond kv_len, so this is real.
+                if (score == -INFINITY) continue;
                 // Online softmax. Every lane computes the same scalars from the
                 // broadcast reduction, so m and l stay identical across lanes.
                 float m_new = max(row_max[r], score);

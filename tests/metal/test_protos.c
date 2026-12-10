@@ -395,6 +395,30 @@ static void test_group_tail_and_alignment(proto_test_state *state) {
     PROTO_CHECK(state, all_zero, "zero group scales must produce zero output");
 }
 
+static void test_leading_masked_block(proto_test_state *state) {
+    /* A block map that selects only a block whose keys are all beyond kv_len.
+     * The first key seen by the online softmax is then fully masked, which
+     * used to evaluate exp(-inf - -inf) = NaN. */
+    enum { Q_LEN = 32, KV_LEN = 64, HEADS = 1, HEAD_DIM = 128, KV_BLOCKS = 2 };
+    proto_rng rng; proto_rng_seed(&rng, 0x7777);
+    float q[Q_LEN * HEADS * HEAD_DIM];
+    float kv[(size_t)KV_BLOCKS * H3_REF_BLOCK_K * 2 * HEADS * HEAD_DIM];
+    fill_random(&rng, q, sizeof(q) / sizeof(q[0]), -1.0f, 1.0f, 1);
+    fill_random(&rng, kv, sizeof(kv) / sizeof(kv[0]), -1.0f, 1.0f, 1);
+    uint32_t page_table[KV_BLOCKS] = {0, 1};
+    uint8_t block_map[KV_BLOCKS] = {0, 1};   /* only the out-of-range block */
+
+    paged_ref_config config = {Q_LEN, KV_LEN, HEADS, HEAD_DIM, KV_BLOCKS, 1, 1,
+                               1.0f / sqrtf((float)HEAD_DIM)};
+    float out[Q_LEN * HEADS * HEAD_DIM];
+    paged_attention_ref(q, kv, page_table, block_map, out, &config);
+    int finite_and_zero = 1;
+    for (size_t index = 0; index < sizeof(out) / sizeof(float); index++)
+        if (!isfinite(out[index]) || out[index] != 0.0f) finite_and_zero = 0;
+    PROTO_CHECK(state, finite_and_zero,
+                "a leading fully-masked block must produce finite zeros");
+}
+
 int main(void) {
     proto_test_state state = {"prototypes", 0, 0};
     struct { const char *name; void (*run)(proto_test_state *); } tests[] = {
@@ -404,6 +428,7 @@ int main(void) {
         {"tail_masking", test_tail_masking},
         {"numerical_stability", test_numerical_stability},
         {"empty_window", test_empty_window},
+        {"leading_masked_block", test_leading_masked_block},
         {"dequant_formula", test_dequant_formula},
         {"gemm_matches_oracle", test_gemm_matches_oracle},
         {"group_tail_and_alignment", test_group_tail_and_alignment},

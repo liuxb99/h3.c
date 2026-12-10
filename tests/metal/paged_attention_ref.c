@@ -83,6 +83,10 @@ void paged_attention_ref(const float *q, const float *kv_pages,
                                     dot += q_row[d] * k_tile[token * head_dim + d];
                                 score = dot * scale;
                             }
+                            /* Mirror the shader: a fully masked key must
+                             * not enter the recurrence (it would produce
+                             * exp(-inf - -inf) = NaN). */
+                            if (score == -INFINITY) continue;
                             float m_new = fmaxf(row_max, score);
                             float correction = expf(row_max - m_new);
                             float weight = expf(score - m_new);
