@@ -25,9 +25,8 @@ At 1344x768x124 the packed DiT sequence is **37,810 rows** (37,296 video +
 sequence-dependent activation arena is **5.70 GiB**, so the baseline DiT phase
 is **47.22 GiB (ESTIMATE)**, leaving about **73 GiB** of headroom on a 128 GiB
 Mac and about **199 GiB** on a 256 GiB Mac after an 8/10 GiB OS reserve. The
-current engine is therefore not weight-bound at this canvas on either machine.
-The one thing that could break that statement is the MPSGraph SDPA workspace at
-37,810 rows: a naive materialised score matrix would be **149 GiB per buffer**,
+baseline therefore fits comfortably on either machine; the remaining risk is
+not weight capacity but the MPSGraph SDPA workspace at 37,810 rows: a naive materialised score matrix would be **149 GiB per buffer**,
 which fits on neither machine. Whether MPSGraph tiles it is the single most
 important `--profile` question on a Mac. Every table row says `mac_profile_required=yes`
 for that reason; none of the numbers here is a Mac PASS.
@@ -353,7 +352,7 @@ for these cases, in order of likelihood:
    (`h3.c:1230-1440`).
 4. **Interactive caching.** `h3_cache_set_enabled` can keep the DiT (35.9 GiB),
    the preview VAE (9 GiB) and conditioning resident across prompts
-   (`h3.h:180-184`, `h3_internal.h:34-36`). That is ~46 GiB before activations.
+   (`h3.h:180-184`, `h3_internal.h:34-36`). That is ~45 GiB before activations.
 5. **`--show`.** A preview VAE stays resident during denoising, +10 GiB
    (README.md:95,153).
 
