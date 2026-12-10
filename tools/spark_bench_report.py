@@ -211,8 +211,11 @@ def measure_quality(ffmpeg, output, reference):
     def _run(filter_expr):
         command = [ffmpeg, "-hide_banner", "-nostats", "-i", output,
                    "-i", reference, "-lavfi", filter_expr, "-f", "null", "-"]
-        proc = subprocess.run(command, stdout=subprocess.PIPE,
-                              stderr=subprocess.PIPE, timeout=1800)
+        try:
+            proc = subprocess.run(command, stdout=subprocess.PIPE,
+                                  stderr=subprocess.PIPE, timeout=1800)
+        except (OSError, subprocess.SubprocessError) as exc:
+            return 127, "cannot run ffmpeg: %s" % (exc,)
         return proc.returncode, proc.stderr.decode("utf-8", "replace")
 
     psnr_code, psnr_text = _run("[0:v][1:v]psnr")
@@ -504,11 +507,13 @@ def _manifest_from_capture(capture_dir):
     """Rebuild the run manifest from the flat capture files."""
     env = _read_capture_env(os.path.join(capture_dir, "capture.env"))
     argv = []
-    argv_path = os.path.join(capture_dir, "h3-argv.txt")
+    argv_path = os.path.join(capture_dir, "h3-argv.nul")
     if os.path.isfile(argv_path):
-        with open(argv_path, "r", encoding="utf-8", errors="replace") as handle:
-            for line in handle:
-                argv.append(line.rstrip("\n"))
+        with open(argv_path, "rb") as handle:
+            raw = handle.read().decode("utf-8", "replace")
+        argv = raw.split("\0")
+        if argv and argv[-1] == "":
+            argv.pop()
     runs = []
     tsv_path = os.path.join(capture_dir, "runs.tsv")
     if os.path.isfile(tsv_path):
@@ -606,7 +611,7 @@ def main(argv=None):
     source.add_argument("--manifest",
                         help="manifest JSON written by tools/spark_bench.sh")
     source.add_argument("--capture-dir",
-                        help="run directory with capture.env, h3-argv.txt, runs.tsv")
+                        help="run directory with capture.env, h3-argv.nul, runs.tsv")
     parser.add_argument("--report", required=True, help="output JSON path")
     parser.add_argument("--ffprobe", default=os.environ.get("FFPROBE", "ffprobe"))
     parser.add_argument("--ffmpeg", default=os.environ.get("FFMPEG", "ffmpeg"))

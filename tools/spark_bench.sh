@@ -207,6 +207,9 @@ require_uint height "$HEIGHT"
 require_uint frames "$FRAMES"
 require_uint seed "$SEED"
 require_uint steps "$STEPS"
+[ "$WIDTH" -gt 0 ] || die "--width must be > 0"
+[ "$HEIGHT" -gt 0 ] || die "--height must be > 0"
+[ "$FRAMES" -gt 0 ] || die "--frames must be > 0"
 [ "$STEPS" -ge 2 ] || die "--steps must be >= 2 (h3 range)"
 [ "$REPEAT" -ge 1 ] 2>/dev/null || die "--repeat must be >= 1"
 [ -n "$EXPECT_FRAMES" ] || EXPECT_FRAMES=$FRAMES
@@ -303,8 +306,9 @@ fi
 # ---------------------------------------------------------------------------
 # Run
 # ---------------------------------------------------------------------------
-: > "$OUTDIR/h3-argv.txt"
-for arg in "${H3_ARGS[@]}"; do printf '%s\n' "$arg" >> "$OUTDIR/h3-argv.txt"; done
+# NUL-separated so prompts containing newlines or tabs survive verbatim.
+: > "$OUTDIR/h3-argv.nul"
+for arg in "${H3_ARGS[@]}"; do printf '%s\0' "$arg" >> "$OUTDIR/h3-argv.nul"; done
 
 : > "$OUTDIR/runs.tsv"
 RUNS_DONE=0

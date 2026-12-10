@@ -224,8 +224,8 @@ class CaptureManifestTest(unittest.TestCase):
                              "AV_TOLERANCE=0.041666667\n"
                              "QUALITY_REQUIRED=1\n"
                              "BENCH_NOTE=first note\n")
-            with open(os.path.join(tmp, "h3-argv.txt"), "w") as handle:
-                handle.write("-d\n/models/h3\n--steps\n6\n")
+            with open(os.path.join(tmp, "h3-argv.nul"), "wb") as handle:
+                handle.write(b"-d\0/models/h3\0--steps\0" + b"6\0")
             with open(os.path.join(tmp, "runs.tsv"), "w") as handle:
                 handle.write("0\t0\t42.5\t/out/run-0.mp4\t/out/run-0.log\t\n")
             manifest = sbr._manifest_from_capture(tmp)
