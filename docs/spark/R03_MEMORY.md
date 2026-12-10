@@ -140,7 +140,7 @@ attention workspace is uncertain.
 | AdaLN schedule cache | `time_rows * 96768 * 2` per block; 0.354 GiB at 20 steps | `h3_dit_schedule.c:262-309` |
 | Modulation row maps | `steps * seq * 4` bytes + final maps; ~0.01 GiB | `h3_dit.c:1003-1065` |
 | Euler velocity cache | `video_rows*96 + audio_rows*32` BF16; 7.2 MB | `h3_dit.c:2601-2608` |
-| Video VAE weights | 36 F32 blocks + embedding/projection; **9.025 GiB** | `h3_video_vae.c:33-120` |
+| Video VAE weights | 36 F32 blocks + embedding/projection; **9.025 GiB** | `h3_video_vae.c:169-240,518-527` |
 | Video VAE activations | per tile, sequence = patches + 5 | `h3_video_vae.c:397-420` |
 | VAE tile plan | 320 px -> 5 x 3 = 15 tiles at 1344x768 | `h3_video_vae.c:658-690` |
 | VAE output staging | 15 tiles x 22 frames x 320x320x3 F32 | `h3_video_vae.c:761-810` |
@@ -188,7 +188,7 @@ Key parameters and their defaults:
 
 Weight formats are parameterised as bytes/element: BF16 2.0, MXFP8 1.0 + E8M0
 scale per 32, INT8 1.0 + F32 per-output-channel scales, INT4 0.5 + BF16 scale
-per 32. Only BF16 and INT8 exist in h3.c today (`h3_dit.c:680-749`); INT4 and
+per 32. Only BF16 and INT8 exist in h3.c today (`h3_dit.c:692-762`); INT4 and
 MXFP8 are proposals and are labelled ESTIMATE.
 
 Fragmentation is 0.5% of tensor bytes (Metal page rounding, `h3_gpu.m:559`);
