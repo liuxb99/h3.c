@@ -34,6 +34,7 @@ MANIFEST = {
     "h3_sdpa_paged_rola_bf16": "h3_sdpa_paged_rola_bf16.metal",
     "h3_rola_block_scores": "h3_sdpa_paged_rola_bf16.metal",
     "h3_linear_w4a8_bf16": "h3_linear_w4a8_bf16.metal",
+    "h3_linear_w4a8_int8_bf16": "h3_linear_w4a8_int8_bf16.metal",
 }
 
 FORBIDDEN = [

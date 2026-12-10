@@ -14,6 +14,15 @@ LIB_C := h3.c h3_host.c h3_safetensors.c h3_weights.c h3_text_encoder.c \
 LIB_C += h3_video_vae.c h3_video_encoder.c h3_audio_vae.c h3_ffmpeg.c \
 	h3_terminal.c h3_vision_encoder.c h3_multimodal.c
 LIB_M := h3_metal.m h3_gpu.m h3_tokenizer.m
+
+# Spark R04-C: optional W4A8 DiT MLP reference path. Off by default, so the
+# BF16 engine and its object files are unchanged unless explicitly requested:
+#   make H3_SPARK_W4A8=1
+H3_SPARK_W4A8 ?= 0
+ifeq ($(H3_SPARK_W4A8),1)
+CFLAGS += -DH3_SPARK_W4A8
+LIB_C += h3_spark_w4a8.c
+endif
 LIB_OBJ := $(LIB_C:.c=.o) $(LIB_M:.m=.o)
 CLI_OBJ := main.o h3_cli.o linenoise.o
 
@@ -86,6 +95,14 @@ h3_dit_bench: tests/bench_dit.o $(LIB_OBJ)
 
 # Portable plain-C oracle for the Spark chunk/KV window and RoLA routing
 # policies (no Metal, no model weights). Runs on macOS and on Linux/Android.
+# Portable W4A8 tests and repack tool do not need Metal:
+#   make h3_w4a8_tests && ./h3_w4a8_tests
+h3_w4a8_tests: tests/test_spark_w4a8.o h3_spark_w4a8.o
+	$(CC) -o $@ $^ -lm
+
+spark-w4a8-repack: tools/w4a8_repack/repack.c h3_spark_w4a8.c
+	$(CC) $(CFLAGS) -I. -o $@ tools/w4a8_repack/repack.c h3_spark_w4a8.c -lm
+
 spark-oracle: tests/test_spark_window.c
 	$(CC) -std=c11 -O2 -Wall -Wextra -Wpedantic -Wshadow \
 		-o h3_spark_oracle_test $< -lm

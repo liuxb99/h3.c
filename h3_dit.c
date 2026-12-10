@@ -1,5 +1,9 @@
 #include "h3_dit.h"
 
+#ifdef H3_SPARK_W4A8
+#include "h3_spark_w4a8.h"
+#endif
+
 #include "h3_dit_schedule.h"
 #include "h3_weights.h"
 
@@ -46,6 +50,10 @@ typedef struct {
     h3_gpu_tensor *fc1_scales;
     h3_gpu_tensor *fc2_int8;
     h3_gpu_tensor *fc2_scales;
+#ifdef H3_SPARK_W4A8
+    h3_w4a8_mlp w4a8_mlp;
+    int w4a8_loaded;
+#endif
 } h3_dit_block;
 
 enum {
@@ -181,6 +189,10 @@ struct h3_dit {
     h3_gpu_tensor *mlp_output;
     h3_gpu_tensor *int8_activation;
     h3_gpu_tensor *int8_activation_scales;
+#ifdef H3_SPARK_W4A8
+    FILE *w4a8_file;
+    h3_w4a8_manifest w4a8_manifest;
+#endif
     h3_gpu_tensor *final_audio_input;
     h3_gpu_tensor *final_video_input;
     h3_gpu_tensor *final_audio_inverse;
@@ -559,6 +571,10 @@ static void free_block(h3_dit_block *block) {
     free_tensor(&block->fc1_scales);
     free_tensor(&block->fc2_int8);
     free_tensor(&block->fc2_scales);
+#ifdef H3_SPARK_W4A8
+    if (block->w4a8_loaded) h3_w4a8_mlp_free(&block->w4a8_mlp);
+    block->w4a8_loaded = 0;
+#endif
 }
 
 static double stream_now(void) {
@@ -1266,6 +1282,43 @@ static int load_core(h3_dit *dit, h3_dit_progress progress, void *opaque,
                 !quantize_block_attention_out(
                     dit, &dit->blocks[index], error, error_size)) return 0;
         }
+#ifdef H3_SPARK_W4A8
+        if (!dit->ssd_streaming && getenv("H3_SPARK_W4A8_FILE")) {
+            if (!dit->w4a8_file) {
+                const char *path = getenv("H3_SPARK_W4A8_FILE");
+                char w4a8_error[256];
+                FILE *file = fopen(path, "rb");
+                if (!file ||
+                    !h3_w4a8_read_header(file, &dit->w4a8_manifest,
+                                         w4a8_error, sizeof(w4a8_error))) {
+                    fail(error, error_size, "cannot read W4A8 container %s: %s",
+                         path, file ? w4a8_error : "open failed");
+                    if (file) fclose(file);
+                    return 0;
+                }
+                long file_size;
+                if (fseek(file, 0, SEEK_END) != 0 ||
+                    (file_size = ftell(file)) < 0 ||
+                    fseek(file, 0, SEEK_SET) != 0 ||
+                    !h3_w4a8_validate_manifest(&dit->w4a8_manifest,
+                                               (uint64_t)file_size,
+                                               w4a8_error,
+                                               sizeof(w4a8_error))) {
+                    fail(error, error_size, "invalid W4A8 container %s: %s",
+                         path, w4a8_error);
+                    h3_w4a8_manifest_free(&dit->w4a8_manifest);
+                    fclose(file);
+                    return 0;
+                }
+                dit->w4a8_file = file;
+            }
+            if (!h3_w4a8_mlp_load(dit->w4a8_file, &dit->w4a8_manifest, prefix,
+                                 &dit->blocks[index].w4a8_mlp, error,
+                                 error_size))
+                return 0;
+            dit->blocks[index].w4a8_loaded = 1;
+        }
+#endif
         report(progress, opaque, "load transformer core", (int)index + 1,
                H3_DIT_BLOCKS);
     }
@@ -1982,6 +2035,37 @@ static int run_block(h3_dit *dit, unsigned index, int step,
     }
     h3_gpu_tensor *mlp_output = dit->activation_aliases ?
         dit->attention_output : dit->mlp_output;
+#ifdef H3_SPARK_W4A8
+    if (weight->w4a8_loaded && getenv("H3_SPARK_W4A8_REF")) {
+        size_t element_count = (size_t)rows * HIDDEN;
+        uint16_t *hidden_bits = malloc(element_count * sizeof(uint16_t));
+        uint16_t *output_bits = malloc(element_count * sizeof(uint16_t));
+        float *hidden_values = malloc(element_count * sizeof(float));
+        float *output_values = malloc(element_count * sizeof(float));
+        int ok = hidden_bits && output_bits && hidden_values && output_values &&
+            h3_gpu_tensor_read_bf16(dit->hidden, hidden_bits, element_count);
+        if (ok)
+            for (size_t i = 0; i < element_count; i++)
+                hidden_values[i] = h3_w4a8_bf16_to_float(hidden_bits[i]);
+        if (ok)
+            ok = h3_w4a8_mlp_forward_ref(&weight->w4a8_mlp, hidden_values,
+                                        rows, HIDDEN, FFN, output_values);
+        if (ok)
+            for (size_t i = 0; i < element_count; i++)
+                output_bits[i] = h3_w4a8_float_to_bf16(output_values[i]);
+        if (ok)
+            ok = h3_gpu_tensor_write_bf16(mlp_output, output_bits,
+                                         element_count);
+        free(hidden_bits);
+        free(output_bits);
+        free(hidden_values);
+        free(output_values);
+        if (!ok) {
+            fail(error, error_size, "W4A8 reference MLP failed");
+            return 0;
+        }
+    } else
+#endif
     if (dit->int8_mlp &&
         (!getenv("H3_DISABLE_INT8_MLP") ||
          !weight->fc1 || !weight->fc2)) {
@@ -3018,6 +3102,10 @@ void h3_dit_free(h3_dit *dit) {
         free_block(&dit->blocks[block]);
     free_block(&dit->stream_slots[0]);
     free_block(&dit->stream_slots[1]);
+#ifdef H3_SPARK_W4A8
+    h3_w4a8_manifest_free(&dit->w4a8_manifest);
+    if (dit->w4a8_file) fclose(dit->w4a8_file);
+#endif
     free_tensor(&dit->final_norm);
     free_tensor(&dit->final_video_w); free_tensor(&dit->final_video_b);
     free_tensor(&dit->final_audio_w); free_tensor(&dit->final_audio_b);
