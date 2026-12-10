@@ -1,5 +1,17 @@
 /* Spark R04-C: W4A8 block format, fused reference matmul and packed
  * container. See h3_spark_w4a8.h for the format contract. */
+
+/* fseeko()/off_t are POSIX, and glibc hides them under strict -std=c11 unless
+ * a feature macro is set. The engine Makefile passes -D_DARWIN_C_SOURCE,
+ * which is a no-op on Linux/Android, so request POSIX here before any system
+ * header. On Darwin the existing feature set is left untouched. */
+#if !defined(__APPLE__) && !defined(_POSIX_C_SOURCE)
+#define _POSIX_C_SOURCE 200809L
+#endif
+#if !defined(__APPLE__) && !defined(_FILE_OFFSET_BITS)
+#define _FILE_OFFSET_BITS 64
+#endif
+
 #include "h3_spark_w4a8.h"
 
 #include <errno.h>
