@@ -245,6 +245,7 @@ WEIGHT_FORMATS = {
     "BF16": 2.0,
     "INT8": 1.0,
     "INT4": 0.5,
+    "W4A8": 0.5,   # packed INT4 weights, BF16 activations (R03-B shader)
     "MXFP8": 1.0,
 }
 
@@ -260,7 +261,7 @@ def quantization_extra_bytes(fmt: str, elements: float) -> float:
         return 0.0
     if fmt == "INT8":
         return 0.0  # scale bytes are added explicitly by dit_scale_bytes()
-    if fmt == "INT4":
+    if fmt in ("INT4", "W4A8"):
         # group=32: one BF16 scale per 32 weights
         return elements / 32.0 * 2.0
     if fmt == "MXFP8":
@@ -473,6 +474,120 @@ def kv_working_set(geom: Geometry, chunked: bool = False,
 
 
 # ---------------------------------------------------------------------------
+# SDPA workspace model (R04 open question 1)
+# ---------------------------------------------------------------------------
+#
+# h3_gpu.m:1449-1517 builds one MPSGraph per (dtype, batch, sequence, heads,
+# head_dim, scale, causal, headMajor, outputHeadMajor) key.  The graph is only
+# placeholders -> optional transposes -> scaledDotProductAttention -> optional
+# transpose.  Placeholders allocate nothing; the workspace is whatever
+# MPSGraph's lowering of the SDPA op needs.  We cannot see that lowering from
+# source, so we bound it from the graph's own tensor sizes.
+
+ATTENTION_WORKSPACE_MODES = (
+    "factor",          # legacy: factor x dense K+V (R03 default)
+    "fused_headmajor", # int8 QKV path writes head-major (h3_gpu.m:4022)
+    "fused_rowmajor",  # BF16 path: MPSGraph transposes Q/K/V (h3_gpu.m:1476-1481)
+    "tiled128",        # unfused softmax, query block 128
+    "tiled512",        # unfused softmax, query block 512
+    "tiled1024",       # unfused softmax, query block 1024
+    "dense",           # materialised [heads, seq, seq] scores
+)
+
+
+def dense_score_bytes(geom: Geometry, dtype_bytes: int = 2) -> float:
+    """One [heads, seq, seq] score matrix (BF16 by default)."""
+    return float(HEADS) * geom.sequence * geom.sequence * dtype_bytes
+
+
+def sdpa_workspace_bytes(geom: Geometry, mode: str = "fused_rowmajor",
+                         query_block: int = 512,
+                         rola_keep_fraction: float = 1.0) -> float:
+    """ESTIMATE of the MPSGraph SDPA workspace at this geometry.
+
+    ``rola_keep_fraction`` caps a block-sparse kernel's score workspace: only
+    selected KV blocks are materialised.  It does not shrink the dense K/V
+    inputs themselves.
+    """
+    query_tensor = float(geom.sequence) * INNER * 2   # one Q/K/V buffer
+    output = query_tensor
+    if mode == "fused_headmajor":
+        workspace = output
+    elif mode == "fused_rowmajor":
+        # Three transposed inputs plus the transposed result (h3_gpu.m:1476-1481).
+        workspace = 4 * query_tensor
+    elif mode.startswith("tiled"):
+        block = int(mode[len("tiled"):])
+        # Scores and probabilities for one query block across all heads, FP32.
+        workspace = 2 * HEADS * block * geom.sequence * 4
+        workspace += 2 * query_tensor
+    elif mode == "dense":
+        workspace = dense_score_bytes(geom)
+    else:
+        raise ValueError(f"unknown attention workspace mode {mode}")
+    # A block-sparse kernel only materialises selected blocks.
+    return workspace * rola_keep_fraction
+
+
+# ---------------------------------------------------------------------------
+# RoLA block budget (R03-A policy: prefix always, top-k video, current block)
+# ---------------------------------------------------------------------------
+
+ROLA_BLOCK_SIZE = 64          # rola_config.py:20
+ROLA_TOPK_RATIO = 0.1         # rola_config.py:18
+ROLA_RANK = 128              # rola_config.py:19
+
+
+def rola_blocks(geom: Geometry, block_size: int = ROLA_BLOCK_SIZE,
+                topk_ratio: float = ROLA_TOPK_RATIO) -> dict:
+    sequence_blocks = ceil_div(geom.sequence, block_size)
+    prefix_rows = geom.sequence - geom.video_rows
+    prefix_blocks = ceil_div(prefix_rows, block_size)
+    video_blocks = ceil_div(geom.video_rows, block_size)
+    selected_video = max(1, int(math.floor(topk_ratio * video_blocks)))
+    kept = min(sequence_blocks, prefix_blocks + selected_video + 1)
+    return {
+        "sequence_blocks": sequence_blocks,
+        "prefix_blocks": prefix_blocks,
+        "video_blocks": video_blocks,
+        "selected_video_blocks": selected_video,
+        "kept_blocks": kept,
+        "kept_fraction": kept / sequence_blocks,
+        # bool map [heads, q_blocks, kv_blocks] as in rola.py:191-201
+        "block_map_bytes": float(HEADS) * sequence_blocks * sequence_blocks,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Video VAE decode compute (R04 open question 10)
+# ---------------------------------------------------------------------------
+
+def video_vae_flops(geom: Geometry, tile_pixels: int | None = None) -> float:
+    """Forward FLOPs for the whole resident-tiled video VAE decode.
+
+    Structure: h3_video_vae.c:831-890 decodes every tile for every chunk;
+    h3_host.c latent frames give chunks = (video_t - 2) / 5.
+    """
+    plan = video_vae_plan(geom, tile_pixels)
+    seq = plan.sequence_per_tile
+    linear = 2 * seq * (
+        (VAE_INNER * 3) * VAE_HIDDEN +      # qkv
+        VAE_HIDDEN * VAE_INNER +            # out
+        (VAE_FFN * 2) * VAE_HIDDEN +        # ff1
+        VAE_FFN * VAE_HIDDEN)               # ff2
+    attention = 4 * seq * seq * VAE_INNER   # QK + PV
+    per_tile = VAE_LAYERS * (linear + attention)
+    tiles = plan.tiles_x * plan.tiles_y
+    chunks = max(1, (geom.video_t - LATENT_PREFIX_FRAMES) // LATENT_FRAMES_PER_CHUNK)
+    return per_tile * tiles * chunks
+
+
+def vae_decode_seconds(geom: Geometry, effective_tflops: float = 21.0,
+                       tile_pixels: int | None = None) -> float:
+    return video_vae_flops(geom, tile_pixels) / (effective_tflops * 1e12)
+
+
+# ---------------------------------------------------------------------------
 # AdaLN schedule cache: h3_dit_schedule.c:262-320
 # ---------------------------------------------------------------------------
 
@@ -676,6 +791,7 @@ class Scenario:
     status: str = "ESTIMATE"
     mac_profile_required: str = "yes"
     notes: str = ""
+    what_would_change: str = ""
 
     @property
     def components_gib(self) -> float:
@@ -732,6 +848,7 @@ class Scenario:
             "status": self.status,
             "mac_profile_required": self.mac_profile_required,
             "notes": self.notes,
+            "what_would_change": self.what_would_change,
         }
 
 
@@ -766,13 +883,16 @@ class Model:
                   audio_vae: float = 0.0,
                   text_encoder: float = 0.0,
                   attention_factor: float | None = None,
+                  attention_bytes: float | None = None,
                   status: str = "ESTIMATE",
                   mac_profile: str = "yes",
-                  notes: str = "") -> Scenario:
+                  notes: str = "",
+                  what_would_change: str = "") -> Scenario:
         factor = self.attention_workspace_factor if attention_factor is None \
             else attention_factor
         kv_bytes = kv.total_bytes if kv else 0.0
-        workspace = factor * (kv.kv_bytes if kv else 0.0)
+        workspace = factor * (kv.kv_bytes if kv else 0.0) \
+            if attention_bytes is None else attention_bytes
         tensor_gib = gib(weights_bytes + activations_bytes + kv_bytes +
                          schedule + video_vae + audio_vae + text_encoder +
                          workspace)
@@ -795,6 +915,7 @@ class Model:
             status=status,
             mac_profile_required=mac_profile,
             notes=notes,
+            what_would_change=what_would_change,
         )
 
     # -- phases -----------------------------------------------------------
@@ -815,8 +936,12 @@ class Model:
                   kv_window: bool = True,
                   sparse: bool = False,
                   ssd_streaming: bool = False,
+                  attention_mode: str | None = None,
+                  rola_topk: float = ROLA_TOPK_RATIO,
+                  rola_block_size: int = ROLA_BLOCK_SIZE,
                   name: str | None = None,
-                  description: str | None = None) -> Scenario:
+                  description: str | None = None,
+                  what_would_change: str = "") -> Scenario:
         bf16_core = dit_weight_bytes("BF16", self.layers)
         if fmt == "BF16":
             weights = bf16_core
@@ -827,9 +952,20 @@ class Model:
             slot = (INNER * 3 * HIDDEN + HIDDEN * INNER + FFN * 2 * HIDDEN +
                     HIDDEN * FFN) * 2
             weights = 2 * slot + 0.05 * GIB
-        arena = dit_activation_bytes(self.geom, self.arena_options).bytes
+        arena_options = self.arena_options
+        if fmt == "W4A8":
+            # Packed INT4 weights with BF16 activations: no int8 activation arena.
+            arena_options = ArenaOptions(
+                fused_mlp=self.arena_options.fused_mlp,
+                nax_mlp=self.arena_options.nax_mlp,
+                int8_mlp=False,
+                activation_aliases=self.arena_options.activation_aliases,
+                core_reuse=self.arena_options.core_reuse,
+                bf16_final=self.arena_options.bf16_final)
+        arena = dit_activation_bytes(self.geom, arena_options).bytes
         if chunked:
-            arena = self._chunked_arena_bytes(kv_keep_fraction)
+            arena = self._chunked_arena_bytes(
+                kv_keep_fraction, int8_activations=(fmt != "W4A8"))
         kv = kv_working_set(
             self.geom, chunked=chunked,
             kv_window_chunks=KV_WINDOW_CHUNKS if kv_window else None,
@@ -838,6 +974,12 @@ class Model:
         # fraction of the dense working set (RoLA block_size=64, topk=0.1:
         # rola_config.py:18-21).  Memory benefit is workspace-only.
         factor = 0.25 if sparse else None
+        attention_bytes = None
+        rola = rola_blocks(self.geom, rola_block_size, rola_topk)
+        if attention_mode:
+            attention_bytes = sdpa_workspace_bytes(
+                self.geom, attention_mode,
+                rola_keep_fraction=rola["kept_fraction"] if sparse else 1.0)
         schedule = schedule_bytes(self.steps,
                                   self.geom.condition_video_rows > 0,
                                   self.geom.condition_audio_rows > 0,
@@ -854,12 +996,15 @@ class Model:
             kv=kv,
             schedule=schedule,
             attention_factor=factor,
+            attention_bytes=attention_bytes,
             status=("CALIBRATED_512"
                     if fmt == "BF16" and not chunked and not sparse
+                    and not attention_mode
                     else "ESTIMATE"),
             mac_profile="yes",
             notes=("attention workspace is the dominant unknown at "
                    f"seq={self.geom.sequence}; profile on Mac"),
+            what_would_change=what_would_change,
         )
 
     def _mixed_int8_scenario(self) -> Scenario:
@@ -880,7 +1025,8 @@ class Model:
             notes="matches README.md:714-718 calibration",
         )
 
-    def _chunked_arena_bytes(self, kv_keep_fraction: float) -> float:
+    def _chunked_arena_bytes(self, kv_keep_fraction: float,
+                             int8_activations: bool = True) -> float:
         """Arena for a chunked rollout (query rows = one chunk).
 
         Persistent residual state stays full-sequence; projection/MLP buffers
@@ -895,7 +1041,8 @@ class Model:
         # hidden, mod_attention, attention_output, activated, int8 activation
         total += query * HIDDEN * 2 * 3
         total += query * FFN * 2
-        total += ((query + 127) & ~127) * FFN
+        if int8_activations:
+            total += ((query + 127) & ~127) * FFN
         # qkv + query + heads
         total += query * INNER * 3 * 2
         total += query * INNER * 2 * 2
@@ -1012,6 +1159,135 @@ class Model:
             rows.append(phase)
         return rows
 
+    # -- R04 suite --------------------------------------------------------
+    def r04_scenarios(self) -> list[Scenario]:
+        """R04 levers: SDPA workspace modes, RoLA budgets, W4A8, chunking,
+        SSD streaming.  Every row carries a 'what would change the answer'
+        note for the document tables."""
+        rows: list[Scenario] = []
+        ws_note = {
+            "fused_headmajor":
+                "If MPSGraph lowers SDPA to a fused kernel, this is the floor. "
+                "A Mac profile that logs the SDPA encode delta decides it.",
+            "fused_rowmajor":
+                "Adds the three Q/K/V transposes MPSGraph must make for "
+                "row-major BF16 inputs. A head-major QKV write removes them.",
+            "tiled512":
+                "Assumes an unfused softmax with a 512-row query block. Larger "
+                "blocks or FP32 probabilities would raise it.",
+            "tiled1024":
+                "Assumes a 1024-row query block in FP32. This is the plausible "
+                "upper bound before the dense case.",
+            "dense":
+                "Only if MPSGraph materialises all heads at once. It cannot fit "
+                "either Mac, so a real run must not land here.",
+        }
+        rows.append(self.dit_phase(
+            attention_mode="fused_headmajor", name="ws_fused_headmajor",
+            description="BF16 DiT, head-major SDPA (int8 QKV path floor)",
+            what_would_change=ws_note["fused_headmajor"]))
+        rows.append(self.dit_phase(
+            attention_mode="fused_rowmajor", name="ws_fused_rowmajor",
+            description="BF16 DiT, row-major SDPA with Q/K/V transposes",
+            what_would_change=ws_note["fused_rowmajor"]))
+        rows.append(self.dit_phase(
+            attention_mode="tiled512", name="ws_tiled512",
+            description="BF16 DiT, unfused softmax, 512-row query block",
+            what_would_change=ws_note["tiled512"]))
+        rows.append(self.dit_phase(
+            attention_mode="tiled1024", name="ws_tiled1024",
+            description="BF16 DiT, unfused softmax, 1024-row query block",
+            what_would_change=ws_note["tiled1024"]))
+        dense = self.dit_phase(
+            attention_mode="dense", name="ws_dense_scores",
+            description="BF16 DiT, fully materialised [heads, seq, seq] scores",
+            what_would_change=ws_note["dense"])
+        dense.status = "BOUND_ONLY"
+        rows.append(dense)
+        rows.append(self.dit_phase(
+            ssd_streaming=True, attention_mode="fused_rowmajor",
+            name="ssd_streaming",
+            description="Two-slot SSD weight streaming, fused row-major SDPA",
+            what_would_change="Memory is stable; the cost is speed (h3.c "
+                              "README reports 84% slower at 512 square)."))
+        rows.append(self.dit_phase(
+            fmt="W4A8", attention_mode="fused_rowmajor", name="w4a8",
+            description="Packed INT4 weights, BF16 activations, fused row-major SDPA",
+            what_would_change="Needs a packed-W4A8 Metal kernel. If dequant "
+                              "stages a full BF16 block, add ~0.72 GiB."))
+        rows.append(self.dit_phase(
+            fmt="W4A8", ssd_streaming=True, attention_mode="fused_rowmajor",
+            name="w4a8_ssd",
+            description="W4A8 weights streamed two slots at a time",
+            what_would_change="SSD streaming and packed weights both change "
+                              "the residency model; only a Mac A/B can validate."))
+        for topk, label in ((0.1, "rola10"), (0.2, "rola20")):
+            blocks = rola_blocks(self.geom, ROLA_BLOCK_SIZE, topk)
+            rows.append(self.dit_phase(
+                sparse=True, attention_mode="fused_rowmajor",
+                rola_topk=topk, name=f"sparse_{label}",
+                description=f"RoLA topk {topk:g} (keeps {100*blocks['kept_fraction']:.1f}% "
+                            f"of blocks, map {blocks['block_map_bytes']/1e6:.1f} MB)",
+                what_would_change="The low-rank branch needs Spark-trained "
+                                  "weights the H3 checkpoint lacks; only the "
+                                  "block-routing policy is portable today."))
+        rows.append(self.dit_phase(
+            chunked=True, attention_mode="fused_rowmajor",
+            name="chunking_kv_window",
+            description="7 chunks x 5 latent frames + 5-chunk KV window",
+            what_would_change="Chunk-causal is a semantics change; if the "
+                              "bidirectional baseline must be preserved this row is N/A."))
+        rows.append(self.dit_phase(
+            chunked=True, sparse=True, attention_mode="fused_rowmajor",
+            name="chunking_kv_window_rola10",
+            description="Chunked + KV window + RoLA topk 0.1",
+            what_would_change="RoLA and KV window shrink overlapping pools; "
+                              "the combined saving is less than the sum."))
+        best = self.dit_phase(
+            fmt="W4A8", chunked=True, sparse=True,
+            attention_mode="fused_rowmajor", name="best_combined_w4a8",
+            description="Chunked + KV window + RoLA 0.1 + W4A8",
+            what_would_change="Every factor is unbuilt or unmeasured; this is a "
+                              "design target, not a result.")
+        rows.append(best)
+        rows.append(self.dit_phase(
+            fmt="W4A8", chunked=True, sparse=True, ssd_streaming=True,
+            attention_mode="fused_rowmajor", name="best_combined_w4a8_ssd",
+            description="Best combined plus two-slot SSD streaming",
+            what_would_change="Lowest memory, highest I/O and speed risk; needs "
+                              "a Mac A/B against full residency."))
+        rows.append(self.video_vae_phase_with_share())
+        text = self.text_encoder_phase()
+        text.what_would_change = (
+            "Ring depth 2 vs 3 (1.83 vs 2.74 GiB) and the real prompt token count.")
+        rows.append(text)
+        audio = self.audio_vae_phase()
+        audio.what_would_change = (
+            "The exact AudioVAE weight inventory from `./h3 --info`; the "
+            "activation term is already small.")
+        rows.append(audio)
+        mux = self.encode_mux_phase()
+        mux.what_would_change = (
+            "Whether decoded frames are retained for muxing or streamed, and "
+            "the FFmpeg/x264 child-process buffers.")
+        rows.append(mux)
+        return rows
+
+    def video_vae_phase_with_share(self, effective_tflops: float = 21.0) -> Scenario:
+        scenario = self.video_vae_phase()
+        flops = video_vae_flops(self.geom)
+        seconds = vae_decode_seconds(self.geom, effective_tflops)
+        scenario.name = "phase:video_vae_flops"
+        scenario.description = (
+            f"{flops/1e12:.0f} TFLOP decode; {seconds:.0f} s at "
+            f"{effective_tflops:g} TFLOP/s effective")
+        scenario.what_would_change = (
+            "Effective F32 throughput of the VAE kernels. 80 s implies 21 "
+            "TFLOP/s; at the Metal study's 45 TFLOP/s it would be 37 s, at the "
+            "DiT anchor 19.3 TFLOP/s it would be 86 s, at 5 TFLOP/s 333 s. "
+            "Only a Mac timing decides.")
+        return scenario
+
 
 # ---------------------------------------------------------------------------
 # Calibration against h3.c's published numbers
@@ -1120,6 +1396,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--calibrate", action="store_true")
     parser.add_argument("--sensitivity", action="store_true")
+    parser.add_argument("--suite", choices=("r03", "r04"), default="r03",
+                        help="scenario set to print/write (default r03)")
+    parser.add_argument("--vae-tflops", type=float, default=21.0,
+                        help="effective TFLOP/s for the VAE decode share")
     args = parser.parse_args(argv)
 
     geom = geometry(args.width, args.height, args.frames,
@@ -1127,12 +1407,22 @@ def main(argv: list[str] | None = None) -> int:
     model = Model(geom, steps=args.steps, ram_gib=args.ram,
                   layers=args.layers,
                   attention_workspace_factor=args.attention_workspace_factor)
-    scenarios = model.scenarios()
+    scenarios = model.r04_scenarios() if args.suite == "r04" else model.scenarios()
 
     if args.calibrate:
         print(json.dumps(calibration_512(), indent=2))
         return 0
     if args.sensitivity:
+        flops = video_vae_flops(geom)
+        print(f"# video VAE decode FLOPs: {flops/1e12:.1f} TFLOP "
+              f"({geom.chunks} chunks x {video_vae_plan(geom).tiles_x * video_vae_plan(geom).tiles_y} tiles)")
+        for tflops in (5.0, 10.0, 19.3, 21.0, 30.0, 45.0):
+            print(f"#   at {tflops:5.1f} TFLOP/s -> {vae_decode_seconds(geom, tflops):7.1f} s")
+        print(f"# dense SDPA score matrix: {gib(dense_score_bytes(geom)):.1f} GiB BF16")
+        for mode in ATTENTION_WORKSPACE_MODES[1:]:
+            print(f"#   workspace {mode:>16}: "
+                  f"{gib(sdpa_workspace_bytes(geom, mode)):9.2f} GiB")
+        print()
         print(f"# Geometry {geom.width}x{geom.height}x{geom.frames_requested} "
               f"-> frames {geom.frames}, latent "
               f"{geom.video_t}x{geom.latent_h}x{geom.latent_w}, rows "
@@ -1157,9 +1447,16 @@ def main(argv: list[str] | None = None) -> int:
         print()
         print(format_table(scenarios))
         print()
-        peak = model.peak_phase()
-        print(f"peak phase: {peak.name} = {peak.peak_gib:.2f} GiB "
-              f"(headroom {peak.headroom_gib:.2f} GiB on {args.ram:g} GiB)")
+        fitting = [item for item in scenarios if item.headroom_gib >= 0]
+        overflow = [item for item in scenarios if item.headroom_gib < 0]
+        if fitting:
+            peak = max(fitting, key=lambda item: item.peak_gib)
+            print(f"peak fitting row: {peak.name} = {peak.peak_gib:.2f} GiB "
+                  f"(headroom {peak.headroom_gib:.2f} GiB on {args.ram:g} GiB)")
+        if overflow:
+            print("does not fit: " + ", ".join(
+                f"{item.name} ({item.peak_gib:.2f} GiB)"
+                for item in overflow))
     if args.csv:
         write_csv(args.csv, scenarios)
         print(f"wrote {args.csv}")
