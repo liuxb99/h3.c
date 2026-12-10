@@ -6,6 +6,9 @@
 (worktree `HEAD`, file contents quoted below are from that commit)
 **Spark reference:** `/root/workspace/spark-official/SparkDiffusion`
 
+> Line numbers below are relative to `8974cc0`. Later branches (R04) add code to
+> `h3_gpu.m`, so references there shift; the function names remain the anchor.
+
 ---
 
 ## 0. Status of this round

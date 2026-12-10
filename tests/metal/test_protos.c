@@ -59,7 +59,7 @@ static void test_paging_permutation(proto_test_state *state) {
     fill_random(&rng, kv, sizeof(kv) / sizeof(kv[0]), -1.0f, 1.0f, 1);
 
     paged_ref_config config = {Q_LEN, KV_LEN, HEADS, HEAD_DIM, KV_BLOCKS,
-                               Q_BLOCKS, 0, 1.0f / sqrtf((float)HEAD_DIM)};
+                               Q_BLOCKS, 0, 1.0f / sqrtf((float)HEAD_DIM), 1 };
 
     /* Identity page table: logical block i -> physical page i. */
     uint32_t identity[KV_BLOCKS];
@@ -108,7 +108,7 @@ static void test_eviction_equivalence(proto_test_state *state) {
     fill_random(&rng, kv, sizeof(kv) / sizeof(kv[0]), -1.0f, 1.0f, 1);
 
     paged_ref_config config = {Q_LEN, KV_LEN, HEADS, HEAD_DIM, KV_BLOCKS,
-                               Q_BLOCKS, 0, 1.0f / sqrtf((float)HEAD_DIM)};
+                               Q_BLOCKS, 0, 1.0f / sqrtf((float)HEAD_DIM), 1 };
     uint32_t evicted_table[KV_BLOCKS];   /* block 2 evicted */
     for (int index = 0; index < KV_BLOCKS; index++)
         evicted_table[index] = index == 2 ? 0xffffffffu : (uint32_t)index;
@@ -122,7 +122,7 @@ static void test_eviction_equivalence(proto_test_state *state) {
     uint32_t compact_table[KV_BLOCKS - 1] = {0, 1, 3, 4};
     paged_ref_config compact = {Q_LEN, (KV_BLOCKS - 1) * H3_REF_BLOCK_K, HEADS,
                                 HEAD_DIM, KV_BLOCKS - 1, Q_BLOCKS, 0,
-                                1.0f / sqrtf((float)HEAD_DIM)};
+                                1.0f / sqrtf((float)HEAD_DIM), 1 };
     float out_compact[Q_LEN * HEADS * HEAD_DIM];
     paged_attention_ref(q, kv, compact_table, NULL, out_compact, &compact);
 
@@ -210,7 +210,7 @@ static void test_rola_routing(proto_test_state *state) {
     for (int index = 0; index < KV_BLOCKS; index++) page_table[index] = (uint32_t)index;
 
     paged_ref_config config = {Q_LEN, KV_LEN, HEADS, HEAD_DIM, KV_BLOCKS,
-                               Q_BLOCKS, 1, 1.0f / sqrtf((float)HEAD_DIM)};
+                               Q_BLOCKS, 1, 1.0f / sqrtf((float)HEAD_DIM), 1 };
     float out_ref[Q_LEN * HEADS * HEAD_DIM];
     float out_oracle[Q_LEN * HEADS * HEAD_DIM];
     paged_attention_ref(q, kv, page_table, block_map, out_ref, &config);
@@ -238,7 +238,7 @@ static void test_tail_masking(proto_test_state *state) {
     for (int index = 0; index < KV_BLOCKS; index++) page_table[index] = (uint32_t)index;
 
     paged_ref_config config = {Q_LEN, KV_LEN, HEADS, HEAD_DIM, KV_BLOCKS,
-                               Q_BLOCKS, 0, 1.0f / sqrtf((float)HEAD_DIM)};
+                               Q_BLOCKS, 0, 1.0f / sqrtf((float)HEAD_DIM), 1 };
     float out_ref[Q_LEN * HEADS * HEAD_DIM];
     float out_oracle[Q_LEN * HEADS * HEAD_DIM];
     paged_attention_ref(q, kv, page_table, NULL, out_ref, &config);
@@ -261,7 +261,7 @@ static void test_numerical_stability(proto_test_state *state) {
     fill_random(&rng, kv, sizeof(kv) / sizeof(kv[0]), -40.0f, 40.0f, 1);
     uint32_t page_table[KV_BLOCKS] = {0, 1};
 
-    paged_ref_config config = {Q_LEN, KV_LEN, HEADS, HEAD_DIM, KV_BLOCKS, 1, 0, 1.0f};
+    paged_ref_config config = {Q_LEN, KV_LEN, HEADS, HEAD_DIM, KV_BLOCKS, 1, 0, 1.0f, 1};
     float out_ref[Q_LEN * HEADS * HEAD_DIM];
     float out_oracle[Q_LEN * HEADS * HEAD_DIM];
     paged_attention_ref(q, kv, page_table, NULL, out_ref, &config);
@@ -287,7 +287,7 @@ static void test_empty_window(proto_test_state *state) {
     fill_random(&rng, kv, sizeof(kv) / sizeof(kv[0]), -1.0f, 1.0f, 1);
     uint32_t page_table[KV_BLOCKS] = {0xffffffffu, 0xffffffffu};
 
-    paged_ref_config config = {Q_LEN, KV_LEN, HEADS, HEAD_DIM, KV_BLOCKS, 1, 0, 1.0f};
+    paged_ref_config config = {Q_LEN, KV_LEN, HEADS, HEAD_DIM, KV_BLOCKS, 1, 0, 1.0f, 1};
     float out[Q_LEN * HEADS * HEAD_DIM];
     for (size_t index = 0; index < sizeof(out) / sizeof(float); index++) out[index] = 7.0f;
     paged_attention_ref(q, kv, page_table, NULL, out, &config);
@@ -409,7 +409,7 @@ static void test_leading_masked_block(proto_test_state *state) {
     uint8_t block_map[KV_BLOCKS] = {0, 1};   /* only the out-of-range block */
 
     paged_ref_config config = {Q_LEN, KV_LEN, HEADS, HEAD_DIM, KV_BLOCKS, 1, 1,
-                               1.0f / sqrtf((float)HEAD_DIM)};
+                               1.0f / sqrtf((float)HEAD_DIM), 1 };
     float out[Q_LEN * HEADS * HEAD_DIM];
     paged_attention_ref(q, kv, page_table, block_map, out, &config);
     int finite_and_zero = 1;
@@ -417,6 +417,138 @@ static void test_leading_masked_block(proto_test_state *state) {
         if (!isfinite(out[index]) || out[index] != 0.0f) finite_and_zero = 0;
     PROTO_CHECK(state, finite_and_zero,
                 "a leading fully-masked block must produce finite zeros");
+}
+
+/* ----------------------------------------------------------------- v2 -- */
+
+/* Pack separate K/V rows [rows, heads, dim] into the interleaved page pool
+ * [pages, 64, 2, heads, dim] the v1 reference and the oracle consume. Rows past
+ * `rows` are zero. */
+static void interleave_kv(const float *k, const float *v, int rows, int heads,
+                          int head_dim, int pages, float *pool) {
+    const size_t page_elements = (size_t)H3_REF_PAGE_TOKENS * 2 * heads * head_dim;
+    for (int page = 0; page < pages; page++) {
+        for (int token = 0; token < H3_REF_PAGE_TOKENS; token++) {
+            int row = page * H3_REF_PAGE_TOKENS + token;
+            for (int head = 0; head < heads; head++) {
+                for (int d = 0; d < head_dim; d++) {
+                    size_t base = (size_t)page * page_elements +
+                        ((size_t)token * 2 * heads + head) * head_dim + d;
+                    if (row < rows) {
+                        pool[base] = k[((size_t)row * heads + head) * head_dim + d];
+                        pool[base + (size_t)heads * head_dim] =
+                            v[((size_t)row * heads + head) * head_dim + d];
+                    } else {
+                        pool[base] = 0.0f;
+                        pool[base + (size_t)heads * head_dim] = 0.0f;
+                    }
+                }
+            }
+        }
+    }
+}
+
+static void test_v2_dense_fallback(proto_test_state *state) {
+    /* Dense fallback mode of h3_spark_sdpa_v2: no page table, no block map,
+     * with q_len and kv_len both off the tile boundaries (tails). */
+    enum { Q_LEN = 40, KV_LEN = 100, HEADS = 2, HEAD_DIM = 128 };
+    const int KV_BLOCKS = (KV_LEN + H3_REF_PAGE_TOKENS - 1) / H3_REF_PAGE_TOKENS;
+    const int Q_BLOCKS = (Q_LEN + H3_REF_BLOCK_Q - 1) / H3_REF_BLOCK_Q;
+
+    proto_rng rng; proto_rng_seed(&rng, 0x2222);
+    float q[Q_LEN * HEADS * HEAD_DIM];
+    float k[KV_LEN * HEADS * HEAD_DIM];
+    float v[KV_LEN * HEADS * HEAD_DIM];
+    fill_random(&rng, q, sizeof(q) / sizeof(q[0]), -1.0f, 1.0f, 1);
+    fill_random(&rng, k, sizeof(k) / sizeof(k[0]), -1.0f, 1.0f, 1);
+    fill_random(&rng, v, sizeof(v) / sizeof(v[0]), -1.0f, 1.0f, 1);
+
+    paged_ref_config config = {Q_LEN, KV_LEN, HEADS, HEAD_DIM, KV_BLOCKS,
+                               Q_BLOCKS, 0, 1.0f / sqrtf((float)HEAD_DIM), 0};
+    float out_v2[Q_LEN * HEADS * HEAD_DIM];
+    paged_attention_ref_v2(q, k, v, NULL, NULL, out_v2, &config);
+
+    float pool[(size_t)KV_BLOCKS * H3_REF_PAGE_TOKENS * 2 * HEADS * HEAD_DIM];
+    interleave_kv(k, v, KV_LEN, HEADS, HEAD_DIM, KV_BLOCKS, pool);
+    uint32_t identity[8];
+    for (int index = 0; index < KV_BLOCKS; index++) identity[index] = (uint32_t)index;
+    paged_ref_config oracle = config;
+    oracle.use_page_table = 1;
+    float out_oracle[Q_LEN * HEADS * HEAD_DIM];
+    paged_attention_oracle(q, pool, identity, NULL, out_oracle, &oracle);
+    PROTO_CHECK(state,
+                compare_arrays("v2 dense vs oracle", out_v2, out_oracle,
+                               sizeof(out_v2) / sizeof(float), 6e-3, NULL),
+                "v2 dense fallback disagrees with the exact oracle");
+}
+
+static void test_v2_matches_v1(proto_test_state *state) {
+    /* Same keys, same order, different tiling (64 vs 32), K/V layout and
+     * vectorisation: the results must agree up to floating-point rounding. */
+    enum { Q_LEN = 32, KV_BLOCKS = 3, HEADS = 2, HEAD_DIM = 128 };
+    const int KV_LEN = KV_BLOCKS * H3_REF_PAGE_TOKENS;
+
+    proto_rng rng; proto_rng_seed(&rng, 0x3333);
+    float q[Q_LEN * HEADS * HEAD_DIM];
+    float k[KV_LEN * HEADS * HEAD_DIM];
+    float v[KV_LEN * HEADS * HEAD_DIM];
+    fill_random(&rng, q, sizeof(q) / sizeof(q[0]), -1.0f, 1.0f, 1);
+    fill_random(&rng, k, sizeof(k) / sizeof(k[0]), -1.0f, 1.0f, 1);
+    fill_random(&rng, v, sizeof(v) / sizeof(v[0]), -1.0f, 1.0f, 1);
+    float pool[(size_t)KV_BLOCKS * H3_REF_PAGE_TOKENS * 2 * HEADS * HEAD_DIM];
+    interleave_kv(k, v, KV_LEN, HEADS, HEAD_DIM, KV_BLOCKS, pool);
+    uint32_t page_table[KV_BLOCKS] = {0, 1, 2};
+    uint8_t block_map[KV_BLOCKS] = {1, 1, 1};
+
+    paged_ref_config config = {Q_LEN, KV_LEN, HEADS, HEAD_DIM, KV_BLOCKS, 1, 1,
+                               1.0f / sqrtf((float)HEAD_DIM), 1};
+    float out_v1[Q_LEN * HEADS * HEAD_DIM];
+    float out_v2[Q_LEN * HEADS * HEAD_DIM];
+    paged_attention_ref(q, pool, page_table, block_map, out_v1, &config);
+    paged_attention_ref_v2(q, k, v, page_table, block_map, out_v2, &config);
+    double worst = 0.0;
+    int ok = compare_arrays("v2 vs v1", out_v2, out_v1,
+                            sizeof(out_v2) / sizeof(float), 1e-5, &worst);
+    printf("  v2 vs v1 worst relative error %.3e\n", worst);
+    PROTO_CHECK(state, ok, "v2 tiling changed the result beyond rounding");
+}
+
+static void test_v2_routed_evicted(proto_test_state *state) {
+    enum { Q_LEN = 64, KV_BLOCKS = 10, HEADS = 4, HEAD_DIM = 128,
+           PREFIX_BLOCKS = 2 };
+    const int KV_LEN = KV_BLOCKS * H3_REF_PAGE_TOKENS;
+    const int Q_BLOCKS = (Q_LEN + H3_REF_BLOCK_Q - 1) / H3_REF_BLOCK_Q;
+
+    proto_rng rng; proto_rng_seed(&rng, 0x4444);
+    float q[Q_LEN * HEADS * HEAD_DIM];
+    float k[KV_LEN * HEADS * HEAD_DIM];
+    float v[KV_LEN * HEADS * HEAD_DIM];
+    fill_random(&rng, q, sizeof(q) / sizeof(q[0]), -1.0f, 1.0f, 1);
+    fill_random(&rng, k, sizeof(k) / sizeof(k[0]), -1.0f, 1.0f, 1);
+    fill_random(&rng, v, sizeof(v) / sizeof(v[0]), -1.0f, 1.0f, 1);
+    float scores[HEADS * Q_BLOCKS * KV_BLOCKS];
+    rola_block_scores_ref(q, k, Q_LEN, KV_LEN, HEADS, HEAD_DIM, Q_BLOCKS,
+                          KV_BLOCKS, scores);
+    uint8_t block_map[HEADS * Q_BLOCKS * KV_BLOCKS];
+    rola_block_map_ref(scores, HEADS, Q_BLOCKS, KV_BLOCKS, PREFIX_BLOCKS,
+                       0.1f, 1, 0, Q_LEN, block_map);
+
+    float pool[(size_t)KV_BLOCKS * H3_REF_PAGE_TOKENS * 2 * HEADS * HEAD_DIM];
+    interleave_kv(k, v, KV_LEN, HEADS, HEAD_DIM, KV_BLOCKS, pool);
+    uint32_t page_table[KV_BLOCKS];
+    for (int index = 0; index < KV_BLOCKS; index++)
+        page_table[index] = index == 7 ? 0xffffffffu : (uint32_t)index;
+
+    paged_ref_config config = {Q_LEN, KV_LEN, HEADS, HEAD_DIM, KV_BLOCKS,
+                               Q_BLOCKS, 1, 1.0f / sqrtf((float)HEAD_DIM), 1};
+    float out_v2[Q_LEN * HEADS * HEAD_DIM];
+    float out_oracle[Q_LEN * HEADS * HEAD_DIM];
+    paged_attention_ref_v2(q, k, v, page_table, block_map, out_v2, &config);
+    paged_attention_oracle(q, pool, page_table, block_map, out_oracle, &config);
+    PROTO_CHECK(state,
+                compare_arrays("v2 routed+evicted vs oracle", out_v2, out_oracle,
+                               sizeof(out_v2) / sizeof(float), 6e-3, NULL),
+                "v2 routed/evicted path disagrees with the exact oracle");
 }
 
 int main(void) {
@@ -429,6 +561,9 @@ int main(void) {
         {"numerical_stability", test_numerical_stability},
         {"empty_window", test_empty_window},
         {"leading_masked_block", test_leading_masked_block},
+        {"v2_dense_fallback", test_v2_dense_fallback},
+        {"v2_matches_v1", test_v2_matches_v1},
+        {"v2_routed_evicted", test_v2_routed_evicted},
         {"dequant_formula", test_dequant_formula},
         {"gemm_matches_oracle", test_gemm_matches_oracle},
         {"group_tail_and_alignment", test_group_tail_and_alignment},

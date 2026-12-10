@@ -4,9 +4,15 @@
 
 #include <stdint.h>
 
-/* Blocking constants must match the shader's #defines. */
+/* Blocking constants must match the shaders' #defines.
+ * v1: H3_BLOCK_Q / H3_BLOCK_K (page == compute tile == 64).
+ * v2: H3_BLOCK_Q / H3_TILE_K (compute tile 32) with H3_PAGE_TOKENS (64) as the
+ *     KV page and RoLA routing granularity. */
 #define H3_REF_BLOCK_Q 32
 #define H3_REF_BLOCK_K 64
+#define H3_REF_PAGE_TOKENS 64
+#define H3_REF_TILE_K 32
+#define H3_REF_TILES_PER_PAGE (H3_REF_PAGE_TOKENS / H3_REF_TILE_K)
 #define H3_REF_SIMDGROUPS 4
 #define H3_REF_ROWS_PER_SIMDGROUP (H3_REF_BLOCK_Q / H3_REF_SIMDGROUPS)
 
@@ -19,6 +25,9 @@ typedef struct {
     int q_blocks;
     int use_block_map;
     float scale;
+    /* v2 only: 0 = dense fallback (logical block == physical page), so
+     * page_table may be NULL. Ignored by the v1 reference. */
+    int use_page_table;
 } paged_ref_config;
 
 /* Blocked implementation that mirrors the shader's loop order and per-row
@@ -29,6 +38,13 @@ typedef struct {
 void paged_attention_ref(const float *q, const float *kv_pages,
                          const uint32_t *page_table, const uint8_t *block_map,
                          float *out, const paged_ref_config *config);
+
+/* v2: mirrors h3_spark_sdpa_v2. Separate K/V row tensors [rows, heads,
+ * head_dim], 32-token compute tiles over 64-token pages, optional page table
+ * (logical block -> physical block) and block map (dense fallback when off). */
+void paged_attention_ref_v2(const float *q, const float *k, const float *v,
+                            const uint32_t *page_table, const uint8_t *block_map,
+                            float *out, const paged_ref_config *config);
 
 /* Exact double-precision softmax over the same kept keys: the oracle. */
 void paged_attention_oracle(const float *q, const float *kv_pages,

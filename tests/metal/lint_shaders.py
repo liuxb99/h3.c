@@ -34,6 +34,7 @@ MANIFEST = {
     "h3_sdpa_paged_rola_bf16": "h3_sdpa_paged_rola_bf16.metal",
     "h3_rola_block_scores": "h3_sdpa_paged_rola_bf16.metal",
     "h3_linear_w4a8_bf16": "h3_linear_w4a8_bf16.metal",
+    "h3_spark_sdpa_v2": "h3_sdpa_v2.metal",
 }
 
 FORBIDDEN = [
@@ -165,6 +166,8 @@ def check_constants() -> None:
     pairs = [
         ("H3_BLOCK_Q", "H3_REF_BLOCK_Q", reference),
         ("H3_BLOCK_K", "H3_REF_BLOCK_K", reference),
+        ("H3_TILE_K", "H3_REF_TILE_K", reference),
+        ("H3_PAGE_TOKENS", "H3_REF_PAGE_TOKENS", reference),
         ("H3_BM", "H3_GEMM_REF_BM", dequant),
         ("H3_BN", "H3_GEMM_REF_BN", dequant),
         ("H3_BK", "H3_GEMM_REF_BK", dequant),
