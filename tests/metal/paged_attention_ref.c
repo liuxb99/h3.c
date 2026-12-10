@@ -111,6 +111,95 @@ void paged_attention_ref(const float *q, const float *kv_pages,
     free(acc);
 }
 
+void paged_attention_ref_v2(const float *q, const float *k, const float *v,
+                            const uint32_t *page_table, const uint8_t *block_map,
+                            float *out, const paged_ref_config *config) {
+    const int q_len = config->q_len;
+    const int kv_len = config->kv_len;
+    const int heads = config->heads;
+    const int head_dim = config->head_dim;
+    const int q_blocks = config->q_blocks;
+    const int kv_blocks = config->kv_blocks;
+    const int use_block_map = config->use_block_map;
+    const int use_page_table = config->use_page_table;
+    const float scale = config->scale;
+    const int kv_tiles = (kv_len + H3_REF_TILE_K - 1) / H3_REF_TILE_K;
+
+    float *k_tile = malloc(sizeof(float) * H3_REF_TILE_K * head_dim);
+    float *v_tile = malloc(sizeof(float) * H3_REF_TILE_K * head_dim);
+    float *acc = malloc(sizeof(float) * head_dim);
+    if (!k_tile || !v_tile || !acc) abort();
+
+    for (int q_block = 0; q_block < q_blocks; q_block++) {
+        for (int head = 0; head < heads; head++) {
+            for (int sg = 0; sg < H3_REF_SIMDGROUPS; sg++) {
+                for (int r = 0; r < H3_REF_ROWS_PER_SIMDGROUP; r++) {
+                    int row = q_block * H3_REF_BLOCK_Q +
+                              sg * H3_REF_ROWS_PER_SIMDGROUP + r;
+                    if (row >= q_len) continue;
+                    const float *q_row =
+                        q + ((size_t)row * heads + head) * head_dim;
+                    float row_max = -INFINITY;
+                    float row_sum = 0.0f;
+                    for (int d = 0; d < head_dim; d++) acc[d] = 0.0f;
+
+                    for (int tile = 0; tile < kv_tiles; tile++) {
+                        int block = tile / H3_REF_TILES_PER_PAGE;
+                        if (use_block_map &&
+                            !block_map[(head * q_blocks + q_block) * kv_blocks +
+                                       block])
+                            continue;
+                        int row_base;
+                        if (use_page_table) {
+                            int page = (int)page_table[block];
+                            if (page == (int)EVICTED) continue;
+                            row_base = page * H3_REF_PAGE_TOKENS +
+                                       (tile % H3_REF_TILES_PER_PAGE) * H3_REF_TILE_K;
+                        } else {
+                            row_base = tile * H3_REF_TILE_K;
+                        }
+                        for (int token = 0; token < H3_REF_TILE_K; token++) {
+                            /* Mirror the shader: K/V hold exactly kv_len rows,
+                             * so a token past the end is never read. */
+                            if (row_base + token >= kv_len) continue;
+                            size_t offset = (size_t)(row_base + token) * heads *
+                                            head_dim + (size_t)head * head_dim;
+                            for (int d = 0; d < head_dim; d++) {
+                                k_tile[token * head_dim + d] = k[offset + d];
+                                v_tile[token * head_dim + d] = v[offset + d];
+                            }
+                        }
+                        for (int token = 0; token < H3_REF_TILE_K; token++) {
+                            int key_row = tile * H3_REF_TILE_K + token;
+                            if (key_row >= kv_len) continue;
+                            float dot = 0.0f;
+                            for (int d = 0; d < head_dim; d++)
+                                dot += q_row[d] * k_tile[token * head_dim + d];
+                            float score = dot * scale;
+                            float m_new = fmaxf(row_max, score);
+                            float correction = expf(row_max - m_new);
+                            float weight = expf(score - m_new);
+                            row_sum = row_sum * correction + weight;
+                            row_max = m_new;
+                            for (int d = 0; d < head_dim; d++)
+                                acc[d] = acc[d] * correction +
+                                         weight * v_tile[token * head_dim + d];
+                        }
+                    }
+                    float inverse = row_sum > 0.0f ? 1.0f / row_sum : 0.0f;
+                    float *out_row =
+                        out + ((size_t)row * heads + head) * head_dim;
+                    for (int d = 0; d < head_dim; d++)
+                        out_row[d] = proto_bf16_round(acc[d] * inverse);
+                }
+            }
+        }
+    }
+    free(k_tile);
+    free(v_tile);
+    free(acc);
+}
+
 void paged_attention_oracle(const float *q, const float *kv_pages,
                             const uint32_t *page_table, const uint8_t *block_map,
                             float *out, const paged_ref_config *config) {

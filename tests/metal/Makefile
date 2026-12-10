@@ -9,7 +9,7 @@ CFLAGS ?= -std=c11 -O2 -Wall -Wextra -Werror
 HEADERS := proto_common.h paged_attention_ref.h dequant_ref.h
 SOURCES := paged_attention_ref.c dequant_ref.c test_protos.c
 
-.PHONY: all test lint clean
+.PHONY: all test lint probe clean
 
 all: test_protos
 
@@ -22,5 +22,18 @@ lint:
 test: test_protos lint
 	./test_protos
 
+# Mac-only: validates the GPU kernel against the CPU reference. The Android
+# host has no Metal toolchain and no Objective-C runtime.
+ifeq ($(shell uname -s),Darwin)
+probe: probe_sdpa_v2
+probe_sdpa_v2: probe_sdpa_v2.mm paged_attention_ref.c paged_attention_ref.h \
+               proto_common.h ../../h3_spark_sdpa.h
+	$(CC) -O2 -fobjc-arc -I../.. -framework Foundation -framework Metal \
+		probe_sdpa_v2.mm paged_attention_ref.c -o $@
+else
+probe:
+	@echo "skip: the Metal probe needs a Mac (no Metal toolchain on this host)"
+endif
+
 clean:
-	rm -f test_protos
+	rm -f test_protos probe_sdpa_v2

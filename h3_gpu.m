@@ -4,6 +4,7 @@
 #import <MetalPerformanceShadersGraph/MetalPerformanceShadersGraph.h>
 
 #include "h3_gpu.h"
+#include "h3_spark_sdpa.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -122,6 +123,15 @@
 @property(nonatomic) double profileStartWall;
 @property(nonatomic) double profileMarkWall;
 @property(nonatomic) double commandStartWall;
+/* H3_DEBUG_GPU_MEMORY: geometry of the last SDPA encode whose execution-time
+ * allocation has not been logged yet. */
+@property(nonatomic) BOOL debugSdpaPending;
+@property(nonatomic) uint64_t debugSdpaBefore;
+@property(nonatomic) uint32_t debugSdpaBatch;
+@property(nonatomic) uint32_t debugSdpaSequence;
+@property(nonatomic) uint32_t debugSdpaHeads;
+@property(nonatomic) uint32_t debugSdpaHeadDim;
+@property(nonatomic) h3_gpu_dtype debugSdpaDtype;
 @end
 @implementation H3GPU
 @end
@@ -210,6 +220,54 @@ static void h3_gpu_profile_emit(H3GPU *gpu, NSString *phase,
                                                  start.mps_conv_dispatches),
         (unsigned long long)h3_gpu_counter_delta(value.mps_sdpa_dispatches,
                                                  start.mps_sdpa_dispatches));
+}
+
+/* MPSGraph SDPA workspace instrumentation (H3_DEBUG_GPU_MEMORY).
+ *
+ * The SDPA op is opaque, so the only observable is the Metal device's own
+ * allocation counter around the encode and after completion. At the
+ * 1344x768x124 geometry the sequence is 37,810 rows: Q (or K, or V) is 0.503
+ * GiB, a pair is 1.01 GiB, and a dense BF16 score matrix for 56 heads would be
+ * 149 GiB. "factor" below is the measured delta divided by one Q+K pair, so
+ * factor 1.0 == 1.01 GiB: a tiled implementation with a small workspace. A
+ * factor in the tens would mean MPSGraph materialises much of the score
+ * matrix and the memory plan must change.
+ *
+ * Level 1 logs after the encode. Level 2 ("H3_DEBUG_GPU_MEMORY=2" or "wait")
+ * additionally logs after the next completed command buffer, because
+ * execution-time allocations can be transient and are released on completion.
+ * That post-completion sample is taken in h3_gpu_submit, so it never injects
+ * an extra wait into the pipeline. */
+static int h3_gpu_debug_memory_level(void) {
+    const char *value = getenv("H3_DEBUG_GPU_MEMORY");
+    if (!value || !*value) return 0;
+    if (!strcmp(value, "wait")) return 2;
+    return atoi(value) > 1 ? 2 : 1;
+}
+
+static void h3_gpu_debug_sdpa_workspace(H3GPU *gpu, const char *phase,
+                                        uint32_t batch, uint32_t sequence,
+                                        uint32_t heads, uint32_t head_dim,
+                                        h3_gpu_dtype dtype,
+                                        uint64_t before_bytes) {
+    uint64_t allocated = (uint64_t)gpu.device.currentAllocatedSize;
+    double element = dtype == H3_GPU_BF16 ? 2.0 : 4.0;
+    double rows = (double)batch * (double)sequence;
+    double q_bytes = rows * (double)heads * (double)head_dim * element;
+    double pair_bytes = 2.0 * q_bytes;   /* Q + K */
+    double dense_scores = (double)batch * (double)heads *
+                          (double)sequence * (double)sequence * element;
+    double delta = (double)allocated - (double)before_bytes;
+    fprintf(stderr,
+            "h3: SDPA workspace [%s] seq=%u heads=%u head_dim=%u dtype=%s "
+            "q=%.3f MiB pair=%.3f MiB device_allocated=%.3f MiB "
+            "delta=%.3f MiB factor=%.3f dense_scores=%.3f MiB\n",
+            phase, sequence, heads, head_dim,
+            dtype == H3_GPU_BF16 ? "bf16" : "f32",
+            q_bytes / 1048576.0, pair_bytes / 1048576.0,
+            (double)allocated / 1048576.0, delta / 1048576.0,
+            pair_bytes > 0.0 ? delta / pair_bytes : 0.0,
+            dense_scores / 1048576.0);
 }
 
 static void h3_gpu_set_error(H3GPU *gpu, NSString *format, ...) {
@@ -941,6 +999,16 @@ int h3_gpu_submit(h3_gpu *opaque) {
         }
         gpu.stats = stats;
         [gpu.inflightCommands removeAllObjects];
+        if (gpu.debugSdpaPending) {
+            h3_gpu_debug_sdpa_workspace(gpu, "after-completion",
+                                        gpu.debugSdpaBatch,
+                                        gpu.debugSdpaSequence,
+                                        gpu.debugSdpaHeads,
+                                        gpu.debugSdpaHeadDim,
+                                        gpu.debugSdpaDtype,
+                                        gpu.debugSdpaBefore);
+            gpu.debugSdpaPending = NO;
+        }
     }
     return 1;
 }
@@ -1542,10 +1610,35 @@ static int h3_gpu_sdpa(h3_gpu *opaque, h3_gpu_tensor *output,
         h3_gpu_set_error(gpu, @"SDPA tensor dtype mismatch");
         return 0;
     }
+    // Spark native SDPA (opt-in, H3_SPARK_SDPA_V2). Falls through to MPSGraph
+    // unchanged when disabled, unprepared or unsupported.
+    if (!causal && batch == 1 && head_dim == H3_SPARK_HEAD_DIM &&
+        h3_spark_sdpa_v2_enabled()) {
+        char spark_error[256] = {0};
+        if (h3_spark_sdpa_v2_try((__bridge void *)gpu.device,
+                                (__bridge void *)gpu.command,
+                                (__bridge void *)TENSOR(query).buffer,
+                                (__bridge void *)TENSOR(key).buffer,
+                                (__bridge void *)TENSOR(value).buffer,
+                                (__bridge void *)TENSOR(output).buffer,
+                                NULL, NULL, sequence, sequence, heads,
+                                head_dim, scale, spark_error,
+                                sizeof(spark_error))) {
+            h3_gpu_stats spark_stats = gpu.stats;
+            spark_stats.direct_dispatches++;
+            gpu.stats = spark_stats;
+            return 1;
+        }
+        if (getenv("H3_SPARK_SDPA_V2_DIAGNOSTIC"))
+            fprintf(stderr, "h3: Spark SDPA v2 unavailable: %s\n", spark_error);
+    }
     H3SDPA *cache = h3_gpu_sdpa_graph(gpu, batch, sequence, heads, head_dim,
                                       scale, mps_dtype, causal, headMajor,
                                       outputHeadMajor);
     if (!cache) return 0;
+    int debug_level = h3_gpu_debug_memory_level();
+    uint64_t debug_before = debug_level ?
+        (uint64_t)gpu.device.currentAllocatedSize : 0;
     @autoreleasepool {
         MPSCommandBuffer *command = h3_gpu_mps_command(gpu);
         MPSGraphTensorData *(^data)(const h3_gpu_tensor *) =
@@ -1567,6 +1660,20 @@ static int h3_gpu_sdpa(h3_gpu *opaque, h3_gpu_tensor *output,
             return 0;
         }
         gpu.command = command.rootCommandBuffer;
+    }
+    if (debug_level) {
+        h3_gpu_debug_sdpa_workspace(gpu, "after-encode", batch, sequence,
+                                    heads, head_dim, tensor_dtype,
+                                    debug_before);
+        if (debug_level >= 2) {
+            gpu.debugSdpaPending = YES;
+            gpu.debugSdpaBefore = debug_before;
+            gpu.debugSdpaBatch = batch;
+            gpu.debugSdpaSequence = sequence;
+            gpu.debugSdpaHeads = heads;
+            gpu.debugSdpaHeadDim = head_dim;
+            gpu.debugSdpaDtype = tensor_dtype;
+        }
     }
     h3_gpu_stats stats = gpu.stats;
     stats.mps_sdpa_dispatches++;
