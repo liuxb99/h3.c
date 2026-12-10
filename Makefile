@@ -17,7 +17,7 @@ LIB_M := h3_metal.m h3_gpu.m h3_tokenizer.m
 LIB_OBJ := $(LIB_C:.c=.o) $(LIB_M:.m=.o)
 CLI_OBJ := main.o h3_cli.o linenoise.o
 
-.PHONY: all test parity real-parity clean
+.PHONY: all test parity real-parity clean spark-oracle
 
 all: h3 libh3.a
 
@@ -83,6 +83,13 @@ h3_semantic_dit_test: tests/test_semantic_dit.o $(LIB_OBJ)
 
 h3_dit_bench: tests/bench_dit.o $(LIB_OBJ)
 	$(CC) -o $@ $^ $(LDLIBS)
+
+# Portable plain-C oracle for the Spark chunk/KV window and RoLA routing
+# policies (no Metal, no model weights). Runs on macOS and on Linux/Android.
+spark-oracle: tests/test_spark_window.c
+	$(CC) -std=c11 -O2 -Wall -Wextra -Wpedantic -Wshadow \
+		-o h3_spark_oracle_test $< -lm
+	./h3_spark_oracle_test
 
 h3_dit_bench_864: tests/bench_dit_864.o $(LIB_OBJ)
 	$(CC) -o $@ $^ $(LDLIBS)
