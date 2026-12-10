@@ -154,7 +154,10 @@ What the numbers would mean:
 - ≫ 17 GiB → L3; stop, it cannot run on 128 GiB.
 
 A Mac operator should run the memory profile in `docs/spark/R03_MAC_HANDOVER.md`
-§10 with `H3_DEBUG_GPU_MEMORY=2 H3_PROFILE=1`. **BLOCKED** in this session.
+§10 with `H3_DEBUG_GPU_MEMORY=2 H3_PROFILE=1`. The instrumentation patch is
+specified here but not applied: `h3_gpu.m` is macOS Objective-C and cannot be
+compiled or tested in this Linux/Android environment. **BLOCKED** in this
+session.
 
 ---
 
@@ -194,7 +197,7 @@ effective F32 throughput of these kernels:
 
 | Effective TFLOP/s | Time | Basis |
 | --- | --- | --- |
-| 45 | 37 s | the peak the R03 Metal study assumes for M5 |
+| 45 | 37 s | the 45 TFLOP/s scenario used by the R03 Metal study |
 | 30 | 56 s | 67% of that peak |
 | 21 | **79 s** | what the ~80 s ESTIMATE implies |
 | 19.3 | 86 s | h3's measured DiT anchor (BF16/MPS) |
@@ -208,7 +211,8 @@ hundreds of small dispatches per block, and synchronises once per tile.
 ### 2.3 Bytes moved (not the bottleneck)
 
 - Weight traffic: 9.025 GiB x 105 = **948 GiB** from unified memory, since the
-  weights do not fit in cache. At 400 GB/s that is ~2.5 s; at 200 GB/s ~5 s.
+  weights do not fit in cache. At an assumed 400 GB/s that is ~2.5 s; at
+  200 GB/s ~5 s.
 - Activation traffic is of the same order (roughly 1 TB), a few seconds.
 - Host-side stitching and unpacking add a bounded copy cost: 15 tiles x 22
   frames x 320x320x3 F32 per chunk, then the 124-frame F32 and uint8 outputs
