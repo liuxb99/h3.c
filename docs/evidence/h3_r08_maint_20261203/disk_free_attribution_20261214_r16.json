@@ -1,0 +1,65 @@
+{
+  "round": "r16",
+  "measured": "2026-12-14T00:58+08:00",
+  "trigger": "monitor FREE5GB 138740 -> 386720 MiB (+247,980 MiB = +242.17 GiB); event window 2026-12-13 23:45 -> 23:55",
+  "verdict": "ATTRIBUTED_FULLY",
+  "residual_gib": 0.01,
+  "method": [
+    "r09 inventory (23:15, du-based per-dir table) vs current du -x -d1 (two reads, stable)",
+    "r15 closed attribution JSON (108.56 GiB, residual 41 MiB)",
+    "df -k closure: r11 baseline 28,238,336 KB free (23:11) -> 396,005,376 KB (386,724 MiB ~= monitor 386,720): +350.73 GiB = r15 108.56 + r16 242.17",
+    "directory mtime window scan (find -newermt), readlink verification of all new symlinks, r10_crossdisk.tsv cross-reference, model_registry.json (00:02) cross-check"
+  ],
+  "attribution_gib": {
+    "deleted_whole_dirs": {
+      "Strata-unsloth-UD-Q4_K_XL": 103.7,
+      "qwen38-flash-next-mlx-oq5e-mtp": 49.7,
+      "subtotal": 153.4
+    },
+    "dedup_symlinks_real_file_replaced_with_link_to_ComfyUI_Shared": {
+      "Pika_h3_flex_x4 (Singularity ref2va_v2 pruned int8 19.53G + lora fl2va 1.82G + lora ref2va 1.82G + lora turbo_8step 3.64G)": 26.81,
+      "VPipe-comfy_h3_x2 (TE qwen3vl int8 convrot 25.28G + VAE int8 convrot 2.62G)": 27.9,
+      "MiniMax-H3-comfy-int8_x1 (TE qwen3vl nvfp4 AWQ 14.61G)": 14.61,
+      "Comfy-Org-MiniMax-H3-bf16_x1 (video VAE fp16 4.85G)": 4.85,
+      "ShuZheTube comfyui x1 (TE qwen3vl nvfp4 AWQ 14.61G)": 14.61,
+      "subtotal": 88.78
+    },
+    "total": 242.18,
+    "monitor_delta": 242.17,
+    "closure": "residual 0.01 GiB = du rounding across 20+ entries"
+  },
+  "verification": {
+    "symlink_targets": "9/9 resolve OK -> /Users/cyliu99/ComfyUI-Shared/models/{diffusion_models,loras,text_encoders,vae}; targets pre-existing since r10 crossdisk hashing (internal disk NOT grown by dedup = pure dedup, no new copies)",
+    "broken_symlink_sweep": "6 broken, all pre-existing (AI-h3-metal FL2VA/* -> SSD5 x5, MiniMaxAI Ref2VA); 0 new",
+    "diff_pair_untouched": "minimax_h3_ref2va_pruned_int8_convrot 19.53 GiB (r10 DIFF, record-only) still a real file in Pika",
+    "du_stability": "models/ 1,065,631,744 KB and AI/ 295,170,560 KB identical across two reads ~10 min apart -> no ongoing deletion",
+    "registry": "model_registry.json (00:02, 410 entries) records all 9 symlinks with resolved realpaths; policy no_auto_delete_canonical=true, symlink_targets_must_resolve=true",
+    "snapshots": "tmutil: no local snapshots on SSD2T or / (consistent r5-r15)"
+  },
+  "operator": {
+    "FACT": "workbench maintenance area modified 23:44-00:02: model_registry.py (R12 Unified Model Registry header, 23:51), disk_maintain.sh + disk_budget.sh (R14 labels, 23:55), audit jsonl single entry 23:55:32, model_registry.json 00:02; symlinks created 23:44-23:49; models/ mtime 23:55; ShuZheTube text_encoders mtime 23:49",
+    "INFERENCE": "agent session in ~/AI/workbench (same no-process-trace pattern as r15): no rm/ln in zsh_history, Trash empty, no RDC log activity since Dec 13 20:00, wt-h3c-lead idle since Dec 7"
+  },
+  "anomaly_flag": {
+    "what": "Strata-unsloth-UD-Q4_K_XL (103.7 GiB) and qwen38-flash-next-mlx-oq5e-mtp (49.7 GiB) were r09 KEEP verdicts (only canonical of their quants); deleted 23:45-23:55 with no recorded authorization in r09/r10/r11 docs, registry, disk_maintain jsonl, or shell history",
+    "INFERENCE": "obsolete after RDC qwen4 cutover (Strata now serves qwen4-35b-a3b via PolyStrata, which was kept)",
+    "action": "flagged for user review; watchdog took no action"
+  },
+  "strata_protection": {
+    "ops_this_round": "none (read-only)",
+    "pid_tree": "77104 (strata binary) + 77090 (strata-vision) + 76974/77061/77092 (control), all lstart Dec 11 23:42:21 2026 -> zero restarts across window (matches r15 record)",
+    "health": "HTTP 200; /v1/models = qwen4-35b-a3b-abliterated-ud-iq4_xs-mac loaded, max_context 262144 (dynamic check per cron rule, no switch by watchdog)",
+    "footprint": "RSS 8.4 GiB; governor footprint 9.5 GB"
+  },
+  "governor": {
+    "state": "untouched (read-only)",
+    "latest_0057": "phys 128G, free 44.3G, wired 38.1G (29.8%), compressed 0.45G, swap 26.39/28G cnt 28/100, disk_free 203.5G; 5-min heartbeats normal"
+  },
+  "emu_arm": "chain_timeshare_r08b not running (unchanged since r15 close); monitor delta is FREE5GB only; p4h_544_girl rc=1 and p4h_1280_* rc=1 are pre-existing recorded failures, no new jobs this window",
+  "internal_disk": "/ free 213,379,820 KB (203.5 GiB, governor-consistent); -3.46 GiB since 23:11 baseline, unrelated to dedup (targets pre-existing)",
+  "next_watch": [
+    "user ruling on Strata-unsloth/qwen38 deletion authorization (r09 said keep)",
+    "whether further dedup touches the 6 pre-existing broken-link sources (SSD5 FL2VA) or PolyStrata/.backup_derived_shards",
+    "monitor FREE5GB next sample should read ~386,72x MiB; any further large jump re-opens attribution"
+  ]
+}
