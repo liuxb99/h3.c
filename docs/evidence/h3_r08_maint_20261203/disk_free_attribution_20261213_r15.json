@@ -1,0 +1,42 @@
+{
+  "round": "r15",
+  "ts_local": "2026-12-13T23:45+08:00",
+  "trigger": "monitor diff: FREE5GB 27575 -> 138740 (MiB free on /Volumes/SSD2T, +111165 MiB = +108.56 GiB); all other monitor lines unchanged (P4F/P4G/P4H/JOB/AUDIT/BUILDER/PRODSHA/REVERT identical to r6-r14 closed states)",
+  "root_cause": {
+    "verdict": "PASS_CLOSED",
+    "attribution": "parallel maintenance workstream (~/AI/workbench/maintenance, rounds R09->R11) deleted two SSD2T model directories tonight: Strata-metal-cache (76.9 GiB) + vpipe_lane (31.7 GiB). NOT h3c mainline, NOT Strata ops, NOT snapshots",
+    "facts": [
+      "r09_ssd2t_inventory_report.md (written 22:20-23:15): SSD2T 99% used, free 26.9 GiB (= monitor 27575 MiB), candidate list with sizes; Strata verified 0 open files on SSD2T",
+      "r10_hash_pairs.tsv (23:06-23:25, DONE_A/B/C): hash A vpipe_lane fp8 == VPipe-MiniMax-H3-turbo-lane/transformer -> IDENTICAL (deletable); B MiniMax-H3-h3c-engine vs comfy-int8 -> DIFF (kept); C .backup_derived_shards vs MiniMaxAI FL2VA -> DIFF (kept)",
+      "r10_crossdisk.tsv (DONE_X 23:35): 9 cross-disk pairs vs ComfyUI-Shared: 8 IDENTICAL + 1 DIFF (Pika convrot) — record-only, no deletions from this table",
+      "r09 report section 'R11 執行依據': delete Strata-metal-cache (derivative metal cache, rebuildable, safe per r9) + vpipe_lane (hash A IDENTICAL); both dirs confirmed absent now (ls -> No such file or directory)",
+      "arithmetic: 76.9 + 31.7 = 108.6 GiB vs measured +108.56 GiB; residual 41 MiB within du rounding (±0.05 GiB/dir) + APFS metadata slack (mechanism r5-r9)",
+      "kept dirs still present per hash verdicts: .backup_derived_shards_20261125 (61.7G), MiniMax-H3-h3c-engine (31.7G) — consistent, no over-deletion",
+      "models/ dir mtime 23:20 tonight = directory removal time; disk_maintain LaunchAgent run at 21:18 (audit free_pct 22.6 internal, ssd2t mounted, uv cache prune, 8080 http 200) is the routine daily pass, NOT the big cleanup",
+      "tmutil listlocalsnapshots: empty on SSD2T and / (snapshots ruled out, consistent with r5-r14)"
+    ],
+    "operator": "UNKNOWN — no rm record found in logs: RDC remote.log last write 17:06 (pre-cleanup), disk_maintain jsonl 21:18 has no rm, ~/.zsh_history has no matching entries; the workstream files (r09 report + r10 tsv DONE markers + r11 baseline 23:11) establish the authorization and hash gate, actual rm ran in a session that left no process trace. INFERENCE: maintenance/agent session in workbench area"
+  },
+  "post_cleanup_verification": {
+    "verdict": "PASS",
+    "broken_symlink_audit": "find -type l ! -exec test -e {} on ~/AI/h3-metal, /Volumes/SSD2T/models, ~/ComfyUI-Shared, h3c tree (maxdepth 4): 6 broken links, ALL pre-existing and NOT caused by tonight — FL2VA/{audio_vae,text_encoder,tokenizer,transformer,video_vae} -> /Volumes/SSD5/... (SSD5 volume absent; /Volumes = Macintosh HD, Recovery, SSD2T; link mtimes Nov 20) and MiniMaxAI/MiniMax-H3/Ref2VA -> /Volumes/SSD2T/models/MiniMax-H3-ref2va (absent; mtime Nov 25). Neither deleted dir is a target of any link",
+    "symlink_scope_note": "disk_maintain 21:18 audit reported broken_symlinks=0 — its scan scope is narrower (top-level/h3-metal roots); the 6 broken links sit deeper. Scope difference recorded, not a contradiction",
+    "reference_grep": "grep for 'Strata-metal-cache|models/vpipe_lane' across h3c docs + scratch/sol + wt-h3c-lead docs: only hit = scratch/sol/migrate_vpipe_lane.sh (historical migration script). No live config/consumer references the deleted paths",
+    "strata_zero_op": "pid 77104 (strata) + 77090 (strata-vision) lstart Fri Dec 11 23:42:21, continuous ~2d uptime, NO restart tonight; /health 200; /v1/models = qwen4-35b-a3b-abliterated-ud-iq4_xs-mac loaded (RDC qwen4 cutover org.ai-movies.strata.qwen4.8080, prior round recorded qwen3.8-flash — dynamic check per cron rule, watchdog did not switch); footprint 10.2GB",
+    "r09_pid_discrepancy": "r09 report cites 'pid 63513 etime 3h14m' at 22:20 vs direct ps measurement pid 77104 lstart Dec 11 23:42 — INFERENCE: report cited a stale/auxiliary process reference; direct ps measurement stands"
+  },
+  "governance": {
+    "strata": "zero-op: no stop/unload/restart/kickstart/config op; health + model verified by read-only curl only",
+    "governor": "49 heartbeat_ok events since Dec 8 cut, all normal; single gate event tonight 20:28:54 DENY (job '?', committed 13.7GB; reasons: swap 23.1GB stale not counted, disk_free 31.6GB < reserve 100GB) — the disk reserve was the binding constraint; after cleanup SSD2T free 135.5 GiB > 100GB reserve so that gate limb is satisfied. Current state: wired 41.68GB (32.6%), swap 22.09/23GB (stale-credit zone), internal free 0.36GB -> heavy jobs still QUEUE per heavy_wired_gate; watchdog observes only",
+    "emu_arm": "chain_timeshare process absent; R08B complete per r11-r14 -> not restarted (rule: never restart completed chain; heavy QUEUE posture unchanged)",
+    "r14_disk_flag_resolved": "r14 flagged 'next fold cycle needs pre-clean (~48GiB staging + ~40GiB outputs)'; now SSD2T 135.5 GiB free -> pre-clean flag lifted, mainline fold fits without pruning (watchdog observes only)",
+    "resource_footprint": "stat/df/find/readlink/grep/curl only, total read <30 MiB, zero Metal, zero Strata interaction"
+  },
+  "residual_unexplained_MiB": 0.0,
+  "label_ledger": {
+    "FACT": 16,
+    "INFERENCE": 3,
+    "UNKNOWN": 1
+  },
+  "residual_note": "41 MiB residual accounted as du rounding + APFS metadata/directory slack (mechanism r5-r9)"
+}
